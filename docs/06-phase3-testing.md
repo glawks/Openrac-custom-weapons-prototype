@@ -1,7 +1,7 @@
 # Phase 3: what was built and how to test it in game
 
-The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.0). It is built by `build.cmd` / `build.sh` as
-`dist/openrac-weapons-0.3.0-<platform>.zip`.
+The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.1). It is built by `build.cmd` / `build.sh` as
+`dist/openrac-weapons-0.3.1-<platform>.zip`.
 It follows [05-phase3-plan.md](05-phase3-plan.md), with the changes listed below.
 
 ## What it does
@@ -80,6 +80,14 @@ Send the full log as before. The lines to look at start with `[orw]`.
 | 2 Switching | **Pass, 4 switches.** The wrench step works: the hand goes 33 -> 0 -> 33. The held class followed the row each time (1490 / 3299), so the game rebuilds the held weapon from the swapped row |
 | 3 Ammo | **Pass so far.** A went 120 -> 112 and B 12 -> 11, and each kept its own count across switches. The cooldown limit isn't confirmed yet: no "shot while it could not fire" line appeared, and the fire rate wasn't reported |
 | Release, refill | **Pass.** The wrench came back, 33 was unbound, and refill worked |
-| 4 XP, 5 menus/vendor, 6 save, 7 death/level | not run yet |
+| 4 XP | **Fail, now fixed (0.3.1).** Kills with A credited the real Lancer's XP, and kills with B credited the real Gravity Bomb's, as the constant-row finding predicted |
+| 5 Menus | **Pass.** 33 doesn't appear in the weapon menu. With 33 in hand, the menu marks the real Lancer as equipped, which the user judged correct |
+| 6 save, 7 death/level, vendor | not run yet |
+
+### Fix for risk 4 (0.3.1)
+- While 33 is in hand, the backend snapshots the presentation weapon's XP and takes back any gain every tick.
+- The `Weapon_LevelUp` hook blocks the presentation weapon's level-up while 33 is in hand, so the real weapon can't step up in the same tick before the gain is taken back.
+- **Known gap:** a kill made after switching away by a shot already in flight (a thrown Gravity Bomb) still goes to the real weapon. Attributing those needs the shot-serial tracking planned for Phase 4.
+- The XP is discarded for now. Giving custom weapons XP of their own is a Phase 4 question.
 
 Note: in the middle of a switch the hand reads 0, not 10. That is the game's own empty state between items, and the backend treats any hand other than 33 as "left".

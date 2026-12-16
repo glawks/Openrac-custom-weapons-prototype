@@ -184,7 +184,7 @@ void test_disabled_backend_does_nothing() {
     CHECK(game.equips == 0);
     CHECK(!game.owned(kProxy));
     CHECK(game.u32(kProxy, rec::kClass) == 2076);
-    CHECK(!backend.block_level_up(kProxy));
+    CHECK(!backend.block_level_up(reg, kProxy));
     CHECK(!backend.fire_blocked(reg));
 }
 
@@ -357,11 +357,13 @@ void test_save_keeps_the_proxy_out() {
 
 void test_release_and_level_up() {
     Fixture f;
-    CHECK(f.backend.block_level_up(kProxy));
-    CHECK(!f.backend.block_level_up(30));
+    CHECK(f.backend.block_level_up(f.reg, kProxy));
+    CHECK(!f.backend.block_level_up(f.reg, 30));
     f.tick();
     f.backend.request_hand(f.reg, f.a);
     f.tick();
+    CHECK(f.backend.block_level_up(f.reg, 30));   // A shows the Lancer: its level-up waits
+    CHECK(!f.backend.block_level_up(f.reg, 42));
     CHECK(f.backend.request_hand(f.reg, kNoWeapon) == Result::Ok);
     CHECK(f.game.equip_log.back() == 10);
     CHECK(!f.game.owned(kProxy));
@@ -399,6 +401,32 @@ void test_refusals_and_timeout() {
     CHECK(f.game.equips > 2);  // asked again while waiting
 }
 
+void test_xp_stays_with_the_real_weapon() {
+    Fixture f;
+    f.game.set_xp(30, 1000);
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    // Kills with A credit the Lancer's id; the backend takes the gain back.
+    f.game.set_xp(30, 1164);
+    f.tick();
+    CHECK(f.game.xp(30) == 1000);
+    // Out of the proxy's hand, the real Lancer earns as usual.
+    f.game.player_selects(30);
+    f.tick();
+    f.game.set_xp(30, 1200);
+    f.tick();
+    CHECK(f.game.xp(30) == 1200);
+    CHECK(!f.backend.block_level_up(f.reg, 30));
+    // Back to A: the new snapshot is taken at the equip.
+    f.backend.request_hand(f.reg, f.a);
+    f.tick(2);
+    CHECK(f.reg.active() == f.a);
+    f.game.set_xp(30, 1300);
+    f.tick();
+    CHECK(f.game.xp(30) == 1200);
+}
+
 void test_reset() {
     Fixture f;
     f.tick();
@@ -423,6 +451,7 @@ int main() {
     test_save_keeps_the_proxy_out();
     test_release_and_level_up();
     test_refusals_and_timeout();
+    test_xp_stays_with_the_real_weapon();
     test_reset();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

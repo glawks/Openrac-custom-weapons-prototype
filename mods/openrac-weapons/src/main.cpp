@@ -245,7 +245,10 @@ void load(openrac::Mod& mod) {
         return result;
     });
     mod.hook<h::Weapon_LevelUp>([](auto original, std::int32_t item) {
-        if (g_backend->block_level_up(item)) return;
+        if (g_backend->block_level_up(g_registry, item)) {
+            g_engine->log("level-up of " + std::to_string(item) + " blocked (custom weapon in hand)");
+            return;
+        }
         original(item);
     });
     mod.hook<h::Save_Serialize>([](auto original, std::uint32_t output) {
@@ -289,4 +292,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.3.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.3.1", load)

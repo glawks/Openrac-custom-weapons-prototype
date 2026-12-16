@@ -225,13 +225,16 @@ void ProxyBackend::tick(Registry& registry) {
         m_last_hand = hand;
     }
 
-    // Diagnostic for risk 4: what kills with the proxy credit to the presentation's experience.
-    if (m_bound != kNoWeapon && hand == kProxyId) {
+    // Risk 4, confirmed in game: the stock weapon code credits kills to its own id, so experience
+    // gained while the proxy is in hand belongs to the custom weapon, not the real one.
+    if (m_bound != kNoWeapon && hand == kProxyId && m_phase == Phase::Idle) {
         const int p = static_cast<int>(registry.def(m_bound)->presentation);
         const std::int32_t xp = m_engine.xp(p);
-        if (xp != m_xp_presentation) {
-            logf("xp[%d] %d -> %d while %d is in hand", p, m_xp_presentation, xp, kProxyId);
-            m_xp_presentation = xp;
+        if (xp > m_xp_presentation) {
+            logf("xp[%d] %d -> %d while %d is in hand: taken back", p, m_xp_presentation, xp, kProxyId);
+            m_engine.set_xp(p, m_xp_presentation);
+        } else if (xp < m_xp_presentation) {
+            m_xp_presentation = xp;  // lowered by something else (a Mega upgrade): follow it
         }
     }
 
@@ -262,6 +265,13 @@ void ProxyBackend::before_take_ammo(Registry& registry, int item) {
 void ProxyBackend::after_take_ammo(Registry& registry, int item) {
     if (!m_enabled || resolve(item) != kProxyId) return;
     sync_ammo(registry);
+}
+
+bool ProxyBackend::block_level_up(const Registry& registry, int item) const {
+    if (!m_enabled) return false;
+    if (item == kProxyId) return true;
+    return m_bound != kNoWeapon && m_engine.hand() == kProxyId &&
+           item == static_cast<int>(registry.def(m_bound)->presentation);
 }
 
 bool ProxyBackend::fire_blocked(const Registry& registry) const {

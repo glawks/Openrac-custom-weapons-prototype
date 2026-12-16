@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 3: custom weapons shown through one borrowed item id (33). NTSC-U v1.01 only; it does nothing on other discs until they are verified. Its tab in OpenRAC's menu, Custom weapons, puts two test weapons in hand.",
   "license": "MIT",

@@ -52,8 +52,10 @@ public:
     void before_take_ammo(Registry& registry, int item);
     // Weapon_TakeAmmo, after the original: put the bound weapon's ammo back over the game's.
     void after_take_ammo(Registry& registry, int item);
-    // Weapon_LevelUp: whether to block the step (the proxy never levels up).
-    bool block_level_up(int item) const { return m_enabled && item == kProxyId; }
+    // Weapon_LevelUp: whether to block the step. The proxy never levels up, and neither does the
+    // presentation's real weapon while the proxy is in hand (the stock weapon code credits kills
+    // to its own id, so a custom weapon's kills would otherwise level the real weapon up).
+    bool block_level_up(const Registry& registry, int item) const;
     // on_pad: whether to hold the fire button up (the proxy is in hand and its weapon cannot fire).
     bool fire_blocked(const Registry& registry) const;
 
@@ -91,7 +93,9 @@ private:
     int m_restore_in = 0;            // ticks until a weapon is put back after a level start
     Handle m_restore = kNoWeapon;
     int m_last_hand = -1;
-    std::int32_t m_xp_presentation = 0;  // the presentation's experience, to see what kills credit
+    // The presentation's experience when the proxy came into hand: kills with the proxy credit the
+    // real weapon (in-game test, run 1), so anything above it is taken back each tick.
+    std::int32_t m_xp_presentation = 0;
 
     // What the save hook took away from the proxy's bytes.
     bool m_saved_owned = false;
