@@ -86,3 +86,5 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
   in a batch of about 12 at each area, so those are breakables (crates and the like) that give no
   XP, not enemies. Most likely no enemy died with both hides on in this run, and 0.5.3's "no XP"
   was the same; to be confirmed with enemies on "both".
+- Only **both** hides the Lancer (user, 16 Dec 2026): moby_visuals alone or moby_hide alone
+  leaves it drawn. "both" stays the default; enemy kills on "both" still to be confirmed.
