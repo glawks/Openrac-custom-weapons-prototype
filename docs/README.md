@@ -8,6 +8,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 | [01-borrowed-id-safety.md](01-borrowed-id-safety.md) | Phase 1: safety report for the 12 candidate ids on all three discs, and the runtime checklist |
 | [02-proposal-next-stages.md](02-proposal-next-stages.md) | Proposed approach and risks for phases 2 to 5 |
 | [03-phase2-registry.md](03-phase2-registry.md) | Phase 2: the core registry as built |
+- [04-probe-results.md](04-probe-results.md): runtime probe logs and what they show
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
 | [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |
