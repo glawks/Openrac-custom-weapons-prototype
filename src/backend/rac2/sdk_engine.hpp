@@ -8,6 +8,7 @@
 #include "openrac/mod.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 namespace orw::rac2 {
@@ -141,21 +142,36 @@ public:
 
     void prop_hide(int prop, bool hidden) override { m_mod.prop_hide(prop, hidden); }
 
+    // Hides the held moby two ways: moby_hide on its slot, and a render-only replacement with no
+    // class (moby_visuals, class -1), which is what RACRL's mod relies on. 0.5.1 used moby_hide
+    // alone and the Lancer stayed drawn under the prop on NTSC-U.
     bool hide_held(bool hidden) override {
         if (hidden) {
             const std::uint32_t moby = held_moby();
             const int slot = moby != 0 ? m_mod.moby_slot_of(moby) : -1;
-            if (slot < 0 || !m_mod.moby_hide(slot, true)) return false;
+            const bool by_slot = slot >= 0 && m_mod.moby_hide(slot, true);
+            const openrac_moby_visual none{moby, -1, 0.0f};
+            const bool by_visual = moby != 0 && m_mod.moby_visuals(&none, 1);
+            if (!m_hide_logged) {
+                m_hide_logged = true;
+                char line[160];
+                std::snprintf(line, sizeof line, "hide held moby 0x%08X: slot %d (moby_hide %s), moby_visuals %s", moby, slot,
+                              by_slot ? "ok" : "refused", by_visual ? "ok" : "refused");
+                log(line);
+            }
             m_hidden_moby = moby;
-            m_hidden_slot = slot;
-            return true;
+            m_hidden_slot = by_slot ? slot : -1;
+            m_hidden_visual = by_visual;
+            return by_slot || by_visual;
         }
         // Shown again only if that slot still holds the moby that was hidden.
         if (m_hidden_slot >= 0 && m_mod.moby_slot_of(m_hidden_moby) == m_hidden_slot) {
             m_mod.moby_hide(m_hidden_slot, false);
         }
+        if (m_hidden_visual) m_mod.moby_visuals(nullptr, 0);
         m_hidden_slot = -1;
         m_hidden_moby = 0;
+        m_hidden_visual = false;
         return true;
     }
 
@@ -182,6 +198,8 @@ private:
     const Disc& m_disc;
     static constexpr int kHeroGripJoint = 56;  // the hero's grip joint (RACRL's notes)
     bool m_attach_logged = false;
+    bool m_hide_logged = false;
+    bool m_hidden_visual = false;
     std::uint32_t m_hidden_moby = 0;
     int m_hidden_slot = -1;
     std::string m_prefix;

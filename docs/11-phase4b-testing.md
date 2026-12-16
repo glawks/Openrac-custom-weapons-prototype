@@ -40,3 +40,15 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
   then the hero's grip joint 56 without the flag (what RACRL's mod uses). A refusal is retried
   once a second and logged once a load, and the first refusal logs the hero slot and every held
   piece, so the next log shows exactly what was refused.
+
+### Run 2: NTSC-U, 0.5.1 (16 Dec 2026)
+
+- **Pass: the model is copied and attached.** `Blaster model: ... from ...\rac1\data\port\ntsc\
+  level_00\mobys\moby_168.glb (117516 bytes, 2 pictures)`. The hero's slot is 0; `hero_held`
+  lists the hand piece (item 33, class 1490) at attach point 0, which `prop_attach` with
+  `OPENRAC_ATTACH_HELD` **refuses**; the grip joint 56 without the flag is **taken**. Screenshot:
+  the Blaster sits in the hand at a sensible size with scale 7/48 and no offset.
+- **Fail: the Lancer is still drawn** with the Blaster. `moby_hide` on the held moby's slot was
+  not enough (or was refused: 0.5.1 did not log it).
+- **0.5.2:** also hides the held moby with a render-only replacement of no class
+  (`moby_visuals`, class -1), as RACRL's mod does, and logs both results once.
