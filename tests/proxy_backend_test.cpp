@@ -313,6 +313,57 @@ void test_level_start_puts_the_weapon_back() {
     CHECK(f.game.ammo(kProxy) == 119);
 }
 
+void test_flight_through_the_ship_level() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.shoot();
+    // The ship level: the hand holds the ship's weapon (46 in the probe's log).
+    f.game.load_level(25);
+    f.backend.level_loaded();
+    f.game.player_selects(46);
+    f.tick(ProxyBackend::kRestoreDelayTicks + 20);
+    CHECK(f.game.equip_log.back() == kProxy);  // nothing asked on the ship level
+    CHECK(f.backend.bound() == f.a);            // and the binding is kept
+    CHECK(f.reg.active() == kNoWeapon);
+    // The new planet: the game puts the last weapon, the proxy, back in hand itself.
+    f.game.load_level(4);
+    f.backend.level_loaded();
+    f.game.player_selects(kProxy);
+    f.tick();
+    CHECK(f.game.u32(kProxy, rec::kClass) == 1490);
+    f.tick(ProxyBackend::kRestoreDelayTicks + 1);
+    CHECK(f.reg.active() == f.a);
+    CHECK(f.backend.in_hand() == f.a);
+    CHECK(f.game.ammo(kProxy) == 119);
+    CHECK(!f.backend.fire_blocked(f.reg));
+    // Or the wrench: then it is equipped as after a death.
+    f.game.load_level(25);
+    f.backend.level_loaded();
+    f.game.player_selects(46);
+    f.tick(ProxyBackend::kRestoreDelayTicks + 5);
+    f.game.load_level(3);
+    f.backend.level_loaded();
+    f.game.player_selects(10);
+    f.tick(ProxyBackend::kRestoreDelayTicks + 3);
+    CHECK(f.game.hand() == kProxy);
+    CHECK(f.reg.active() == f.a);
+}
+
+void test_game_puts_the_proxy_back() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.game.player_selects(12);
+    f.tick();
+    CHECK(f.reg.active() == kNoWeapon);
+    f.game.player_selects(kProxy);  // only the game can do this
+    f.tick();
+    CHECK(f.reg.active() == f.a);
+}
+
 void test_row_repaired_if_reloaded() {
     Fixture f;
     f.tick();
@@ -446,6 +497,8 @@ int main() {
     test_ammo_and_cooldown_are_per_weapon();
     test_other_ammo_untouched();
     test_level_start_puts_the_weapon_back();
+    test_flight_through_the_ship_level();
+    test_game_puts_the_proxy_back();
     test_row_repaired_if_reloaded();
     test_player_switching_away();
     test_save_keeps_the_proxy_out();

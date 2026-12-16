@@ -104,8 +104,10 @@ Result ProxyBackend::request_hand(Registry& registry, Handle h) {
     m_want = h;
     m_restore = kNoWeapon;
     if (m_engine.hand() == kProxyId && m_bound == h) {
-        // Already showing this weapon.
+        // Already showing this weapon (after a flight the game puts the proxy back itself).
         m_phase = Phase::Idle;
+        prepare_row(registry, h);
+        m_xp_presentation = m_engine.xp(static_cast<int>(registry.def(h)->presentation));
         return registry.set_active(h);
     }
     if (m_engine.hand() == kProxyId) {
@@ -162,7 +164,9 @@ void ProxyBackend::tick(Registry& registry) {
             m_phase = Phase::Idle;
             logf("switch interrupted by the level change");
         }
-        m_restore = registry.active();
+        // A weapon still waiting to be put back (a flight: the ship level in between) stays the
+        // one to put back.
+        if (registry.active() != kNoWeapon) m_restore = registry.active();
         m_restore_in = kRestoreDelayTicks;
         registry.set_active(kNoWeapon);
         if (m_bound != kNoWeapon) prepare_row(registry, m_bound);
@@ -177,11 +181,20 @@ void ProxyBackend::tick(Registry& registry) {
         }
     }
 
-    if (m_restore != kNoWeapon && m_restore_in > 0 && --m_restore_in == 0) {
-        const Handle h = m_restore;
-        m_restore = kNoWeapon;
-        const Result r = request_hand(registry, h);
-        logf("put %s back in hand after the level start: %s", registry.def(h)->id.c_str(), to_string(r));
+    // Put the weapon back once the level has settled, and only where the hero holds weapons: the
+    // game has put either the wrench in hand (it swaps an inactive item for it) or, after a
+    // flight, the proxy itself. Anything else (the ship's own weapon, an empty hand in a cutscene)
+    // waits, through the next level change if need be.
+    if (m_restore != kNoWeapon && m_phase == Phase::Idle) {
+        if (m_restore_in > 0) {
+            --m_restore_in;
+        } else if (hand == kProxyId || hand == kWrenchId) {
+            const Handle h = m_restore;
+            m_restore = kNoWeapon;
+            const Result r = request_hand(registry, h);
+            logf("put %s back in hand after the level start (hand %d): %s", registry.def(h)->id.c_str(), hand,
+                 to_string(r));
+        }
     }
 
     switch (m_phase) {
@@ -216,6 +229,15 @@ void ProxyBackend::tick(Registry& registry) {
             logf("hand %d: %s no longer in hand", hand, registry.def(registry.active())->id.c_str());
             registry.set_active(kNoWeapon);
             m_want = kNoWeapon;
+        } else if (registry.active() == kNoWeapon && hand == kProxyId && m_bound != kNoWeapon &&
+                   m_restore == kNoWeapon) {
+            // The game put the proxy in hand by itself (the menu cannot): the bound weapon is in
+            // hand again.
+            const Result r = registry.set_active(m_bound);
+            m_want = m_bound;
+            m_xp_presentation = m_engine.xp(static_cast<int>(registry.def(m_bound)->presentation));
+            logf("the game put %d back in hand: %s is active: %s", kProxyId, registry.def(m_bound)->id.c_str(),
+                 to_string(r));
         }
         break;
     }

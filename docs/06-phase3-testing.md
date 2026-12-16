@@ -1,7 +1,7 @@
 # Phase 3: what was built and how to test it in game
 
-The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.1). It is built by `build.cmd` / `build.sh` as
-`dist/openrac-weapons-0.3.1-<platform>.zip`.
+The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.2). It is built by `build.cmd` / `build.sh` as
+`dist/openrac-weapons-0.3.2-<platform>.zip`.
 It follows [05-phase3-plan.md](05-phase3-plan.md), with the changes listed below.
 
 ## What it does
@@ -82,7 +82,17 @@ Send the full log as before. The lines to look at start with `[orw]`.
 | Release, refill | **Pass.** The wrench came back, 33 was unbound, and refill worked |
 | 4 XP | **Mixed on 0.3.0, guarded in 0.3.1 (retest pending).** A's kills gave the real Lancer no XP: they credit the id in hand, 33, whose XP the backend clears. B's kills **did** give the real Gravity Bomb XP: the thrown bomb is a moby of its own that credits its constant id, 42. The 0.3.1 guard takes back that gain while 33 is in hand |
 | 5 Menus | **Pass.** 33 doesn't appear in the weapon menu. With 33 in hand, the menu marks the real Lancer as equipped, which the user judged correct |
-| 6 save, 7 death/level, vendor | not run yet |
+| 6 Save | **Pass (0.3.0).** Save, quit to the menu and load: the custom weapon comes back in hand |
+| 7 Death | **Pass (0.3.0).** After respawn the custom weapon is back in hand and works |
+| 7 Flight | **Fail on 0.3.0, fixed in 0.3.2 (retest pending).** On arrival the gun model was in hand but didn't fire, and the menu said "In hand: none" |
+| Vendor | not run yet |
+
+### Fix for the flight (0.3.2)
+- **Cause.** On 0.3.0 the put-back ran 30 ticks into the ship level, where the hero holds the ship's weapon. Its equip timed out, and the timeout unbound 33, which cleared its ownership and ammo. The game then brought 33 back on the new planet with nothing bound, so it showed the model but couldn't fire.
+- **Fix, three parts:**
+  - The put-back now waits until the hand holds the wrench or 33, and stays pending through further level changes.
+  - When the game puts 33 in hand by itself, the backend makes the bound weapon active again. The player can't select 33 from any menu, so only the game does this.
+  - Putting the weapon back when it's already in hand re-prepares the row.
 
 ### Fix for risk 4 (0.3.1)
 - While 33 is in hand, the backend snapshots the presentation weapon's XP and takes back any gain every tick.
