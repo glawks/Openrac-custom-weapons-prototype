@@ -29,7 +29,7 @@ have no use in the code of any release, and need the probe's runtime check befor
 | `src/backend/rac2/discs.hpp` | every version-specific address the prototype uses, per disc |
 | `probes/id-probe/` | stage 1 diagnostic mod: read-only, logs candidate ids' records, the weapons-list table and anything in play that touches them |
 | `tools/id-scan/` | the source scans behind Phase 1 (run against an rac2-decomp checkout) |
-| `docs/` | findings and proposals, one file per phase |
+| `docs/` | every finding, proposal and research write-up as Markdown ([index](docs/README.md)) |
 
 ## Build
 

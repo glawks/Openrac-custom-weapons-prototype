@@ -1,0 +1,17 @@
+# Documents
+
+Everything researched or decided for the prototype, as Markdown. New findings are added here.
+
+| File | What |
+|---|---|
+| [00-environment.md](00-environment.md) | Phase 0: SDK APIs, RaC2 hook points, the engine's weapon path, corrections to the earlier docs |
+| [01-borrowed-id-safety.md](01-borrowed-id-safety.md) | Phase 1: safety report for the 12 candidate ids on all three discs, and the runtime checklist |
+| [02-proposal-next-stages.md](02-proposal-next-stages.md) | Proposed approach and risks for phases 2 to 5 |
+| [03-phase2-registry.md](03-phase2-registry.md) | Phase 2: the core registry as built |
+| [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
+| [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
+| [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |
+
+The two research files are exports of Claude Docs made before the prototype started. Where they
+disagree with the numbered files (ids 15 and 52 as candidates, the "seller flags" reading of id
+48, stats through a proxy's record), the numbered files are newer and were checked against source.
