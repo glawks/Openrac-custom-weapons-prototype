@@ -108,4 +108,14 @@ Phase 4 passes on NTSC-U.
   a level 3 bomb that lands after "Give the hand back" is dropped rather than credited. Known
   limit; which item a look credits is learned from logs, not assumed.
 
-Left: the v2.00 smoke test.
+### Run 5: v2.00 smoke test, 0.4.2 (16 Dec 2026): PASS
+
+- Rifle kills credit test-a (`xp[33] +60`), on a save with no sidecar yet (state reset, debug
+  grant).
+- Lobber bombs reported as item 33 credit 42 and went to test-b. One kill came **156 ticks**
+  after the first bomb ended (another bomb had ended 3 ticks before), so deaths can lag a blast
+  by well over two seconds: the 300-tick grace is needed.
+- Lobber levels 2 and 3, look to row 82 (class 2650) through the wrench.
+- Save and load: 103-byte sidecar read back, the Lobber at level 3 back in hand with 20 ammo.
+
+**Phase 4 passes on all three discs (0.4.2).**
