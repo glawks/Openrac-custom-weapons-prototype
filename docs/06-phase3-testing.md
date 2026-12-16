@@ -1,7 +1,7 @@
 # Phase 3: what was built and how to test it in game
 
-The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.3). It is built by `build.cmd` / `build.sh` as
-`dist/openrac-weapons-0.3.3-<platform>.zip`.
+The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.4). It is built by `build.cmd` / `build.sh` as
+`dist/openrac-weapons-0.3.4-<platform>.zip`.
 It follows [05-phase3-plan.md](05-phase3-plan.md), with the changes listed below.
 
 ## What it does
@@ -21,7 +21,7 @@ It follows [05-phase3-plan.md](05-phase3-plan.md), with the changes listed below
   - The game's save never contains 33: the `Save_Serialize` hook clears it for the save and restores it afterwards.
   - Weapon state is stored in the mod's save sidecar.
 - **After a level start or a death,** the weapon that was in hand is put back after 30 ticks.
-- **Other discs.** On PAL and v2.00 it logs that the disc isn't verified and does nothing.
+- **Other discs.** PAL is on from 0.3.4. On v2.00 it logs that the disc isn't verified and does nothing.
 
 ### Changes from the plan
 - **No vendor hook.** The vendor's lists, the weapon menu and the challenge-mode inventory rebuild all skip rows whose `+0x00` is 0 (`shop_build_vendor_weapon_list`, `002CF340`). Leaving the proxy row inactive keeps it out of them without a hook.

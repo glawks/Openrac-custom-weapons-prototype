@@ -53,3 +53,14 @@ Before choosing between them, Phase 3 must check how the game reads the slot fie
 
 ### Status
 NTSC-U v1.01: 1, 11, 33, 35 and 40 pass the runtime check. PAL and NTSC-U v2.00 have not been probed yet.
+
+## Run 3: PAL, new game, then levels 1 to 4 by debug warp, and a vendor visit
+
+- **Start.** `Item_Give(47)` in the front end and at the new game, and 6 and 47 owned: the same as NTSC-U.
+- **Rows.** The candidate rows 0, 1, 11, 15, 33, 34, 35, 40 and 52 are **byte-for-byte the same as on NTSC-U**, and the same on every level.
+  - The rows that differ (6, 12, 30, 42, 47, 48) differ only at +0x40..0x43, the text ids. PAL's strings are numbered differently.
+- **Mapping table.** Same 16 entries as NTSC-U, with no candidate in it.
+- **Links.** Same as NTSC-U: row 56 to 6, and row 119 to 11.
+- **Events.** Nothing touched 1, 11, 33, 35 or 40.
+
+**PAL: 1, 11, 33, 35 and 40 pass the runtime check.** openrac-weapons 0.3.4 turns the prototype on for PAL. NTSC-U v2.00 hasn't been probed yet.

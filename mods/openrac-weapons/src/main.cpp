@@ -4,8 +4,8 @@
 // each with its own ammo and cooldown, shown through the one borrowed item id 33. A tab of its own
 // in OpenRAC's menu ("Custom weapons") puts either in hand; the Phase 5 test UI replaces it.
 //
-// Runs only on NTSC-U v1.01, the one disc whose borrowed id is verified (docs/04-probe-results.md).
-// On PAL and NTSC-U v2.00 it loads, logs that the disc is not verified, and changes nothing.
+// Runs on NTSC-U v1.01 and PAL, the discs whose borrowed id is verified (docs/04-probe-results.md).
+// On NTSC-U v2.00 it loads, logs that the disc is not verified, and changes nothing.
 #include "openrac/games/rac2.hpp"
 #include "openrac/mod.hpp"
 
@@ -28,7 +28,7 @@ namespace r2 = orw::rac2;
 constexpr const char* kModId = "openrac-weapons";
 constexpr const char* kLogPrefix = "[orw] ";
 // Discs whose borrowed id passed the runtime check.
-constexpr const char* kVerifiedDiscs[] = {"ntsc"};
+constexpr const char* kVerifiedDiscs[] = {"ntsc", "pal"};
 
 // Pad report bits (docs/scripts.md, "The pad report"): a bit is clear while its button is held.
 constexpr std::uint16_t kPadCircle = 0x2000;  // fire in Going Commando's default controls
@@ -294,4 +294,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.3.3", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.3.4", load)
