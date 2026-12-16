@@ -30,4 +30,26 @@ References for comparison: 10 (wrench), 12, 30 and 42 have exists=1 and full ico
 - None of the five candidates has an icon or text in level 0, so a proxy must supply its own presentation.
 - 40's icon is 0xEA7E. EQS hides items with that icon, so a proxy on 40 would need its icon written or would stay invisible in EQS.
 - 11 has template weapon data and an upgrade row (119) pointing back at it. It looks like a cut weapon, which makes it a weaker choice than 1, 33 or 35 until the other levels are checked.
-- Still to collect: Oozla, Endako and Barlow level rows; the Barlow `Item_Give(48)`; vendor, death, save/load and flight events.
+- Run 2 below covers the remaining levels.
+
+## Run 2: NTSC-U v1.01, Aranos through Endako (save edited to add the RYNO II, id 44)
+
+Levels loaded, in order: 0 (Aranos), 1 (Oozla), 25 (space), 2 (Maktar), 26 (space), 2, 4 (Barlow), 3 (Endako), 4, 3.
+Vendor purchases on Oozla, Maktar and Barlow. godmode (infinite ammo) was on.
+
+### Results
+- **The candidate rows are byte-for-byte identical in all seven levels' record tables.** The same is true of the reference rows (10, 12, 30, 42). The rows for 1, 11, 33, 35 and 40 never vary by level.
+- **The mapping table is the same 16 entries in every level, and it never holds a candidate.**
+- **Links into candidate rows are the same in every level:** row 56 to 6, and row 119 to 11.
+- `Item_Give(48)` was logged on Barlow at tick 97483, and owned[48] went 0 to 1. The hooks work, and 48 is confirmed unsafe at runtime too.
+- Item 0's XP rose from 0 to 892 during play while it stayed unowned. This confirms it is an experience sink, which is why it is unsafe.
+- The hand drops to item 0 in vendors, cutscenes, the ship and level loads. Item 0 therefore means "empty hand", which is a second reason 0 can't be used.
+- **No give, equip, ammo, level-up, upgrade, owned, new, row, ammo, XP, mod or equip-slot change ever touched 1, 11, 33, 35 or 40** across about 118,000 ticks, including vendor purchases.
+
+### Row slot field
+Rows with slot 0 are the weapons (10, 12, 30, 34, 42). 47 and 48 have slot 2 (helmets), 52 has slot 1 (boots) and 6 has slot 4.
+Among the candidates, **11, 33 and 40 have slot 0**, **35 has slot 1** (the same as boots) and **1 has slot 3**.
+Before choosing between them, Phase 3 must check how the game reads the slot field.
+
+### Status
+NTSC-U v1.01: 1, 11, 33, 35 and 40 pass the runtime check. PAL and NTSC-U v2.00 have not been probed yet.
