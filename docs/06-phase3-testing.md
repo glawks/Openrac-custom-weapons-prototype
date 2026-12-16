@@ -111,3 +111,11 @@ Note: in the middle of a switch the hand reads 0, not 10. That is the game's own
   - This assumes slot 0 is what the save restores to the hand. Retest by saving with A in hand, loading, and checking that the log has no `held class 2076` and no missing-function error.
 - The backend only takes over 33 when it *enters* the hand, so a refusal is logged once.
 - Both test weapons have `kFlagDryFire`, so they stay selectable when empty, as the game's own weapons are.
+
+### Run 3 (0.3.3): pass
+- Loaded the save made with A in hand: the hand loaded as the wrench (`level start (hand 10)`).
+- The backend then equipped 33 with the Lancer row (held class 1490, ammo 88).
+- No `held class 2076` and no missing-function error.
+- On screen, Ratchet spawned with an empty hand, then switched to the gun.
+
+**Phase 3 is complete on NTSC-U v1.01.** Everything passes: equip, switching, per-weapon ammo, XP guard, menus, vendor, save/load, death and flight.
