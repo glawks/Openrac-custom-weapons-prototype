@@ -342,17 +342,22 @@ std::size_t ProxyBackend::shots_in_flight() const {
 void ProxyBackend::shot_fired(const Registry& registry, int item, std::uint32_t key, bool has_moby) {
     if (!m_enabled || !has_moby) return;
     Handle weapon = kNoWeapon;
+    int credits = item;
     if (item == kProxyId) {
+        // The game reports a custom weapon's shot as the proxy (PAL run 1), but its kill raises
+        // the look's real item's experience (the stock code credits its own id).
         weapon = m_bound;
+        if (weapon == kNoWeapon) return;
+        credits = look_item(m_bound_look);
     } else if (m_bound != kNoWeapon && m_engine.hand() == kProxyId && item == look_item(m_bound_look)) {
         weapon = m_bound;  // the look's code fires its own item's shot (in-game test, run 1)
     } else if (item != kLancer && item != kGravityBomb) {
         return;  // a weapon no custom weapon looks like: its kills are never ours
     }
     if (m_shots.size() >= kMaxShots) m_shots.erase(m_shots.begin());
-    m_shots.push_back({key, item, weapon, m_tick, -1});
+    m_shots.push_back({key, item, credits, weapon, m_tick, -1});
     if (weapon != kNoWeapon) {
-        logf("shot %u (item %d) is %s's", key, item, registry.def(weapon)->id.c_str());
+        logf("shot %u (item %d, credits %d) is %s's", key, item, credits, registry.def(weapon)->id.c_str());
     }
 }
 
@@ -372,12 +377,12 @@ void ProxyBackend::shot_ended(std::uint32_t key, int item) {
 Handle ProxyBackend::earner(int item) const {
     const Shot* best = nullptr;
     for (const Shot& s : m_shots) {
-        if (s.item != item || s.ended >= 0) continue;
+        if (s.credits != item || s.ended >= 0) continue;
         if (!best || s.fired < best->fired) best = &s;
     }
     if (!best) {
         for (const Shot& s : m_shots) {
-            if (s.item != item || s.ended < 0 || m_tick - s.ended > kShotGraceTicks) continue;
+            if (s.credits != item || s.ended < 0 || m_tick - s.ended > kShotGraceTicks) continue;
             if (!best || s.ended > best->ended || (s.ended == best->ended && s.fired > best->fired)) best = &s;
         }
     }

@@ -528,15 +528,16 @@ void test_thrown_bomb_credits_its_weapon_after_a_switch() {
     f.backend.shot_ended(5, 42);
     CHECK(f.backend.shots_in_flight() == 0);
 
-    // Throw, then switch to the wrench before it lands: still B's.
-    f.backend.shot_fired(f.reg, 42, 6, true);
+    // Throw, then switch to the wrench before it lands: still B's. The game reports the shot as
+    // the proxy (PAL run 1) and credits the kill to 42.
+    f.backend.shot_fired(f.reg, kProxy, 6, true);
     f.game.player_selects(10);
     f.tick(3);
     CHECK(f.reg.active() == kNoWeapon);
     kill(f, 42, 50);
     CHECK(f.reg.state(f.b)->xp == 150 && f.game.xp(42) == 500);
     // Its blast kills just after it ended: still B's, within the grace.
-    f.backend.shot_ended(6, 42);
+    f.backend.shot_ended(6, kProxy);
     f.tick(10);
     kill(f, 42, 50);
     CHECK(f.reg.state(f.b)->xp == 200 && f.game.xp(42) == 500);

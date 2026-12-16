@@ -54,4 +54,17 @@ Then a short smoke test on PAL and v2.00: steps 1, 2, 5 and 7.
 
 ## Results
 
-None yet.
+### Run 1: PAL, 0.4.0 (16 Dec 2026)
+
+- **Pass: Rifle kills (step 1).** `kill: xp[33] +48` and `+143` went to test-a; the proxy's XP stayed 0.
+  Raw XP seen per kill: 48 and 143 (Rifle), 48 and 71 (Lobber).
+- **Pass: Lobber kills while in hand (step 2).** `kill: xp[42] +N -> openrac-weapons/test-b`.
+- **Found: shots are reported as item 33**, not 42 (`shot 1 (item 33)`), while the kill still
+  raises 42 (plan risk 1). 0.4.0 only matched shots by the item whose XP rose, so a bomb that
+  lands after a switch (step 3) would have gone to the real Gravity Bomb. **Fixed in 0.4.1**: a
+  proxy shot is kept with the item its kills credit (the look's real item). Host test updated.
+- **Pass: level-ups (step 5, Rifle).** Levels 2 and 3, cap 150 then 180, ammo filled.
+- **Pass: buy ammo (step 6).** 80 rounds for 800 bolts with 802 bolts.
+- **Pass: level reload with the Rifle in hand.** The row was rebuilt at level 3's cap and the
+  weapon put back.
+- Still to do: step 3 on 0.4.1, step 4, the Lobber's level 3 look, save and load, flight, HUD.

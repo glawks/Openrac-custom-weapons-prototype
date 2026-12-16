@@ -106,6 +106,8 @@ private:
     struct Shot {
         std::uint32_t key;
         int item;          // the item the shot reported (33, or the look's real item)
+        int credits;       // the item whose experience its kills raise (the look's real item:
+                           // PAL run 1, a bomb reported as 33 credits 42)
         Handle weapon;     // the custom weapon that fired it; kNoWeapon: the real weapon
         long fired;        // tick
         long ended;        // tick it ended, -1 while it flies
