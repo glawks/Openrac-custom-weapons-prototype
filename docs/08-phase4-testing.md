@@ -91,4 +91,21 @@ Then a short smoke test on PAL and v2.00: steps 1, 2, 5 and 7.
   ended (reason 0, gone) 64 ticks after the throw, after the hand went back to the wrench. The
   kill came 63 ticks after the bomb ended and went to test-b (+57). This confirms the run 2
   cause: the death is recorded about a second after the blast, past 0.4.1's 45 ticks.
-- Not yet: the Lobber's level 3 look.
+- **Pass: the Lobber's level 3 look (step 5).** At level 3 the held model changed to the
+  Gravity Bomb's last version (screenshot), cap 20, ammo full, HUD bar gold.
+
+Phase 4 passes on NTSC-U.
+
+### Run 4: PAL smoke test, 0.4.2 (16 Dec 2026): PASS
+
+- Rifle kills credit test-a (`xp[33] +48 / +143`), levels 2 to 4 by the menu, caps 150/180/200.
+- Lobber levels 2 and 3; at level 3 the look moved to table row 82 (look 42+8, class 2650, the
+  Gravity Bomb's last version) through the wrench, cap 20.
+- Save and load: 103-byte sidecar read back, the Lobber came back at level 3 in hand, ammo 17.
+- **Note:** with the level 3 look, kills credit **xp[33]** and no shot is reported ("no shots
+  followed"), unlike the first-version bomb (shot reported as 33, credit on 42). The last version
+  evidently doesn't use the live shot class 3300. Kills still reach test-b while it is bound, but
+  a level 3 bomb that lands after "Give the hand back" is dropped rather than credited. Known
+  limit; which item a look credits is learned from logs, not assumed.
+
+Left: the v2.00 smoke test.
