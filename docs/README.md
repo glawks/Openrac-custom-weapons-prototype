@@ -14,6 +14,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [07-phase4-plan.md](07-phase4-plan.md): Phase 4 plan (own XP and levels per weapon, shot tracking, menu ammo, overlay HUD), approved and built
 - [08-phase4-testing.md](08-phase4-testing.md): what 0.4.0 adds and the Phase 4 in-game test steps
 - [09-racrl-blaster-review.md](09-racrl-blaster-review.md): read-only review of RACRL's RaC1 Blaster port (GPL; uses item 15) and what hosting it would need
+- [10-phase4b-plan.md](10-phase4b-plan.md): Phase 4b plan, a custom weapon holding the RaC1 Blaster model (prop presentation), waiting for approval
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
 | [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |
