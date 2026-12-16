@@ -94,4 +94,5 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
 
 - **Pass (steps 3, 4, 5 in part):** the Blaster model comes back correctly after switching
   weapons, after a death, and after save and load. Swimming puts it away, and it comes back as
-  the Blaster with no Lancer. Not yet reported: flight and a cutscene with it held.
+  the Blaster with no Lancer. Cutscenes put guns away (user), so the cutscene check is only
+  that it comes back after one. Not yet reported: flight.
