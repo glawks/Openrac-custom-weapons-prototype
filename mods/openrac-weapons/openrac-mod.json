@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.5.4",
+  "version": "0.6.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4b: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod, and a test weapon holding the RaC1 Blaster's model (copied at load from your own prepared RaC1 data, never shipped). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts the test weapons in hand.",
   "license": "MIT",
@@ -66,6 +66,15 @@
       ],
       "section": "Test Blaster model (tuning)",
       "description": "Test setting (0.5.4): how the game's held Lancer is hidden under the Blaster model, to find which one stops kills giving XP."
+    },
+    {
+      "key": "log_hits",
+      "multiplayer": "own",
+      "name": "Log the game's hits (phase 4c probe)",
+      "type": "bool",
+      "default": false,
+      "section": "Hit probe (phase 4c)",
+      "description": "Logs the first 200 hits the game posts with an attacker (mask, damage, attacker), to see what the Lancer's hits look like. Takes the game's hit callback, which only one mod can have: leave off when another mod needs it. Applies at the next start."
     },
     {
       "key": "blaster_scale",

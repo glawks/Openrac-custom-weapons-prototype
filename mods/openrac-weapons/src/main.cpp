@@ -17,6 +17,7 @@
 #include "core/registry.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -90,11 +91,15 @@ enum MenuAction : std::uint32_t {
     kMenuInfoModel,
     kMenuXpC,
     kMenuInfoLevelC,
+    kMenuProbeHit,
+    kMenuProbeKill,
 };
 bool g_menu = false;
 bool g_menu_request = false;
 orw::Handle g_menu_want = orw::kNoWeapon;
 bool g_menu_refill = false;
+float g_probe_damage = 0.0f;  // phase 4c-1: a hit to post this tick (0 none)
+int g_hits_logged = 0;
 orw::Handle g_menu_buy = orw::kNoWeapon;
 orw::Handle g_menu_xp = orw::kNoWeapon;
 std::uint64_t g_menu_shown_revision = ~0ull;
@@ -381,6 +386,8 @@ void on_tick_boundary() {
         case kMenuXpA: g_menu_xp = g_weapon_a; break;
         case kMenuXpB: g_menu_xp = g_weapon_b; break;
         case kMenuXpC: g_menu_xp = g_weapon_c; break;
+        case kMenuProbeHit: g_probe_damage = 1.0f; break;
+        case kMenuProbeKill: g_probe_damage = 1000.0f; break;
         default: break;
         }
     }
@@ -424,6 +431,8 @@ void make_menu(openrac::Mod& mod) {
         {"Test Blaster ammo", nullptr, kMenuInfoC, "State"},
         {"Test Blaster level", nullptr, kMenuInfoLevelC, "State"},
         {"Blaster model", nullptr, kMenuInfoModel, "State"},
+        {"Hit the nearest creature (1 damage) as the held weapon", nullptr, kMenuProbeHit, "Hit probe (phase 4c)"},
+        {"Kill the nearest creature (1000 damage) as the held weapon", nullptr, kMenuProbeKill, "Hit probe (phase 4c)"},
     };
     g_menu = mod.developer_menu("Custom weapons", items, sizeof items / sizeof items[0]);
     if (!g_menu) {
@@ -434,14 +443,69 @@ void make_menu(openrac::Mod& mod) {
         mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
     }
     if (!g_verified) {
-        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC}) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC, kMenuProbeHit, kMenuProbeKill}) {
             mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
         }
     }
     mod.on_tick_boundary([](std::uint32_t) { on_tick_boundary(); });
 }
 
+// Phase 4c-1 (docs/12-phase4c-plan.md): posts one hit to the nearest live creature with the
+// hero's held moby (the hidden Lancer under the Blaster) as the attacker, as the Blaster mod will.
+// The game should record the item in hand (33) as the hit's item, so the kill credit of Phase 4
+// gives the death's XP to the bound weapon (its `kill:` line), or logs a `death:` line if not.
+void probe_hit(float damage) {
+    if (!g_mod->has_world()) {
+        log("hit probe: this OpenRAC has no world calls");
+        return;
+    }
+    openrac_pose hero{};
+    if (!g_mod->hero_pose(hero)) {
+        log("hit probe: no hero");
+        return;
+    }
+    const std::uint32_t held = g_engine->held_moby();
+    const int attacker = held != 0 ? g_mod->moby_slot_of(held) : -1;
+    const int hero_slot = g_mod->figure_slot(-1);
+    const openrac_moby* best = nullptr;
+    float best_d2 = 0.0f;
+    const std::vector<openrac_moby> mobys = g_mod->moby_list();
+    for (const openrac_moby& m : mobys) {
+        if (!(m.flags & OPENRAC_MOBY_CREATURE) || (m.flags & OPENRAC_MOBY_DEAD) || m.state >= 0x80) continue;
+        if (m.slot == hero_slot || m.slot == attacker) continue;
+        const float dx = m.position[0] - hero.position[0], dy = m.position[1] - hero.position[1],
+                    dz = m.position[2] - hero.position[2];
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (!best || d2 < best_d2) best = &m, best_d2 = d2;
+    }
+    if (!best) {
+        log("hit probe: no live creature in the level");
+        return;
+    }
+    openrac_hit hit{};
+    hit.victim = best->slot;
+    hit.attacker = attacker;
+    hit.mask = 0x10001u;
+    hit.damage = damage;
+    for (int i = 0; i < 3; ++i) {
+        hit.position[i] = best->position[i];
+        hit.velocity[i] = 0.0f;
+    }
+    const bool ok = g_mod->moby_hit(hit);
+    char line[240];
+    std::snprintf(line, sizeof line,
+                  "hit probe: %.0f damage to slot %d (class %d, %.1f away) from the held moby (slot %d, hand %d, mask 0x%X): %s",
+                  damage, best->slot, best->oclass, std::sqrt(best_d2), attacker, g_engine->hand(), hit.mask,
+                  ok ? "posted" : "refused");
+    log(line);
+}
+
 void read_menu_requests() {
+    if (g_probe_damage > 0.0f) {
+        const float damage = g_probe_damage;
+        g_probe_damage = 0.0f;
+        probe_hit(damage);
+    }
     if (g_menu_refill) {
         g_menu_refill = false;
         for (orw::Handle h : {g_weapon_a, g_weapon_b, g_weapon_c}) {
@@ -604,6 +668,28 @@ void load(openrac::Mod& mod) {
     mod.on_frame([] { on_tick(); });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
     make_menu(mod);
+    // Phase 4c-1: what the game's own hits look like (the Lancer's mask, damage and attacker), to
+    // copy rather than guess. on_moby_hit is one mod's, so it is asked for only when turned on.
+    if (mod.setting<bool>("log_hits")) {
+        try {
+            mod.on_moby_hit([](void*, const openrac_hit* hit) -> int {
+                if (g_hits_logged >= 200 || hit->attacker < 0) return 0;
+                const std::uint32_t held = g_engine->held_moby();
+                const int held_slot = held != 0 ? g_mod->moby_slot_of(held) : -1;
+                ++g_hits_logged;
+                char line[220];
+                std::snprintf(line, sizeof line,
+                              "game hit: victim %d, attacker %d%s, mask 0x%X, damage %.2f, hand %d (%d of 200 logged)",
+                              hit->victim, hit->attacker, hit->attacker == held_slot ? " (the held weapon)" : "",
+                              hit->mask, hit->damage, g_engine->hand(), g_hits_logged);
+                log(line);
+                return 0;
+            });
+            log("game hits are logged (setting log_hits)");
+        } catch (const std::exception& e) {
+            log(std::string("game hits cannot be logged: ") + e.what());
+        }
+    }
     if (mod.has_save_data()) {
         mod.on_save_data([] { on_game_changed(); });
     } else {
@@ -629,4 +715,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.5.4", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.6.0", load)
