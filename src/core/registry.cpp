@@ -87,11 +87,14 @@ struct Reader {
 };
 
 constexpr std::uint8_t kMagic[4] = {'O', 'R', 'W', 'S'};
-constexpr std::uint16_t kFormat = 1;
+constexpr std::uint16_t kFormat = 2;
 constexpr std::uint8_t kSavedOwned = 1u << 0;
 constexpr std::uint8_t kSavedAvailable = 1u << 1;
-// A record's payload in format 1: u8 flags, s32 ammo. Later formats may append; readers skip it.
+// A record's payload in format 1: u8 flags, s32 ammo. Format 2 appends u32 xp (the level is
+// recomputed from it). Later formats may append; readers skip it.
 constexpr std::uint16_t kPayload1 = 5;
+constexpr std::uint16_t kPayload2 = 9;
+constexpr float kMaxXpScale = 100.0f;
 
 }  // namespace
 
@@ -128,6 +131,22 @@ Result Registry::validate(std::string_view caller_mod, const WeaponDef& d) {
         return Result::InvalidField;
     }
     if (d.flags & ~(kFlagStartsOwned | kFlagDryFire)) return Result::InvalidField;
+    // Experience.
+    const std::size_t levels = d.level_xp.size() + 1;
+    if (levels > kMaxLevels) return Result::InvalidField;
+    for (std::size_t i = 0; i < d.level_xp.size(); ++i) {
+        if (d.level_xp[i] == 0 || (i > 0 && d.level_xp[i] <= d.level_xp[i - 1])) return Result::InvalidField;
+    }
+    if (!d.level_max_ammo.empty()) {
+        if (d.level_max_ammo.size() != levels || d.max_ammo == 0) return Result::InvalidField;
+        for (std::int32_t m : d.level_max_ammo) {
+            if (m <= 0 || d.ammo_per_shot > m) return Result::InvalidField;
+        }
+        if (d.starting_ammo > d.level_max_ammo[0]) return Result::InvalidField;
+    }
+    if (d.level_presentation.size() > levels) return Result::InvalidField;
+    if (!std::isfinite(d.xp_scale) || d.xp_scale < 0.0f || d.xp_scale > kMaxXpScale) return Result::InvalidField;
+    if (d.ammo_price < 0 || (d.ammo_price > 0 && d.max_ammo == 0)) return Result::InvalidField;
     return Result::Ok;
 }
 
@@ -210,11 +229,97 @@ std::uint64_t Registry::layout_hash() const {
         const std::int32_t ints[3] = {d.max_ammo, d.ammo_per_shot, static_cast<std::int32_t>(d.flags)};
         mix(ints, sizeof ints);
         mix(&d.cooldown_seconds, sizeof d.cooldown_seconds);
+        for (std::uint32_t x : d.level_xp) mix(&x, sizeof x);
+        mix("\1", 1);
+        for (std::int32_t m : d.level_max_ammo) mix(&m, sizeof m);
+        mix("\2", 1);
     }
     return h;
 }
 
 // ---- state ----
+
+std::uint8_t Registry::level_for(const WeaponDef& def, std::uint32_t xp) {
+    std::uint8_t level = 1;
+    for (std::uint32_t step : def.level_xp) {
+        if (xp < step) break;
+        ++level;
+    }
+    return level;
+}
+
+std::int32_t Registry::cap(const Entry& e) {
+    if (e.def.level_max_ammo.empty()) return e.def.max_ammo;
+    const std::size_t i = std::min<std::size_t>(e.state.level, e.def.level_max_ammo.size()) - 1;
+    return e.def.level_max_ammo[i];
+}
+
+std::int32_t Registry::max_ammo(Handle h) const {
+    const Entry* e = entry(h);
+    return e ? cap(*e) : 0;
+}
+
+std::uint32_t Registry::presentation(Handle h) const {
+    const Entry* e = entry(h);
+    if (!e) return 0;
+    const std::size_t i = e->state.level - 1u;
+    if (i < e->def.level_presentation.size() && e->def.level_presentation[i] != 0) {
+        return e->def.level_presentation[i];
+    }
+    return e->def.presentation;
+}
+
+void Registry::level_progress(Handle h, std::uint32_t* into, std::uint32_t* span) const {
+    std::uint32_t a = 0, b = 0;
+    if (const Entry* e = entry(h)) {
+        const std::size_t level = e->state.level;
+        const std::uint32_t base = level >= 2 ? e->def.level_xp[level - 2] : 0;
+        if (level - 1 < e->def.level_xp.size()) {
+            b = e->def.level_xp[level - 1] - base;
+            a = std::min(e->state.xp - base, b);
+        }
+    }
+    if (into) *into = a;
+    if (span) *span = b;
+}
+
+Result Registry::add_xp(Handle h, std::uint32_t amount, std::uint32_t* levels) {
+    if (levels) *levels = 0;
+    Entry* e = entry(h);
+    if (!e) return Result::Unknown;
+    if (!e->state.owned) return Result::NotOwned;
+    if (amount == 0) return Result::Ok;
+    const std::uint32_t xp = e->state.xp > UINT32_MAX - amount ? UINT32_MAX : e->state.xp + amount;
+    if (xp == e->state.xp) return Result::Ok;
+    e->state.xp = xp;
+    const std::uint8_t old_level = e->state.level;
+    e->state.level = level_for(e->def, xp);
+    emit(Event::Experience, h);
+    if (e->state.level > old_level) {
+        if (levels) *levels = e->state.level - old_level;
+        if (cap(*e) > 0) e->state.ammo = cap(*e);  // as the game's level-up: a full weapon
+        emit(Event::LevelUp, h);
+    }
+    return Result::Ok;
+}
+
+Result Registry::buy_ammo(Handle h, std::int32_t bolts, std::int32_t* rounds, std::int32_t* cost) {
+    if (rounds) *rounds = 0;
+    if (cost) *cost = 0;
+    Entry* e = entry(h);
+    if (!e) return Result::Unknown;
+    if (!e->state.owned) return Result::NotOwned;
+    if (e->def.ammo_price <= 0 || cap(*e) == 0) return Result::InvalidField;
+    const std::int32_t room = cap(*e) - e->state.ammo;
+    if (room <= 0) return Result::Ok;
+    const std::int32_t n = std::min(room, std::max(bolts, 0) / e->def.ammo_price);
+    if (n <= 0) return Result::NoAmmo;
+    e->state.ammo += n;
+    if (rounds) *rounds = n;
+    if (cost) *cost = n * e->def.ammo_price;
+    emit(Event::Ammo, h);
+    return Result::Ok;
+}
 
 WeaponState Registry::fresh_state(const WeaponDef& def) const {
     WeaponState s;
@@ -258,8 +363,8 @@ Result Registry::set_available(Handle h, bool available) {
 Result Registry::set_ammo(Handle h, std::int32_t ammo) {
     Entry* e = entry(h);
     if (!e) return Result::Unknown;
-    if (e->def.max_ammo == 0) return Result::Ok;  // endless
-    const std::int32_t v = std::clamp(ammo, 0, e->def.max_ammo);
+    if (cap(*e) == 0) return Result::Ok;  // endless
+    const std::int32_t v = std::clamp(ammo, 0, cap(*e));
     if (v == e->state.ammo) return Result::Ok;
     e->state.ammo = v;
     emit(Event::Ammo, h);
@@ -270,9 +375,9 @@ Result Registry::add_ammo(Handle h, std::int32_t delta, std::int32_t* leftover) 
     if (leftover) *leftover = 0;
     Entry* e = entry(h);
     if (!e) return Result::Unknown;
-    if (e->def.max_ammo == 0) return Result::Ok;
+    if (cap(*e) == 0) return Result::Ok;
     const std::int64_t want = static_cast<std::int64_t>(e->state.ammo) + delta;
-    const std::int64_t got = std::clamp<std::int64_t>(want, 0, e->def.max_ammo);
+    const std::int64_t got = std::clamp<std::int64_t>(want, 0, cap(*e));
     if (leftover) *leftover = static_cast<std::int32_t>(want - got);
     if (got != e->state.ammo) {
         e->state.ammo = static_cast<std::int32_t>(got);
@@ -367,9 +472,10 @@ std::vector<std::uint8_t> Registry::save() const {
     put_u32(b, static_cast<std::uint32_t>(m_weapons.size() + m_dormant.size()));
     auto record = [&b](const std::string& id, const WeaponState& s) {
         put_str(b, id);
-        put_u16(b, kPayload1);
+        put_u16(b, kPayload2);
         put_u8(b, static_cast<std::uint8_t>((s.owned ? kSavedOwned : 0) | (s.available ? kSavedAvailable : 0)));
         put_u32(b, static_cast<std::uint32_t>(s.ammo));
+        put_u32(b, s.xp);
     };
     for (Handle h : m_sorted) record(m_weapons[h - 1].def.id, m_weapons[h - 1].state);
     for (const Dormant& d : m_dormant) record(d.id, d.state);
@@ -398,6 +504,7 @@ Result Registry::load(const std::vector<std::uint8_t>& bytes) {
         s.owned = (flags & kSavedOwned) != 0;
         s.available = (flags & kSavedAvailable) != 0;
         s.ammo = static_cast<std::int32_t>(r.u32());
+        if (payload >= kPayload2) s.xp = r.u32();
         r.at = end;  // fields of later formats are skipped
         if (!r.ok) return Result::BadData;
         records.emplace_back(std::move(id), s);
@@ -410,7 +517,9 @@ Result Registry::load(const std::vector<std::uint8_t>& bytes) {
         if (Entry* e = entry(find(id))) {
             e->state.owned = s.owned;
             e->state.available = s.available;
-            e->state.ammo = e->def.max_ammo > 0 ? std::clamp(s.ammo, 0, e->def.max_ammo) : 0;
+            e->state.xp = s.xp;
+            e->state.level = level_for(e->def, s.xp);
+            e->state.ammo = cap(*e) > 0 ? std::clamp(s.ammo, 0, cap(*e)) : 0;
         } else {
             m_dormant.push_back({id, s});
         }

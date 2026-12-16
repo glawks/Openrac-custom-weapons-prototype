@@ -14,7 +14,9 @@
 #include "core/backend.hpp"
 #include "core/registry.hpp"
 
+#include <array>
 #include <cstdint>
+#include <vector>
 
 namespace orw::rac2 {
 
@@ -32,9 +34,22 @@ public:
     // backend then does nothing and ready() is false).
     ProxyBackend(Engine& engine, bool enabled, const char* name);
 
+    // A presentation is a stock weapon's item id in the low byte and, above it, how many versions
+    // on from its first row the look is (look(42, 3): the Gravity Bomb's fourth row). Past the end
+    // of the item's chain the last row is used.
+    static constexpr std::uint32_t look(int item, int versions = 0) {
+        return static_cast<std::uint32_t>(item) | (static_cast<std::uint32_t>(versions) << 8);
+    }
+    static constexpr int look_item(std::uint32_t presentation) { return static_cast<int>(presentation & 0xFF); }
+    static constexpr int look_versions(std::uint32_t presentation) { return static_cast<int>(presentation >> 8); }
+    static constexpr int kMaxVersions = 8;
+
     // Whether `presentation` is a stock weapon this backend can show (30 Lancer, 42 Gravity Bomb:
-    // both are given at every level start, so their classes are always loaded).
+    // both are given at every level start, so their classes are always loaded), at most
+    // kMaxVersions on.
     static bool valid_presentation(std::uint32_t presentation);
+    // Whether every level's presentation of `def` is one (the mod checks before registering).
+    static bool valid_presentations(const WeaponDef& def);
 
     // ---- Backend ----
     const char* name() const override { return m_name; }
@@ -52,10 +67,25 @@ public:
     void before_take_ammo(Registry& registry, int item);
     // Weapon_TakeAmmo, after the original: put the bound weapon's ammo back over the game's.
     void after_take_ammo(Registry& registry, int item);
-    // Weapon_LevelUp: whether to block the step. The proxy never levels up, and neither does the
-    // presentation's real weapon while the proxy is in hand (the stock weapon code credits kills
-    // to its own id, so a custom weapon's kills would otherwise level the real weapon up).
+    // Weapon_LevelUp: whether to block the step. The proxy never levels up. (The presentation's
+    // real weapon is no longer blocked: after_record_death gives back what a custom weapon's
+    // kill added to it, at once, so it only levels from its own kills.)
     bool block_level_up(const Registry& registry, int item) const;
+
+    // Moby_RecordDeath, around the original: a kill's experience goes to the custom weapon that
+    // made it (docs/07-phase4-plan.md, "Kill credit"). before_ notes the experience of the proxy
+    // and of each look item; after_ gives each gain to its custom weapon and puts the game's
+    // value back, or leaves it where the real weapon made the kill.
+    void before_record_death();
+    void after_record_death(Registry& registry);
+
+    // on_weapon_fire / on_shot_end: the shots in flight and whose they are. `key` is the shot's
+    // serial (or its slot where it has none); a shot with no moby (flag ROUNDS) is not kept.
+    void shot_fired(const Registry& registry, int item, std::uint32_t key, bool has_moby);
+    void shot_ended(std::uint32_t key, int item);
+
+    // How many shots are being followed (for the test UI and tests).
+    std::size_t shots_in_flight() const;
     // on_pad: whether to hold the fire button up (the proxy is in hand and its weapon cannot fire).
     bool fire_blocked(const Registry& registry) const;
 
@@ -73,6 +103,23 @@ public:
 private:
     enum class Phase { Idle, Unholster, Equip };
 
+    struct Shot {
+        std::uint32_t key;
+        int item;          // the item the shot reported (33, or the look's real item)
+        Handle weapon;     // the custom weapon that fired it; kNoWeapon: the real weapon
+        long fired;        // tick
+        long ended;        // tick it ended, -1 while it flies
+    };
+    // A shot's kill may come a little after the shot ends (a blast left behind).
+    static constexpr long kShotGraceTicks = 45;
+    static constexpr std::size_t kMaxShots = 64;
+    // The items whose experience a kill can raise for a custom weapon.
+    static constexpr std::array<int, 3> kWatchedXp = {kProxyId, 30, 42};
+
+    // Who earned experience gained on `item`: a custom weapon, or kNoWeapon for the real weapon.
+    Handle earner(int item) const;
+    // The table row the presentation shows.
+    int look_row(std::uint32_t presentation) const;
     void prepare_row(const Registry& registry, Handle h);
     void sync_ammo(const Registry& registry);
     void start_equip(Registry& registry);
@@ -93,9 +140,15 @@ private:
     int m_restore_in = 0;            // ticks until a weapon is put back after a level start
     Handle m_restore = kNoWeapon;
     int m_last_hand = -1;
-    // The presentation's experience when the proxy came into hand: kills with the proxy credit the
-    // real weapon (in-game test, run 1), so anything above it is taken back each tick.
-    std::int32_t m_xp_presentation = 0;
+    std::uint32_t m_bound_look = 0;  // the presentation the row was made from
+    int m_bound_row = -1;
+    std::int32_t m_bound_cap = -1;   // the ammo capacity written in the row
+
+    // Kill credit.
+    long m_tick = 0;
+    std::vector<Shot> m_shots;
+    std::array<std::int32_t, kWatchedXp.size()> m_xp_before{};
+    bool m_in_death = false;
 
     // What the save hook took away from the proxy's bytes.
     bool m_saved_owned = false;

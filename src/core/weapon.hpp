@@ -4,8 +4,10 @@
 // backend (src/backend/<game>/) maps weapons onto the engine; the core never knows how.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace orw {
 
@@ -31,6 +33,9 @@ enum class Result {
 };
 
 const char* to_string(Result r);
+
+// Levels: a weapon has 1 + level_xp.size() levels, at most kMaxLevels.
+inline constexpr std::size_t kMaxLevels = 8;
 
 // Bits of WeaponDef::flags.
 enum WeaponFlags : std::uint32_t {
@@ -60,6 +65,20 @@ struct WeaponDef {
     // Seconds between shots, 0 to 60.
     float cooldown_seconds = 0.0f;
     std::uint32_t flags = kFlagNone;
+
+    // ---- experience (since phase 4) ----
+    // XP needed for level 2, 3, ...: rising, each above 0. Empty: the weapon has one level.
+    std::vector<std::uint32_t> level_xp;
+    // Max ammo at each level (empty: max_ammo at every level). Its size is the level count, each
+    // above 0; max_ammo must not be 0 (endless) then. A level-up fills the ammo to the new cap.
+    std::vector<std::int32_t> level_max_ammo;
+    // Opaque presentation for each level (0 or missing: `presentation`), for a look that changes
+    // with the level (a backend may show the stock weapon's upgraded version).
+    std::vector<std::uint32_t> level_presentation;
+    // What a kill is worth to this weapon, times the game's XP for it: 0 to 100.
+    float xp_scale = 1.0f;
+    // Bolts per round when ammo is bought (0: it can't be bought).
+    std::int32_t ammo_price = 0;
 };
 
 // A weapon's state, kept by the registry per weapon. Nothing here is shared between weapons, so
@@ -71,6 +90,8 @@ struct WeaponState {
     std::int32_t ammo = 0;           // meaningless when the definition's max_ammo is 0
     float cooldown_remaining = 0.0f; // seconds until the next shot
     std::uint32_t shots = 0;         // shots fired this session (diagnostics)
+    std::uint32_t xp = 0;            // experience earned by this weapon only (since phase 4)
+    std::uint8_t level = 1;          // 1 up, from xp and the definition's level_xp
 };
 
 }  // namespace orw

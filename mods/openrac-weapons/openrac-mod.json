@@ -2,9 +2,9 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "author": "glawks",
-  "description": "Prototype of the custom weapon framework, Phase 3: custom weapons shown through one borrowed item id (33). All three Going Commando discs (NTSC-U v1.01, PAL, NTSC-U v2.00). Its tab in OpenRAC's menu, Custom weapons, puts two test weapons in hand.",
+  "description": "Prototype of the custom weapon framework, Phase 4: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. All three Going Commando discs (NTSC-U v1.01, PAL, NTSC-U v2.00). Its tab in OpenRAC's menu, Custom weapons, puts two test weapons in hand and buys their ammo; a small HUD shows the one in hand.",
   "license": "MIT",
   "api": "1.42",
   "multiplayer": "solo",
@@ -20,7 +20,8 @@
     "rac2.weapon.take_ammo",
     "rac2.weapon.level_up",
     "rac2.save.serialize",
-    "rac2.level.load"
+    "rac2.level.load",
+    "rac2.moby.record_death"
   ],
   "settings": [
     {
@@ -30,6 +31,14 @@
       "type": "bool",
       "default": true,
       "description": "A test weapon the save does not own yet is given (with its starting ammo) the first time it is put in hand from the menu."
+    },
+    {
+      "key": "hud",
+      "multiplayer": "own",
+      "name": "Custom weapon HUD",
+      "type": "bool",
+      "default": true,
+      "description": "A small panel at the bottom left while a custom weapon is in hand: its name, ammo, level and XP bar."
     }
   ]
 }

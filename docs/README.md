@@ -11,7 +11,8 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [04-probe-results.md](04-probe-results.md): runtime probe logs and what they show
 - [05-phase3-plan.md](05-phase3-plan.md): Phase 3 plan, proxy id 33 on NTSC-U
 - [06-phase3-testing.md](06-phase3-testing.md): what Phase 3 built and the in-game test steps
-- [07-phase4-plan.md](07-phase4-plan.md): Phase 4 plan (own XP and levels per weapon, shot tracking, menu ammo), waiting for approval
+- [07-phase4-plan.md](07-phase4-plan.md): Phase 4 plan (own XP and levels per weapon, shot tracking, menu ammo, overlay HUD), approved and built
+- [08-phase4-testing.md](08-phase4-testing.md): what 0.4.0 adds and the Phase 4 in-game test steps
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
 | [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |

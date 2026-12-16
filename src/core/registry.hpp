@@ -25,6 +25,8 @@ enum class Event {
     Ammo,           // ammo changed
     Fired,          // a shot was taken (ammo and cooldown already updated)
     Activated,      // became the active weapon (handle), or none (kNoWeapon)
+    Experience,     // xp changed (a level-up comes as Experience then LevelUp)
+    LevelUp,        // the level rose (ammo already filled to the new cap)
     Loaded,         // state replaced from saved data
 };
 
@@ -70,6 +72,20 @@ public:
     Result can_fire(Handle h) const;
     // Takes one shot: checks can_fire, spends ammo_per_shot, starts the cooldown.
     Result fire(Handle h);
+    // The weapon's max ammo at its current level (0: endless).
+    std::int32_t max_ammo(Handle h) const;
+    // The presentation for the weapon's current level.
+    std::uint32_t presentation(Handle h) const;
+    // XP from the current level to the next: *into, *span (span 0 at the last level).
+    void level_progress(Handle h, std::uint32_t* into, std::uint32_t* span) const;
+    // Adds `amount` XP (saturating). Each level reached fills the ammo to the new cap.
+    // *levels (if given) gets how many levels were gained. Needs the weapon owned.
+    Result add_xp(Handle h, std::uint32_t amount, std::uint32_t* levels = nullptr);
+    // Buys rounds to fill the weapon with up to `bolts` bolts at its ammo_price: *rounds and
+    // *cost (if given) get what was bought and what it cost (the caller takes the bolts).
+    // InvalidField: the weapon has no price or is endless. NoAmmo: not even one round affordable
+    // (or already full: *rounds 0, Ok).
+    Result buy_ammo(Handle h, std::int32_t bolts, std::int32_t* rounds = nullptr, std::int32_t* cost = nullptr);
     // Advances every weapon's cooldown by `seconds` (one game tick).
     void tick(float seconds);
 
@@ -117,6 +133,8 @@ private:
     Entry* entry(Handle h);
     const Entry* entry(Handle h) const;
     WeaponState fresh_state(const WeaponDef& def) const;
+    static std::int32_t cap(const Entry& e);
+    static std::uint8_t level_for(const WeaponDef& def, std::uint32_t xp);
     void emit(Event e, Handle h);
     void rebuild_sorted();
 

@@ -30,10 +30,19 @@ public:
 
     bool row_ready(int id) const override { return m_mod.weapon_record(id) != 0; }
 
-    void copy_row(int from, int to) override {
-        const openrac::gaddr src = m_mod.weapon_record(from);
+    std::uint32_t table_u32(int row, std::uint32_t offset) const override {
+        const openrac::gaddr at = table_row(row);
+        return at == 0 ? 0 : mem().read<std::uint32_t>(at + offset);
+    }
+    std::uint16_t table_u16(int row, std::uint32_t offset) const override {
+        const openrac::gaddr at = table_row(row);
+        return at == 0 ? 0 : mem().read<std::uint16_t>(at + offset);
+    }
+
+    void copy_table_row(int row, int to) override {
+        const openrac::gaddr src = table_row(row);
         const openrac::gaddr dst = m_mod.weapon_record(to);
-        if (src == 0 || dst == 0) return;
+        if (src == 0 || dst == 0 || src == dst) return;
         for (std::uint32_t off = 0; off < kRecordSize; off += 4) {
             mem().write<std::uint32_t>(dst + off, mem().read<std::uint32_t>(src + off));
         }
@@ -84,6 +93,17 @@ private:
     static constexpr std::uint32_t kMobyClass = 0xAA;     // s16 o_class
     static std::uint32_t u(int id) { return static_cast<std::uint32_t>(id); }
     openrac::Memory mem() const { return m_mod.memory(); }
+
+    // Row `row`'s address: the table's start is the wrench's row less its row index times the
+    // row size (the port gives rows by item only). 0 when the level program is not loaded.
+    openrac::gaddr table_row(int row) const {
+        if (row < 0 || row >= kRecordRows) return 0;
+        const openrac::gaddr wrench = m_mod.weapon_record(kWrench);
+        if (wrench == 0) return 0;
+        const std::uint32_t at = mem().read<std::uint8_t>(m_disc.record_row + kWrench);
+        return wrench - at * kRecordSize + static_cast<std::uint32_t>(row) * kRecordSize;
+    }
+    static constexpr int kWrench = 10;
 
     openrac::Mod& m_mod;
     const Disc& m_disc;

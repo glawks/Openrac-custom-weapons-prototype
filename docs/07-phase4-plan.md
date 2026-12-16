@@ -1,6 +1,8 @@
 # Phase 4 plan: two dummy weapons with their own identity and XP
 
-Status: **proposed, waiting for approval**. Nothing in this document is built yet.
+Status: **approved and built** (openrac-weapons 0.4.0), with two changes the user agreed on
+16 Dec 2026: a small overlay HUD was added, and the HUD XP mirror was dropped in its favour (see
+"HUD"). In-game test steps: [08-phase4-testing.md](08-phase4-testing.md).
 
 Phase 3 proved the proxy (borrowed id 33) on NTSC-U, PAL and v2.00. Phase 4 turns the two test
 weapons into real custom weapons. Each one keeps its own ammo, cooldown, XP and level, and that
@@ -19,8 +21,9 @@ testing): **each custom weapon earns its own XP, stored in the mod.**
    still credits the custom weapon that threw it (the gap left open in Phase 3).
 4. **Saved in the mod.** XP and level go in the sidecar (format 2). Old format 1 sidecars load
    with XP 0.
-5. **Ammo you can buy (optional, see decision).** A "Buy ammo" row in the Custom weapons menu
-   that spends bolts at the weapon's price, on all three discs.
+5. **Ammo you can buy (approved).** A "Buy ammo" row in the Custom weapons menu (not the
+   vendor) that spends bolts at the weapon's price, on all three discs.
+6. **A HUD of its own (added).** A small overlay panel while a custom weapon is in hand.
 
 Out of scope: the real vendor (ammo shop) list, new models, EQS, the HUD weapon name. Those are
 Phase 5 to 7 topics.
@@ -74,26 +77,34 @@ ours. The per-tick check stays only as a safety net for id 33.
   which step 3 already covers.
 - The table is capped (64 shots) and cleared on level load.
 
-### HUD XP bar
+### HUD
 
-The game's XP bar reads the row of the item in hand (id 33). The backend writes a mirror value
-into id 33's XP so the bar shows the custom weapon's progress to its next level, scaled to the
-row's step and kept under it. The level-up block on 33 from Phase 3 stays, so the game never
-steps the proxy row. The save hook still clears 33's XP.
+The mod draws its own panel with the SDK overlay (`on_overlay`, 512 x 448 picture units) at the
+bottom left, only while a custom weapon is in hand: the weapon's name, its ammo and cap, its
+level, and an XP bar to the next level (gold and full at the last level). "LEVEL UP" shows above
+it for two seconds after a level-up. The setting `hud` turns it off. The panel is drawn from a
+copy the game thread makes each tick, since the overlay may run on the window's thread.
 
-If the bar misbehaves in testing (for example it flashes a level-up), the mirror is turned off by
-a setting and the menu's info rows show XP instead.
+Dropped: mirroring the custom weapon's XP into id 33 so the game's own bar would show it. It was
+the riskiest part of the plan (risk 5) and the overlay shows the same thing.
 
 ### Level-ups
 
 On a level-up the backend logs it, refills ammo to the new level's cap, and (where the look has
-one) can switch the proxy row to the look's next version row, such as Lancer to Heavy Lancer.
-That look swap is a definition option, off for test-a and on for test-b, so both paths are tested.
+one) can switch the proxy row to a later version row of the look.
+
+Built as: a RaC2 presentation is the look's item id in the low byte plus how many versions on
+(`ProxyBackend::look(42, n)`). The backend copies the look's *table row* (first version row ==
+item id, then the +0x4A links, stopping at the chain's end), not the player's own current row.
+This also means a custom weapon's look no longer follows the player's own upgrades of the real
+weapon. test-b ("Test Lobber") switches to the last row of the Gravity Bomb's chain at level 3.
+When the look changes while the weapon is in hand, the backend goes through the wrench again.
 
 ### Menu (Custom weapons tab)
 
-New info rows: level and XP for each weapon. New actions: "Buy ammo A" and "Buy ammo B" (if
-approved), and "Give 500 XP" to test level-ups without a long grind.
+New info rows: level and XP for each weapon. New actions: "Buy Test Rifle ammo", "Buy Test Lobber
+ammo", and "XP to the next level" for each, to test level-ups without a long grind (built as "to
+the next level" because the scale of the game's XP units is not known yet).
 
 ### Version notes
 
@@ -113,7 +124,12 @@ through the Phase 3 engine layer.
 3. **Kills that don't go through `Moby_RecordDeath`.** Some bosses and scripted deaths may not.
    Those kills give no XP to anyone, as in the game. Logged, not fixed.
 4. **`Moby_RecordDeath` also runs for crates.** Crates give no weapon XP, so the diff sees nothing.
-5. **XP mirror on the HUD.** Untested. It falls back to off (see above).
+5. **XP mirror on the HUD.** Dropped (see "HUD").
+8. **Shot reports.** `on_weapon_fire` tells shots of the Gravity Bomb (class 3300) with a serial,
+   so bomb kills are followed. If a port gives no shot calls, a bomb that lands after a switch
+   counts for the real Gravity Bomb (logged at load).
+9. **XP scale.** The level thresholds (Rifle 3000 / 9000 / 20000, Lobber 2000 / 6000) are in the
+   game's raw units and are a guess. Each kill logs its raw XP, so they can be tuned after a test.
 6. **Look swap on level-up.** The next version row may have a different class, which the game
    must load. The Phase 3 row-repair path already handles a class change, but this needs an
    in-game test.

@@ -41,7 +41,7 @@ public:
     // ---- the game's side ----
     void load_level(int level) {
         m_level = level;
-        for (int id = 0; id < rac2::kItemCount; ++id) disc_row(id, m_rows[id]);
+        for (int row = 0; row < rac2::kRecordRows; ++row) disc_row(row, m_rows[row]);
         // The level start: an item in hand whose row is inactive is swapped for the wrench.
         if (m_hand != 0 && u32(m_hand, rec::kExists) == 0) m_hand = 10;
         m_pending = -1;
@@ -64,7 +64,9 @@ public:
     int hand() const override { return m_hand; }
     int held_class() const override { return static_cast<int>(u32(m_hand, rec::kClass)); }
     bool row_ready(int) const override { return m_level >= 0; }
-    void copy_row(int from, int to) override { m_rows[to] = m_rows[from]; }
+    std::uint32_t table_u32(int row, std::uint32_t off) const override { return u32(row, off); }
+    std::uint16_t table_u16(int row, std::uint32_t off) const override { return u16(row, off); }
+    void copy_table_row(int row, int to) override { m_rows[to] = m_rows[row]; }
     std::uint32_t row_u32(int id, std::uint32_t off) const override { return u32(id, off); }
     void set_row_u32(int id, std::uint32_t off, std::uint32_t v) override { std::memcpy(&m_rows[id][off], &v, 4); }
     void set_row_u16(int id, std::uint32_t off, std::uint16_t v) override { std::memcpy(&m_rows[id][off], &v, 2); }
@@ -110,7 +112,10 @@ private:
         auto put16 = [&](std::uint32_t off, std::uint16_t v) { std::memcpy(&row[off], &v, 2); };
         switch (id) {
         case 30: put32(rec::kExists, 1); put32(rec::kClass, 1490); put16(rec::kNext, 60); put16(rec::kAmmoMax, 200); break;
+        case 60: put32(rec::kExists, 1); put32(rec::kClass, 1490); put16(rec::kPrev, 30); put16(rec::kAmmoMax, 220); break;
         case 42: put32(rec::kExists, 1); put32(rec::kClass, 3299); put16(rec::kNext, 71); put16(rec::kAmmoMax, 8); break;
+        case 71: put32(rec::kExists, 1); put32(rec::kClass, 3299); put16(rec::kNext, 72); put16(rec::kPrev, 42); break;
+        case 72: put32(rec::kExists, 1); put32(rec::kClass, 4100); put16(rec::kPrev, 71); break;
         case 10: put32(rec::kExists, 1); put32(rec::kClass, 71); break;
         case 12: put32(rec::kExists, 1); put32(rec::kClass, 192); break;
         case kProxy: put32(rec::kClass, 2076); put32(rec::kDamage, 0x40400000); break;
@@ -120,7 +125,8 @@ private:
 
     int m_level = 0;
     int m_pending = -1;
-    std::array<std::array<std::uint8_t, rac2::kRecordSize>, 64> m_rows{};
+    // Indexed by table row; item id == row for the first versions (the fake never upgrades).
+    std::array<std::array<std::uint8_t, rac2::kRecordSize>, rac2::kRecordRows> m_rows{};
 };
 
 WeaponDef def_a() {
@@ -435,7 +441,8 @@ void test_release_and_level_up() {
     f.tick();
     f.backend.request_hand(f.reg, f.a);
     f.tick();
-    CHECK(f.backend.block_level_up(f.reg, 30));   // A shows the Lancer: its level-up waits
+    // The real Lancer levels from its own kills only (after_record_death), so it is never blocked.
+    CHECK(!f.backend.block_level_up(f.reg, 30));
     CHECK(!f.backend.block_level_up(f.reg, 42));
     CHECK(f.backend.request_hand(f.reg, kNoWeapon) == Result::Ok);
     CHECK(f.game.equip_log.back() == 10);
@@ -474,30 +481,174 @@ void test_refusals_and_timeout() {
     CHECK(f.game.equips > 2);  // asked again while waiting
 }
 
-void test_xp_stays_with_the_real_weapon() {
+// A death the game records: Moby_RecordDeath's hook around the game raising `item`'s experience.
+void kill(Fixture& f, int item, std::int32_t xp) {
+    f.backend.before_record_death();
+    f.game.set_xp(item, f.game.xp(item) + xp);
+    f.backend.after_record_death(f.reg);
+}
+
+void test_lancer_look_kills_credit_the_custom_weapon() {
     Fixture f;
     f.game.set_xp(30, 1000);
     f.tick();
     f.backend.request_hand(f.reg, f.a);
     f.tick();
-    // Kills with A credit the Lancer's id; the backend takes the gain back.
-    f.game.set_xp(30, 1164);
-    f.tick();
+    CHECK(f.reg.active() == f.a);
+    // The Lancer look has no shot moby: the game credits the item in hand, the proxy.
+    kill(f, kProxy, 64);
+    CHECK(f.reg.state(f.a)->xp == 64);
+    CHECK(f.game.xp(kProxy) == 0);
     CHECK(f.game.xp(30) == 1000);
-    // Out of the proxy's hand, the real Lancer earns as usual.
+    CHECK(f.reg.state(f.b)->xp == 0);
+    // Even if the look's own id were credited (no shot seen), it is A's while the proxy is in hand.
+    kill(f, 30, 32);
+    CHECK(f.reg.state(f.a)->xp == 96 && f.game.xp(30) == 1000);
+    // The real Lancer in hand earns for itself.
     f.game.player_selects(30);
     f.tick();
-    f.game.set_xp(30, 1200);
-    f.tick();
+    kill(f, 30, 200);
+    CHECK(f.game.xp(30) == 1200 && f.reg.state(f.a)->xp == 96);
+    // A death that gives nothing changes nothing.
+    kill(f, 30, 0);
     CHECK(f.game.xp(30) == 1200);
-    CHECK(!f.backend.block_level_up(f.reg, 30));
-    // Back to A: the new snapshot is taken at the equip.
-    f.backend.request_hand(f.reg, f.a);
-    f.tick(2);
-    CHECK(f.reg.active() == f.a);
-    f.game.set_xp(30, 1300);
+}
+
+void test_thrown_bomb_credits_its_weapon_after_a_switch() {
+    Fixture f;
+    f.game.set_xp(42, 500);
     f.tick();
-    CHECK(f.game.xp(30) == 1200);
+    f.backend.request_hand(f.reg, f.b);
+    f.tick();
+    CHECK(f.reg.active() == f.b);
+    f.backend.shot_fired(f.reg, 42, 5, true);
+    CHECK(f.backend.shots_in_flight() == 1);
+    kill(f, 42, 100);  // the bomb lands while B is still in hand
+    CHECK(f.reg.state(f.b)->xp == 100 && f.game.xp(42) == 500);
+    f.backend.shot_ended(5, 42);
+    CHECK(f.backend.shots_in_flight() == 0);
+
+    // Throw, then switch to the wrench before it lands: still B's.
+    f.backend.shot_fired(f.reg, 42, 6, true);
+    f.game.player_selects(10);
+    f.tick(3);
+    CHECK(f.reg.active() == kNoWeapon);
+    kill(f, 42, 50);
+    CHECK(f.reg.state(f.b)->xp == 150 && f.game.xp(42) == 500);
+    // Its blast kills just after it ended: still B's, within the grace.
+    f.backend.shot_ended(6, 42);
+    f.tick(10);
+    kill(f, 42, 50);
+    CHECK(f.reg.state(f.b)->xp == 200 && f.game.xp(42) == 500);
+    // Long after: a kill on 42 with no shot of B's about is the real bomb's.
+    f.tick(static_cast<int>(60));
+    kill(f, 42, 70);
+    CHECK(f.reg.state(f.b)->xp == 200 && f.game.xp(42) == 570);
+}
+
+void test_real_and_custom_bombs_together() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.b);
+    f.tick();
+    f.backend.shot_fired(f.reg, 42, 7, true);   // B's
+    f.game.player_selects(42);
+    f.tick();
+    f.backend.shot_fired(f.reg, 42, 8, true);   // the real Gravity Bomb's
+    CHECK(f.backend.shots_in_flight() == 2);
+    kill(f, 42, 40);  // the oldest in flight lands first: B's
+    CHECK(f.reg.state(f.b)->xp == 40 && f.game.xp(42) == 0);
+    f.backend.shot_ended(7, 42);
+    kill(f, 42, 40);  // the one still flying: the real bomb's
+    CHECK(f.reg.state(f.b)->xp == 40 && f.game.xp(42) == 40);
+    // Shots of other weapons and shots with no moby are not followed.
+    f.backend.shot_fired(f.reg, 12, 9, true);
+    f.backend.shot_fired(f.reg, 30, 0, false);
+    CHECK(f.backend.shots_in_flight() == 1);
+    // A level change drops them all.
+    f.game.load_level(3);
+    f.tick();
+    CHECK(f.backend.shots_in_flight() == 0);
+}
+
+void test_proxy_xp_with_nothing_bound_is_dropped() {
+    Fixture f;
+    f.tick();
+    kill(f, kProxy, 64);
+    CHECK(f.game.xp(kProxy) == 0);
+    CHECK(f.reg.state(f.a)->xp == 0 && f.reg.state(f.b)->xp == 0);
+}
+
+void test_xp_scale() {
+    FakeGame game;
+    Registry reg;
+    WeaponDef d = def_a();
+    d.xp_scale = 0.5f;
+    Handle h;
+    reg.register_weapon("orw-test", d, &h);
+    reg.close();
+    reg.grant(h);
+    ProxyBackend backend(game, true, "test");
+    backend.tick(reg);
+    backend.request_hand(reg, h);
+    game.step();
+    backend.tick(reg);
+    backend.before_record_death();
+    game.set_xp(kProxy, 65);
+    backend.after_record_death(reg);
+    CHECK(reg.state(h)->xp == 33);  // 32.5 rounds to 33
+}
+
+void test_level_up_changes_look_and_cap() {
+    FakeGame game;
+    Registry reg;
+    WeaponDef d = def_b();
+    d.level_xp = {100};
+    d.level_max_ammo = {12, 20};
+    d.level_presentation = {0, ProxyBackend::look(42, 5)};  // past the chain's end: its last row
+    CHECK(ProxyBackend::valid_presentations(d));
+    Handle h;
+    reg.register_weapon("orw-test", d, &h);
+    reg.close();
+    reg.grant(h);
+    ProxyBackend backend(game, true, "test");
+    auto tick = [&](int n) {
+        for (int i = 0; i < n; ++i) {
+            game.step();
+            reg.tick(1.0f / 60.0f);
+            backend.tick(reg);
+        }
+    };
+    tick(1);
+    backend.request_hand(reg, h);
+    tick(1);
+    CHECK(reg.active() == h && game.u32(kProxy, rec::kClass) == 3299);
+    CHECK(game.u16(kProxy, rec::kAmmoMax) == 12);
+    backend.shot_fired(reg, 42, 11, true);
+    backend.before_record_death();
+    game.set_xp(42, 100);
+    backend.after_record_death(reg);
+    CHECK(reg.state(h)->level == 2 && reg.state(h)->ammo == 20);
+    CHECK(game.xp(42) == 0);
+    // The next tick shows the new look: wrench first, then the proxy made from row 72.
+    tick(1);
+    CHECK(backend.switching());
+    tick(3);
+    CHECK(!backend.switching() && game.hand() == kProxy && reg.active() == h);
+    CHECK(game.u32(kProxy, rec::kClass) == 4100);
+    CHECK(game.u16(kProxy, rec::kAmmoMax) == 20);
+    CHECK(game.ammo(kProxy) == 20);
+    // And stays put (no switch every tick).
+    const int equips = game.equips;
+    tick(30);
+    CHECK(game.equips == equips);
+
+    WeaponDef bad = def_b();
+    bad.level_xp = {100};
+    bad.level_presentation = {0, 12};
+    CHECK(!ProxyBackend::valid_presentations(bad));
+    bad.level_presentation = {0, ProxyBackend::look(42, 9)};
+    CHECK(!ProxyBackend::valid_presentations(bad));
 }
 
 void test_reset() {
@@ -526,8 +677,13 @@ int main() {
     test_player_switching_away();
     test_save_keeps_the_proxy_out();
     test_release_and_level_up();
+    test_lancer_look_kills_credit_the_custom_weapon();
+    test_thrown_bomb_credits_its_weapon_after_a_switch();
+    test_real_and_custom_bombs_together();
+    test_proxy_xp_with_nothing_bound_is_dropped();
+    test_xp_scale();
+    test_level_up_changes_look_and_cap();
     test_refusals_and_timeout();
-    test_xp_stays_with_the_real_weapon();
     test_reset();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

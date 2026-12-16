@@ -1,8 +1,10 @@
-// openrac-weapons, Phase 3 prototype (docs/05-phase3-plan.md).
+// openrac-weapons, Phase 4 prototype (docs/07-phase4-plan.md).
 //
 // The core registry (src/core) plus the RaC2 proxy backend (src/backend/rac2): two test weapons,
-// each with its own ammo and cooldown, shown through the one borrowed item id 33. A tab of its own
-// in OpenRAC's menu ("Custom weapons") puts either in hand; the Phase 5 test UI replaces it.
+// each with its own ammo, cooldown, experience and levels, shown through the one borrowed item id
+// 33. Kills made with a custom weapon raise its own experience (Moby_RecordDeath, shot tracking),
+// kept in the mod's save sidecar. A tab of its own in OpenRAC's menu ("Custom weapons") puts either
+// in hand and buys ammo; a small overlay HUD shows the one in hand.
 //
 // Runs on all three discs (NTSC-U v1.01, PAL, NTSC-U v2.00): each one's borrowed id passed the
 // runtime check (docs/04-probe-results.md). A disc not in kVerifiedDiscs loads with weapons off.
@@ -14,9 +16,12 @@
 #include "backend/rac2/sdk_engine.hpp"
 #include "core/registry.hpp"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -44,7 +49,22 @@ orw::Handle g_weapon_a = orw::kNoWeapon;
 orw::Handle g_weapon_b = orw::kNoWeapon;
 
 bool g_debug_grant = true;
+bool g_hud = true;
 bool g_verified = false;
+
+// What the overlay draws, made on the game's thread each tick (the overlay may run on the
+// window's thread, so it reads only this copy).
+struct HudSnapshot {
+    bool show = false;
+    std::string name;
+    std::string ammo;
+    std::string level;
+    float progress = 0.0f;   // 0..1 to the next level; < 0 at the last level
+    int level_up_ticks = 0;  // "LEVEL UP" shown while above 0
+};
+std::mutex g_hud_mutex;
+HudSnapshot g_hud_snapshot;
+int g_level_up_ticks = 0;
 
 // The mod's tab in OpenRAC's menu. Presses reach the mod at the tick boundary after the menu
 // closes (the menu pauses the game); the tick then carries them out.
@@ -53,14 +73,22 @@ enum MenuAction : std::uint32_t {
     kMenuB,
     kMenuRelease,
     kMenuRefill,
+    kMenuBuyA,
+    kMenuBuyB,
+    kMenuXpA,
+    kMenuXpB,
     kMenuInfoHand,
     kMenuInfoA,
     kMenuInfoB,
+    kMenuInfoLevelA,
+    kMenuInfoLevelB,
 };
 bool g_menu = false;
 bool g_menu_request = false;
 orw::Handle g_menu_want = orw::kNoWeapon;
 bool g_menu_refill = false;
+orw::Handle g_menu_buy = orw::kNoWeapon;
+orw::Handle g_menu_xp = orw::kNoWeapon;
 std::uint64_t g_menu_shown_revision = ~0ull;
 std::uint64_t g_saved_revision = ~0ull;
 
@@ -74,27 +102,41 @@ bool disc_verified(const char* version) {
 }
 
 void register_test_weapons() {
+    using r2::ProxyBackend;
+    // Experience is in the game's own units (the per-item XP array's, compared by the game as
+    // value >> 5), so a kill is worth to a custom weapon what it is worth to the look's weapon.
     orw::WeaponDef a;
     a.id = "openrac-weapons/test-a";
-    a.name = "Test Weapon A";
-    a.description = "Phase 3 test: Lancer look, 120 rounds, 0.15 s between shots.";
-    a.presentation = 30;
+    a.name = "Test Rifle";
+    a.description = "Phase 4 test: Lancer look, fast shots, four levels with more ammo each.";
+    a.presentation = ProxyBackend::look(30);
     a.max_ammo = 120;
     a.starting_ammo = 120;
     a.cooldown_seconds = 0.15f;
     a.flags = orw::kFlagDryFire;  // holdable when empty, as the game's own weapons are
+    a.level_xp = {3000, 9000, 20000};
+    a.level_max_ammo = {120, 150, 180, 200};
+    a.ammo_price = 10;
 
     orw::WeaponDef b;
     b.id = "openrac-weapons/test-b";
-    b.name = "Test Weapon B";
-    b.description = "Phase 3 test: Gravity Bomb look, 12 rounds, 1 s between shots.";
-    b.presentation = 42;
+    b.name = "Test Lobber";
+    b.description = "Phase 4 test: Gravity Bomb look, slow bombs; its look changes at level 3.";
+    b.presentation = ProxyBackend::look(42);
     b.max_ammo = 12;
     b.starting_ammo = 12;
     b.cooldown_seconds = 1.0f;
     b.flags = orw::kFlagDryFire;
+    b.level_xp = {2000, 6000};
+    b.level_max_ammo = {12, 16, 20};
+    b.level_presentation = {0, 0, ProxyBackend::look(42, ProxyBackend::kMaxVersions)};  // its last row
+    b.ammo_price = 100;
 
     for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}}) {
+        if (!ProxyBackend::valid_presentations(*def)) {
+            log("register " + def->id + ": a look this backend cannot show");
+            continue;
+        }
         const orw::Result r = g_registry.register_weapon(kModId, *def, out);
         log("register " + def->id + ": " + orw::to_string(r));
     }
@@ -118,8 +160,66 @@ void bind(orw::Handle h) {
 
 std::string ammo_text(orw::Handle h) {
     const orw::WeaponState* st = g_registry.state(h);
+    if (!st) return "not registered";
     if (!st->owned) return "not owned";
-    return std::to_string(st->ammo) + "/" + std::to_string(g_registry.def(h)->max_ammo);
+    return std::to_string(st->ammo) + "/" + std::to_string(g_registry.max_ammo(h));
+}
+
+std::string level_text(orw::Handle h) {
+    const orw::WeaponState* st = g_registry.state(h);
+    if (!st) return "not registered";
+    std::uint32_t into = 0, span = 0;
+    g_registry.level_progress(h, &into, &span);
+    std::string t = "level " + std::to_string(st->level) + ", XP " + std::to_string(st->xp);
+    t += span == 0 ? " (max)" : " (" + std::to_string(into) + "/" + std::to_string(span) + " to next)";
+    return t;
+}
+
+void make_hud_snapshot() {
+    HudSnapshot hud;
+    const orw::Handle h = g_backend->in_hand();
+    if (g_level_up_ticks > 0) --g_level_up_ticks;
+    if (g_hud && h != orw::kNoWeapon) {
+        const orw::WeaponState* st = g_registry.state(h);
+        hud.show = true;
+        hud.name = g_registry.def(h)->name;
+        hud.ammo = g_registry.max_ammo(h) > 0 ? std::to_string(st->ammo) + " / " + std::to_string(g_registry.max_ammo(h))
+                                              : "endless";
+        hud.level = "Lv " + std::to_string(st->level);
+        std::uint32_t into = 0, span = 0;
+        g_registry.level_progress(h, &into, &span);
+        hud.progress = span == 0 ? -1.0f : static_cast<float>(into) / static_cast<float>(span);
+        hud.level_up_ticks = g_level_up_ticks;
+    }
+    std::lock_guard<std::mutex> lock(g_hud_mutex);
+    g_hud_snapshot = std::move(hud);
+}
+
+// The overlay HUD: a small panel at the bottom left while a custom weapon is in hand.
+void draw_hud(const openrac_overlay* o) {
+    HudSnapshot hud;
+    {
+        std::lock_guard<std::mutex> lock(g_hud_mutex);
+        hud = g_hud_snapshot;
+    }
+    if (!hud.show || o == nullptr) return;
+    constexpr float x = 16.0f, y = 372.0f, w = 168.0f, h = 52.0f;
+    o->rect(o->context, x, y, w, h, 0x101820B0u);
+    o->rect(o->context, x, y, 3.0f, h, 0x4FC3F7FFu);
+    o->text(o->context, x + 10.0f, y + 5.0f, 13.0f, 0xFFFFFFFFu, hud.name.c_str());
+    o->text(o->context, x + 10.0f, y + 21.0f, 11.0f, 0xFFE082FFu, hud.ammo.c_str());
+    const float lw = o->text_width(o->context, 11.0f, hud.level.c_str());
+    o->text(o->context, x + w - 10.0f - lw, y + 21.0f, 11.0f, 0xFFFFFFFFu, hud.level.c_str());
+    // The XP bar to the next level (full and gold at the last level).
+    const float bx = x + 10.0f, by = y + 39.0f, bw = w - 20.0f, bh = 5.0f;
+    o->rect(o->context, bx, by, bw, bh, 0x00000099u);
+    const float p = hud.progress < 0.0f ? 1.0f : std::min(std::max(hud.progress, 0.0f), 1.0f);
+    o->rect(o->context, bx, by, bw * p, bh, hud.progress < 0.0f ? 0xFFC107FFu : 0x4FC3F7FFu);
+    if (hud.level_up_ticks > 0) {
+        const char* up = "LEVEL UP";
+        const float uw = o->text_width(o->context, 14.0f, up);
+        o->text(o->context, x + (w - uw) / 2.0f, y - 20.0f, 14.0f, 0xFFC107FFu, up);
+    }
 }
 
 // At the tick boundary: take the menu's presses, and refresh the rows that show state.
@@ -132,6 +232,10 @@ void on_tick_boundary() {
         case kMenuB: g_menu_want = g_weapon_b, g_menu_request = true; break;
         case kMenuRelease: g_menu_want = orw::kNoWeapon, g_menu_request = true; break;
         case kMenuRefill: g_menu_refill = true; break;
+        case kMenuBuyA: g_menu_buy = g_weapon_a; break;
+        case kMenuBuyB: g_menu_buy = g_weapon_b; break;
+        case kMenuXpA: g_menu_xp = g_weapon_a; break;
+        case kMenuXpB: g_menu_xp = g_weapon_b; break;
         default: break;
         }
     }
@@ -145,26 +249,36 @@ void on_tick_boundary() {
     g_mod->menu_look(kMenuInfoHand, OPENRAC_DEVELOPER_MENU_INFO, hand);
     g_mod->menu_look(kMenuInfoA, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_a).c_str());
     g_mod->menu_look(kMenuInfoB, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_b).c_str());
+    g_mod->menu_look(kMenuInfoLevelA, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_a).c_str());
+    g_mod->menu_look(kMenuInfoLevelB, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_b).c_str());
 }
 
 void make_menu(openrac::Mod& mod) {
     static const openrac_developer_menu_item items[] = {
-        {"Test weapon A (Lancer look)", nullptr, kMenuA, "Put in hand"},
-        {"Test weapon B (Gravity Bomb look)", nullptr, kMenuB, "Put in hand"},
+        {"Test Rifle (Lancer look)", nullptr, kMenuA, "Put in hand"},
+        {"Test Lobber (Gravity Bomb look)", nullptr, kMenuB, "Put in hand"},
         {"Give the hand back (wrench)", nullptr, kMenuRelease, "Put in hand"},
-        {"Refill both", nullptr, kMenuRefill, "Ammo"},
+        {"Refill both (free)", nullptr, kMenuRefill, "Ammo"},
+        {"Buy Test Rifle ammo (10 bolts a round)", nullptr, kMenuBuyA, "Ammo"},
+        {"Buy Test Lobber ammo (100 bolts a round)", nullptr, kMenuBuyB, "Ammo"},
+        {"Test Rifle: XP to the next level", nullptr, kMenuXpA, "Experience (testing)"},
+        {"Test Lobber: XP to the next level", nullptr, kMenuXpB, "Experience (testing)"},
         {"In hand", nullptr, kMenuInfoHand, "State"},
-        {"Test weapon A ammo", nullptr, kMenuInfoA, "State"},
-        {"Test weapon B ammo", nullptr, kMenuInfoB, "State"},
+        {"Test Rifle ammo", nullptr, kMenuInfoA, "State"},
+        {"Test Lobber ammo", nullptr, kMenuInfoB, "State"},
+        {"Test Rifle level", nullptr, kMenuInfoLevelA, "State"},
+        {"Test Lobber level", nullptr, kMenuInfoLevelB, "State"},
     };
     g_menu = mod.developer_menu("Custom weapons", items, sizeof items / sizeof items[0]);
     if (!g_menu) {
         log("this OpenRAC has no mod tabs in its menu: nothing can put the test weapons in hand");
         return;
     }
-    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB}) mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
+    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB, kMenuInfoLevelA, kMenuInfoLevelB}) {
+        mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
+    }
     if (!g_verified) {
-        for (std::uint32_t row : {kMenuA, kMenuB, kMenuRelease, kMenuRefill}) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB}) {
             mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
         }
     }
@@ -175,9 +289,39 @@ void read_menu_requests() {
     if (g_menu_refill) {
         g_menu_refill = false;
         for (orw::Handle h : {g_weapon_a, g_weapon_b}) {
-            if (g_registry.state(h)->owned) g_registry.set_ammo(h, g_registry.def(h)->max_ammo);
+            if (g_registry.valid(h) && g_registry.state(h)->owned) g_registry.set_ammo(h, g_registry.max_ammo(h));
         }
         log("refilled the test weapons");
+    }
+    if (g_menu_buy != orw::kNoWeapon) {
+        const orw::Handle h = g_menu_buy;
+        g_menu_buy = orw::kNoWeapon;
+        if (g_registry.valid(h)) {
+            if (g_debug_grant && !g_registry.state(h)->owned) g_registry.grant(h);
+            const int bolts = g_mod->has_world() ? g_mod->bolts(0) : 0;
+            std::int32_t rounds = 0, cost = 0;
+            const orw::Result r = g_registry.buy_ammo(h, bolts, &rounds, &cost);
+            if (cost > 0) g_mod->bolts(-cost);
+            log("buy ammo for " + g_registry.def(h)->id + " with " + std::to_string(bolts) + " bolts: " +
+                std::to_string(rounds) + " rounds for " + std::to_string(cost) + " bolts (" + orw::to_string(r) +
+                "), now " + ammo_text(h));
+        }
+    }
+    if (g_menu_xp != orw::kNoWeapon) {
+        const orw::Handle h = g_menu_xp;
+        g_menu_xp = orw::kNoWeapon;
+        if (g_registry.valid(h)) {
+            if (g_debug_grant && !g_registry.state(h)->owned) g_registry.grant(h);
+            std::uint32_t into = 0, span = 0;
+            g_registry.level_progress(h, &into, &span);
+            if (span == 0) {
+                log(g_registry.def(h)->id + " is at its last level");
+            } else {
+                const orw::Result r = g_registry.add_xp(h, span - into);
+                log("test XP for " + g_registry.def(h)->id + ": +" + std::to_string(span - into) + " (" +
+                    orw::to_string(r) + "), now " + level_text(h));
+            }
+        }
     }
     if (g_menu_request) {
         g_menu_request = false;
@@ -190,6 +334,7 @@ void on_tick() {
     if (!g_backend->ready()) return;
     read_menu_requests();
     g_backend->tick(g_registry);
+    make_hud_snapshot();
     store_save_data();
 }
 
@@ -234,8 +379,15 @@ void load(openrac::Mod& mod) {
     g_backend = std::make_unique<r2::ProxyBackend>(*g_engine, verified, verified ? "rac2-proxy" : "rac2-off");
 
     register_test_weapons();
+    g_registry.observe([](orw::Event e, orw::Handle h) {
+        if (e != orw::Event::LevelUp) return;
+        g_level_up_ticks = 120;
+        log(g_registry.def(h)->id + " reached level " + std::to_string(g_registry.state(h)->level) + ": " +
+            ammo_text(h));
+    });
 
     g_debug_grant = mod.setting<bool>("debug_grant");
+    g_hud = mod.setting<bool>("hud");
 
     namespace h = openrac::rac2;
     // Taken for its original: the backend equips through it (SdkEngine::equip).
@@ -260,6 +412,23 @@ void load(openrac::Mod& mod) {
         original(output);
         g_backend->after_game_save(g_registry);
     });
+    mod.hook<h::Moby_RecordDeath>([](auto original, std::uint32_t moby, std::int32_t a, std::int32_t b) {
+        // A kill's experience goes to the custom weapon that made it (docs/07-phase4-plan.md).
+        g_backend->before_record_death();
+        original(moby, a, b);
+        g_backend->after_record_death(g_registry);
+    });
+    // The shots in flight, so a bomb that lands after a switch still credits its weapon.
+    const bool shots = mod.on_weapon_fire([](void*, const openrac_weapon_shot* shot) {
+        const bool has_moby = shot->slot >= 0 && shot->serial != 0 && !(shot->flags & OPENRAC_WEAPON_SHOT_ROUNDS);
+        g_backend->shot_fired(g_registry, shot->item, shot->serial, has_moby);
+    }) && mod.on_shot_end([](void*, const openrac_shot_end* end) {
+        g_backend->shot_ended(end->serial, end->item);
+    });
+    if (!shots) log("this OpenRAC tells no shots: a bomb that lands after a switch counts for the real weapon");
+    if (!mod.on_overlay([](void*, const openrac_overlay* o) { draw_hud(o); })) {
+        log("this OpenRAC has no overlay: the HUD is off (the menu shows ammo and XP)");
+    }
     mod.hook<h::Level_Load>([](auto original, std::int32_t a, std::int32_t b) {
         const std::int32_t result = original(a, b);
         g_backend->level_loaded();
@@ -294,4 +463,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.3.4", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.4.0", load)

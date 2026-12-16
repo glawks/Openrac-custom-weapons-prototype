@@ -23,8 +23,13 @@ public:
 
     // Whether item `id`'s record row is reachable now (the level program is loaded).
     virtual bool row_ready(int id) const = 0;
-    // Copies the whole 0xE0-byte record row of item `from` over item `to`'s.
-    virtual void copy_row(int from, int to) = 0;
+    // The record table by row index (0..kRecordRows-1), not by item: rows 0..55 are the items'
+    // first versions (row == id) and +0x4A links each to its next version's row.
+    virtual std::uint32_t table_u32(int row, std::uint32_t offset) const = 0;
+    virtual std::uint16_t table_u16(int row, std::uint32_t offset) const = 0;
+    // Copies the whole 0xE0-byte table row `row` over item `to`'s current row.
+    virtual void copy_table_row(int row, int to) = 0;
+    // Item `id`'s current row (as the game reads it).
     virtual std::uint32_t row_u32(int id, std::uint32_t offset) const = 0;
     virtual void set_row_u32(int id, std::uint32_t offset, std::uint32_t value) = 0;
     virtual void set_row_u16(int id, std::uint32_t offset, std::uint16_t value) = 0;
