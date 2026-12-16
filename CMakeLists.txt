@@ -30,3 +30,19 @@ find_package(OpenRACMod 1.42 REQUIRED)
 
 # Stage 1: the read-only borrowed-id probe.
 add_subdirectory(probes/id-probe)
+
+# Phase 2: the engine-free core (registry), a static library any mod in this repo links.
+add_library(orw_core STATIC src/core/registry.cpp)
+target_include_directories(orw_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
+set_target_properties(orw_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
+if(NOT MSVC)
+  target_compile_options(orw_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(orw_registry_test tests/registry_test.cpp)
+  target_link_libraries(orw_registry_test PRIVATE orw_core)
+  set_target_properties(orw_registry_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+  add_test(NAME orw_registry COMMAND orw_registry_test)
+endif()

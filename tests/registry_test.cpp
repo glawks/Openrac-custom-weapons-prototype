@@ -1,0 +1,323 @@
+// Host unit tests for the engine-free registry (src/core). No SDK, no game.
+#include "core/registry.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+#define CHECK(cond)                                                                 \
+    do {                                                                            \
+        ++g_checks;                                                                 \
+        if (!(cond)) {                                                              \
+            ++g_failures;                                                           \
+            std::fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+        }                                                                           \
+    } while (0)
+#define CHECK_EQ_R(a, b) CHECK((a) == (b))
+
+using namespace orw;
+
+WeaponDef pulse() {
+    WeaponDef d;
+    d.id = "orw-test/pulse";
+    d.name = "Test Pulse";
+    d.description = "Fast, small shots.";
+    d.presentation = 30;
+    d.max_ammo = 120;
+    d.starting_ammo = 60;
+    d.ammo_per_shot = 1;
+    d.cooldown_seconds = 0.15f;
+    return d;
+}
+
+WeaponDef lobber() {
+    WeaponDef d;
+    d.id = "orw-test/lobber";
+    d.name = "Test Lobber";
+    d.presentation = 42;
+    d.max_ammo = 12;
+    d.starting_ammo = 6;
+    d.ammo_per_shot = 2;
+    d.cooldown_seconds = 1.0f;
+    return d;
+}
+
+void test_validation() {
+    CHECK(Registry::valid_mod_id("orw-test"));
+    CHECK(!Registry::valid_mod_id(""));
+    CHECK(!Registry::valid_mod_id("Bad"));
+
+    WeaponDef d = pulse();
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::Ok);
+    CHECK_EQ_R(Registry::validate("other-mod", d), Result::InvalidId);  // prefix must be the caller
+
+    for (const char* bad : {"orw-test", "orw-test/", "orw-test//x", "orw-test/Upper", "orw-test/a b",
+                            "/x", "orw-test/x/"}) {
+        d = pulse();
+        d.id = bad;
+        CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidId);
+    }
+    d = pulse();
+    d.id = "orw-test/" + std::string(60, 'a');  // 69 chars
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidId);
+    d = pulse();
+    d.id = "orw-test/sub/name";
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::Ok);
+
+    d = pulse(); d.name = "";                       CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.name = std::string(41, 'x');     CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.name = "tab\there";              CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.starting_ammo = 121;             CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.max_ammo = -1;                   CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.cooldown_seconds = NAN;          CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.cooldown_seconds = -0.1f;        CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.cooldown_seconds = 61.0f;        CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d = pulse(); d.flags = 0x80;                    CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+}
+
+void test_registration_and_lookup() {
+    Registry r;
+    Handle a = kNoWeapon, b = kNoWeapon;
+    CHECK_EQ_R(r.register_weapon("orw-test", pulse(), &a), Result::Ok);
+    CHECK_EQ_R(r.register_weapon("orw-test", lobber(), &b), Result::Ok);
+    CHECK(a == 1 && b == 2);
+    CHECK_EQ_R(r.register_weapon("orw-test", pulse()), Result::Taken);
+    CHECK(r.size() == 2);
+    CHECK(r.find("orw-test/pulse") == a);
+    CHECK(r.find("orw-test/lobber") == b);
+    CHECK(r.find("orw-test/none") == kNoWeapon);
+    CHECK(r.def(a)->name == "Test Pulse");
+    CHECK(r.def(0) == nullptr && r.def(3) == nullptr && r.state(99) == nullptr);
+    CHECK(r.owner_mod(a) == "orw-test");
+    // Sorted by string id: lobber < pulse.
+    CHECK(r.sorted().size() == 2 && r.sorted()[0] == b && r.sorted()[1] == a);
+
+    r.close();
+    CHECK(r.closed());
+    WeaponDef late = pulse();
+    late.id = "orw-test/late";
+    CHECK_EQ_R(r.register_weapon("orw-test", late), Result::Closed);
+    CHECK(r.size() == 2);
+}
+
+void test_layout_hash_is_order_independent() {
+    Registry r1, r2;
+    r1.register_weapon("orw-test", pulse());
+    r1.register_weapon("orw-test", lobber());
+    r2.register_weapon("orw-test", lobber());
+    r2.register_weapon("orw-test", pulse());
+    CHECK(r1.layout_hash() == r2.layout_hash());
+    Registry r3;
+    WeaponDef p = pulse();
+    p.max_ammo = 100;
+    r3.register_weapon("orw-test", p);
+    r3.register_weapon("orw-test", lobber());
+    CHECK(r1.layout_hash() != r3.layout_hash());
+}
+
+void test_independent_state() {
+    Registry r;
+    Handle a, b;
+    r.register_weapon("orw-test", pulse(), &a);
+    r.register_weapon("orw-test", lobber(), &b);
+    r.close();
+
+    CHECK(!r.state(a)->owned);
+    CHECK_EQ_R(r.fire(a), Result::NotOwned);
+    CHECK_EQ_R(r.set_active(a), Result::NotOwned);
+
+    CHECK_EQ_R(r.grant(a), Result::Ok);
+    CHECK_EQ_R(r.grant(b), Result::Ok);
+    CHECK(r.state(a)->ammo == 60 && r.state(b)->ammo == 6);
+
+    // Firing A spends A's ammo and starts A's cooldown only.
+    CHECK_EQ_R(r.fire(a), Result::Ok);
+    CHECK(r.state(a)->ammo == 59);
+    CHECK(r.state(b)->ammo == 6);
+    CHECK(r.state(a)->cooldown_remaining > 0.0f);
+    CHECK(r.state(b)->cooldown_remaining == 0.0f);
+    CHECK_EQ_R(r.fire(a), Result::Cooldown);
+    CHECK_EQ_R(r.fire(b), Result::Ok);
+    CHECK(r.state(b)->ammo == 4);  // ammo_per_shot 2
+
+    // Cooldowns run independently, in hand or not.
+    r.tick(0.2f);
+    CHECK(r.state(a)->cooldown_remaining == 0.0f);
+    CHECK(r.state(b)->cooldown_remaining > 0.7f);
+    CHECK_EQ_R(r.fire(a), Result::Ok);
+    CHECK_EQ_R(r.fire(b), Result::Cooldown);
+    r.tick(1.0f);
+    CHECK_EQ_R(r.fire(b), Result::Ok);
+    CHECK_EQ_R(r.fire(b), Result::Cooldown);
+    r.tick(1.0f);
+    CHECK_EQ_R(r.fire(b), Result::Ok);  // 0 left
+    r.tick(1.0f);
+    CHECK_EQ_R(r.fire(b), Result::NoAmmo);
+    CHECK(r.state(b)->ammo == 0);
+    CHECK(r.state(a)->ammo == 58);
+
+    // Ammo arithmetic.
+    std::int32_t left = 0;
+    CHECK_EQ_R(r.add_ammo(b, 20, &left), Result::Ok);
+    CHECK(r.state(b)->ammo == 12 && left == 8);
+    CHECK_EQ_R(r.add_ammo(b, -15, &left), Result::Ok);
+    CHECK(r.state(b)->ammo == 0 && left == -3);
+    CHECK_EQ_R(r.set_ammo(a, 500), Result::Ok);
+    CHECK(r.state(a)->ammo == 120);
+    CHECK_EQ_R(r.set_ammo(99, 1), Result::Unknown);
+
+    // Granting again keeps the ammo.
+    r.set_ammo(a, 7);
+    r.grant(a);
+    CHECK(r.state(a)->ammo == 7);
+}
+
+void test_active_weapon() {
+    Registry r;
+    Handle a, b;
+    r.register_weapon("orw-test", pulse(), &a);
+    r.register_weapon("orw-test", lobber(), &b);
+    r.close();
+    r.grant(a);
+    r.grant(b);
+
+    CHECK(r.active() == kNoWeapon);
+    CHECK_EQ_R(r.set_active(a), Result::Ok);
+    CHECK(r.active() == a);
+    CHECK_EQ_R(r.set_active(b), Result::Ok);
+    CHECK(r.active() == b);
+    CHECK_EQ_R(r.set_active(kNoWeapon), Result::Ok);
+    CHECK(r.active() == kNoWeapon);
+
+    // Unavailable and empty weapons are refused; dry fire allows empty.
+    r.set_available(a, false);
+    CHECK_EQ_R(r.set_active(a), Result::NotAvailable);
+    r.set_available(a, true);
+    r.set_ammo(b, 1);  // below ammo_per_shot 2
+    CHECK_EQ_R(r.set_active(b), Result::NoAmmo);
+
+    // Revoking the active weapon clears it.
+    r.set_active(a);
+    r.revoke(a);
+    CHECK(r.active() == kNoWeapon);
+    CHECK(!r.state(a)->owned);
+    CHECK_EQ_R(r.set_active(99), Result::Unknown);
+}
+
+void test_endless_and_dry_fire() {
+    Registry r;
+    WeaponDef d;
+    d.id = "orw-test/endless";
+    d.name = "Endless";
+    d.max_ammo = 0;
+    d.ammo_per_shot = 1;
+    d.flags = kFlagStartsOwned;
+    Handle h;
+    CHECK_EQ_R(r.register_weapon("orw-test", d, &h), Result::Ok);
+    CHECK(r.state(h)->owned);
+    for (int i = 0; i < 100; ++i) CHECK_EQ_R(r.fire(h), Result::Ok);
+    CHECK(r.state(h)->shots == 100);
+
+    WeaponDef e = lobber();
+    e.id = "orw-test/dry";
+    e.starting_ammo = 0;
+    e.flags = kFlagDryFire;
+    Handle dry;
+    r.register_weapon("orw-test", e, &dry);
+    r.grant(dry);
+    CHECK_EQ_R(r.set_active(dry), Result::Ok);
+    CHECK_EQ_R(r.fire(dry), Result::NoAmmo);
+}
+
+void test_observers_and_revision() {
+    Registry r;
+    std::vector<std::pair<Event, Handle>> seen;
+    const int id = r.observe([&seen](Event e, Handle h) { seen.emplace_back(e, h); });
+    Handle a;
+    r.register_weapon("orw-test", pulse(), &a);
+    r.close();
+    const auto rev = r.revision();
+    r.grant(a);
+    r.set_active(a);
+    r.fire(a);
+    CHECK(r.revision() > rev);
+    CHECK(seen.size() == 5);
+    CHECK(seen[0].first == Event::Registered && seen[0].second == a);
+    CHECK(seen[1].first == Event::Closed);
+    CHECK(seen[2].first == Event::Owned);
+    CHECK(seen[3].first == Event::Activated && seen[3].second == a);
+    CHECK(seen[4].first == Event::Fired);
+    r.unobserve(id);
+    r.fire(a);  // cooldown: refused, no event anyway
+    r.tick(1.0f);
+    r.fire(a);
+    CHECK(seen.size() == 5);
+}
+
+void test_save_and_load() {
+    Registry r;
+    Handle a, b;
+    r.register_weapon("orw-test", pulse(), &a);
+    r.register_weapon("orw-test", lobber(), &b);
+    r.close();
+    r.grant(a);
+    r.set_ammo(a, 33);
+    r.grant(b);
+    r.set_ammo(b, 5);
+    r.set_available(b, false);
+    r.set_active(a);
+    const std::vector<std::uint8_t> saved = r.save();
+
+    // Load into a session with only the pulse registered: the lobber's record stays dormant.
+    Registry only_a;
+    Handle a2;
+    only_a.register_weapon("orw-test", pulse(), &a2);
+    only_a.close();
+    CHECK_EQ_R(only_a.load(saved), Result::Ok);
+    CHECK(only_a.state(a2)->owned && only_a.state(a2)->ammo == 33);
+    CHECK(only_a.active() == a2);
+    const std::vector<std::uint8_t> resaved = only_a.save();
+
+    // Reinstalled: the dormant record comes back.
+    Registry both;
+    Handle a3, b3;
+    both.register_weapon("orw-test", pulse(), &a3);
+    both.register_weapon("orw-test", lobber(), &b3);
+    both.close();
+    CHECK_EQ_R(both.load(resaved), Result::Ok);
+    CHECK(both.state(b3)->owned && both.state(b3)->ammo == 5 && !both.state(b3)->available);
+    CHECK(both.state(a3)->ammo == 33);
+
+    // Corrupt data changes nothing.
+    std::vector<std::uint8_t> bad = saved;
+    bad.resize(bad.size() - 3);
+    CHECK_EQ_R(both.load(bad), Result::BadData);
+    CHECK(both.state(a3)->ammo == 33);
+    CHECK_EQ_R(both.load({}), Result::BadData);
+    CHECK_EQ_R(both.load({'X', 'Y', 'Z', 'W', 1, 0, 0, 0}), Result::BadData);
+
+    // A new game.
+    both.reset();
+    CHECK(!both.state(a3)->owned && both.active() == kNoWeapon);
+}
+
+}  // namespace
+
+int main() {
+    test_validation();
+    test_registration_and_lookup();
+    test_layout_hash_is_order_independent();
+    test_independent_state();
+    test_active_weapon();
+    test_endless_and_dry_fire();
+    test_observers_and_revision();
+    test_save_and_load();
+    std::printf("%d checks, %d failed\n", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}
