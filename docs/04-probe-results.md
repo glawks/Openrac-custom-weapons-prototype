@@ -63,4 +63,16 @@ NTSC-U v1.01: 1, 11, 33, 35 and 40 pass the runtime check. PAL and NTSC-U v2.00 
 - **Links.** Same as NTSC-U: row 56 to 6, and row 119 to 11.
 - **Events.** Nothing touched 1, 11, 33, 35 or 40.
 
-**PAL: 1, 11, 33, 35 and 40 pass the runtime check.** openrac-weapons 0.3.4 turns the prototype on for PAL. NTSC-U v2.00 hasn't been probed yet.
+**PAL: 1, 11, 33, 35 and 40 pass the runtime check.** openrac-weapons 0.3.4 turns the prototype on for PAL.
+
+## Run 4: NTSC-U v2.00, new game, then levels 1 to 4 by debug warp, and a vendor visit
+
+- **Start.** Same as the other discs: `Item_Give(47)`, and 6 and 47 owned.
+- **Rows.** 0, 1, 11, 15, 34, 35 and 40 are byte-for-byte the same as v1.01.
+  - Every other row differs only in two u16 fields, +0x08 and +0x48, which are shifted by a constant 0x286A (for example 0x0A54 becomes 0x32BE). The text ids at +0x42 differ too.
+  - Row 33 differs only at +0x48 (0x0A55 becomes 0x32BF), the same shift. These look like asset or texture handles that v2.00 numbers differently.
+  - The backend copies the presentation row of the disc it is running on, so the shift needs nothing extra.
+- **Mapping table and links.** Same as the other discs, with no candidate in the table.
+- **Events.** Nothing touched 1, 11, 33, 35 or 40.
+
+**NTSC-U v2.00: 1, 11, 33, 35 and 40 pass.** Phase 1 is now complete on all three discs. 0.3.4 turns the prototype on for all three.

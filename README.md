@@ -12,9 +12,9 @@ Target discs: NTSC-U v1.01 (`ntsc`), PAL (`pal`), NTSC-U v2.00 (`ntsc2`).
 | Phase | State | Where |
 |---|---|---|
 | 0. SDK, engine and environment | done | [docs/00-environment.md](docs/00-environment.md) |
-| 1. Borrowed id safety | done on NTSC-U v1.01 and PAL (1, 11, 33, 35, 40 cleared); v2.00 not probed yet | [docs/04-probe-results.md](docs/04-probe-results.md), [docs/01-borrowed-id-safety.md](docs/01-borrowed-id-safety.md), [probes/id-probe](probes/id-probe) |
+| 1. Borrowed id safety | **done on all three discs** (1, 11, 33, 35, 40 cleared on NTSC-U v1.01, PAL, NTSC-U v2.00) | [docs/04-probe-results.md](docs/04-probe-results.md), [docs/01-borrowed-id-safety.md](docs/01-borrowed-id-safety.md), [probes/id-probe](probes/id-probe) |
 | 2. Core registry | done: engine-free, 208 unit checks | [docs/03-phase2-registry.md](docs/03-phase2-registry.md), [src/core](src/core) |
-| 3. Proxy (one borrowed id, 33) | **done on NTSC-U v1.01** (0.3.3): in-game tests pass, 118 host checks; PAL on from 0.3.4, smoke test pending | [docs/05-phase3-plan.md](docs/05-phase3-plan.md), [docs/06-phase3-testing.md](docs/06-phase3-testing.md), [mods/openrac-weapons](mods/openrac-weapons) |
+| 3. Proxy (one borrowed id, 33) | **done on NTSC-U v1.01** (0.3.3): in-game tests pass, 118 host checks; PAL and v2.00 on from 0.3.4, smoke tests pending | [docs/05-phase3-plan.md](docs/05-phase3-plan.md), [docs/06-phase3-testing.md](docs/06-phase3-testing.md), [mods/openrac-weapons](mods/openrac-weapons) |
 | 4, 5. Dummy weapons, test UI | next; Phase 4 to include per-weapon XP stored in the mod | [docs/02-proposal-next-stages.md](docs/02-proposal-next-stages.md) |
 | 6, 7. EQS boundary, SDK extraction | not started | |
 
