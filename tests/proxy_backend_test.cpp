@@ -1,0 +1,429 @@
+// Host unit tests for the RaC2 proxy backend's logic (src/backend/rac2/proxy_backend.cpp) over a
+// fake game. The fake models only what the backend relies on, as the decomp describes it:
+//  - Item_Equip makes a request that the hero's update carries out on the next game tick;
+//  - a level start reloads every record row and puts the wrench in hand when the item in hand
+//    has an inactive row (L00_002A3B88);
+//  - the game's Weapon_TakeAmmo takes rounds from the ammo array.
+// What the real game does beyond that (the held moby, the HUD) is for the in-game test.
+#include "backend/rac2/discs.hpp"
+#include "backend/rac2/proxy_backend.hpp"
+
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+#define CHECK(cond)                                                                 \
+    do {                                                                            \
+        ++g_checks;                                                                 \
+        if (!(cond)) {                                                              \
+            ++g_failures;                                                           \
+            std::fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+        }                                                                           \
+    } while (0)
+
+using namespace orw;
+using orw::rac2::ProxyBackend;
+namespace rec = orw::rac2::record;
+
+constexpr int kProxy = ProxyBackend::kProxyId;
+
+class FakeGame final : public rac2::Engine {
+public:
+    FakeGame() { load_level(0); }
+
+    // ---- the game's side ----
+    void load_level(int level) {
+        m_level = level;
+        for (int id = 0; id < rac2::kItemCount; ++id) disc_row(id, m_rows[id]);
+        // The level start: an item in hand whose row is inactive is swapped for the wrench.
+        if (m_hand != 0 && u32(m_hand, rec::kExists) == 0) m_hand = 10;
+        m_pending = -1;
+    }
+    // One game tick: the hero's update carries out the last equip request.
+    void step() {
+        if (m_pending >= 0 && !m_refuse_equip) m_hand = m_pending;
+        m_pending = -1;
+    }
+    // The game's Weapon_TakeAmmo for the item in hand.
+    void shoot(int rounds) { m_ammo[m_hand] -= rounds; }
+    void player_selects(int id) { m_hand = id; }
+
+    int equips = 0;
+    std::vector<int> equip_log;
+    bool m_refuse_equip = false;
+
+    // ---- Engine ----
+    int level() const override { return m_level; }
+    int hand() const override { return m_hand; }
+    int held_class() const override { return static_cast<int>(u32(m_hand, rec::kClass)); }
+    bool row_ready(int) const override { return m_level >= 0; }
+    void copy_row(int from, int to) override { m_rows[to] = m_rows[from]; }
+    std::uint32_t row_u32(int id, std::uint32_t off) const override { return u32(id, off); }
+    void set_row_u32(int id, std::uint32_t off, std::uint32_t v) override { std::memcpy(&m_rows[id][off], &v, 4); }
+    void set_row_u16(int id, std::uint32_t off, std::uint16_t v) override { std::memcpy(&m_rows[id][off], &v, 2); }
+    bool owned(int id) const override { return m_owned[id] != 0; }
+    void set_owned(int id, bool o) override { m_owned[id] = o ? 1 : 0; }
+    std::int32_t ammo(int id) const override { return m_ammo[id]; }
+    void set_ammo(int id, std::int32_t a) override { m_ammo[id] = a; }
+    std::int32_t xp(int id) const override { return m_xp[id]; }
+    void set_xp(int id, std::int32_t x) override { m_xp[id] = x; }
+    int equip(int id) override {
+        ++equips;
+        equip_log.push_back(id);
+        m_pending = id;
+        return m_refuse_equip ? 0 : 1;
+    }
+    void log(const std::string& line) override { if (m_verbose) std::printf("  log: %s\n", line.c_str()); }
+
+    std::uint32_t u32(int id, std::uint32_t off) const {
+        std::uint32_t v;
+        std::memcpy(&v, &m_rows[id][off], 4);
+        return v;
+    }
+    std::uint16_t u16(int id, std::uint32_t off) const {
+        std::uint16_t v;
+        std::memcpy(&v, &m_rows[id][off], 2);
+        return v;
+    }
+
+    int m_hand = 10;
+    std::array<std::int32_t, 64> m_ammo{};
+    std::array<std::int32_t, 64> m_xp{};
+    std::array<std::uint8_t, 64> m_owned{};
+    bool m_verbose = false;
+
+private:
+    // What the disc's level data holds: real weapons active with a class; 33 inactive, class 2076.
+    static void disc_row(int id, std::array<std::uint8_t, rac2::kRecordSize>& row) {
+        row.fill(0);
+        auto put32 = [&](std::uint32_t off, std::uint32_t v) { std::memcpy(&row[off], &v, 4); };
+        auto put16 = [&](std::uint32_t off, std::uint16_t v) { std::memcpy(&row[off], &v, 2); };
+        switch (id) {
+        case 30: put32(rec::kExists, 1); put32(rec::kClass, 1490); put16(rec::kNext, 60); put16(rec::kAmmoMax, 200); break;
+        case 42: put32(rec::kExists, 1); put32(rec::kClass, 3299); put16(rec::kNext, 71); put16(rec::kAmmoMax, 8); break;
+        case 10: put32(rec::kExists, 1); put32(rec::kClass, 71); break;
+        case 12: put32(rec::kExists, 1); put32(rec::kClass, 192); break;
+        case kProxy: put32(rec::kClass, 2076); put32(rec::kDamage, 0x40400000); break;
+        default: break;
+        }
+    }
+
+    int m_level = 0;
+    int m_pending = -1;
+    std::array<std::array<std::uint8_t, rac2::kRecordSize>, 64> m_rows{};
+};
+
+WeaponDef def_a() {
+    WeaponDef d;
+    d.id = "orw-test/a";
+    d.name = "A";
+    d.presentation = 30;
+    d.max_ammo = 120;
+    d.starting_ammo = 120;
+    d.cooldown_seconds = 0.15f;
+    return d;
+}
+
+WeaponDef def_b() {
+    WeaponDef d;
+    d.id = "orw-test/b";
+    d.name = "B";
+    d.presentation = 42;
+    d.max_ammo = 12;
+    d.starting_ammo = 12;
+    d.cooldown_seconds = 1.0f;
+    return d;
+}
+
+struct Fixture {
+    FakeGame game;
+    Registry reg;
+    ProxyBackend backend{game, true, "test"};
+    Handle a = kNoWeapon, b = kNoWeapon;
+
+    Fixture() {
+        reg.register_weapon("orw-test", def_a(), &a);
+        reg.register_weapon("orw-test", def_b(), &b);
+        reg.close();
+        reg.grant(a);
+        reg.grant(b);
+    }
+    // A game tick, then the mod's tick after it.
+    void tick(int n = 1) {
+        for (int i = 0; i < n; ++i) {
+            game.step();
+            reg.tick(1.0f / 60.0f);
+            backend.tick(reg);
+        }
+    }
+    // A shot: the hook's before, the game's take, the hook's after.
+    void shoot() {
+        backend.before_take_ammo(reg, -1);
+        game.shoot(1);
+        backend.after_take_ammo(reg, -1);
+    }
+};
+
+void test_disabled_backend_does_nothing() {
+    FakeGame game;
+    Registry reg;
+    Handle a;
+    reg.register_weapon("orw-test", def_a(), &a);
+    reg.grant(a);
+    ProxyBackend backend(game, false, "off");
+    CHECK(!backend.ready());
+    CHECK(backend.request_hand(reg, a) == Result::NotAvailable);
+    backend.tick(reg);
+    CHECK(game.equips == 0);
+    CHECK(!game.owned(kProxy));
+    CHECK(game.u32(kProxy, rec::kClass) == 2076);
+    CHECK(!backend.block_level_up(kProxy));
+    CHECK(!backend.fire_blocked(reg));
+}
+
+void test_bind_from_wrench() {
+    Fixture f;
+    f.tick();
+    CHECK(f.backend.ready());
+    CHECK(f.backend.request_hand(f.reg, f.a) == Result::Ok);
+    // The row is the Lancer's, inactive, unlinked, with A's capacity.
+    CHECK(f.game.u32(kProxy, rec::kClass) == 1490);
+    CHECK(f.game.u32(kProxy, rec::kExists) == 0);
+    CHECK(f.game.u16(kProxy, rec::kNext) == 0);
+    CHECK(f.game.u16(kProxy, rec::kAmmoMax) == 120);
+    CHECK(f.game.u16(kProxy, rec::kAmmoStart) == 120);
+    CHECK(f.game.u32(kProxy, rec::kDamage) == 0);  // the borrowed row's own bytes are gone
+    // No other row changed.
+    CHECK(f.game.u32(30, rec::kExists) == 1);
+    CHECK(f.game.u16(30, rec::kNext) == 60);
+    CHECK(f.game.u16(30, rec::kAmmoMax) == 200);
+    CHECK(f.game.owned(kProxy));
+    CHECK(f.game.ammo(kProxy) == 120);
+    CHECK(f.game.equip_log.back() == kProxy);
+    CHECK(f.backend.switching());
+    CHECK(f.reg.active() == kNoWeapon);
+    f.tick();
+    CHECK(f.game.hand() == kProxy);
+    CHECK(!f.backend.switching());
+    CHECK(f.reg.active() == f.a);
+    CHECK(f.backend.in_hand() == f.a);
+    CHECK(f.backend.bound() == f.a);
+}
+
+void test_switch_goes_through_the_wrench() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    CHECK(f.reg.active() == f.a);
+    f.game.equip_log.clear();
+    CHECK(f.backend.request_hand(f.reg, f.b) == Result::Ok);
+    CHECK(f.game.equip_log.size() == 1 && f.game.equip_log[0] == 10);
+    CHECK(f.game.u32(kProxy, rec::kClass) == 1490);  // not swapped while the proxy is in hand
+    f.tick();  // hand -> wrench; the backend then prepares B's row and equips the proxy
+    CHECK(f.game.hand() == 10);
+    CHECK(f.game.u32(kProxy, rec::kClass) == 3299);
+    CHECK(f.game.u16(kProxy, rec::kAmmoMax) == 12);
+    CHECK(f.game.equip_log.back() == kProxy);
+    f.tick();
+    CHECK(f.game.hand() == kProxy);
+    CHECK(f.reg.active() == f.b);
+    CHECK(f.game.ammo(kProxy) == 12);
+}
+
+void test_ammo_and_cooldown_are_per_weapon() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.shoot();
+    CHECK(f.reg.state(f.a)->ammo == 119);
+    CHECK(f.game.ammo(kProxy) == 119);
+    CHECK(f.backend.fire_blocked(f.reg));  // 0.15 s cooldown
+    f.tick(8);  // 0.133 s
+    CHECK(f.backend.fire_blocked(f.reg));
+    f.tick(2);  // 0.167 s
+    CHECK(!f.backend.fire_blocked(f.reg));
+    f.shoot();
+    f.shoot();  // a shot inside the cooldown is not charged to the weapon
+    CHECK(f.reg.state(f.a)->ammo == 118);
+    CHECK(f.game.ammo(kProxy) == 118);
+    CHECK(f.reg.state(f.a)->shots == 2);
+
+    // Switch to B and back: each keeps its own ammo.
+    f.backend.request_hand(f.reg, f.b);
+    f.tick(2);
+    CHECK(f.reg.active() == f.b);
+    CHECK(f.game.ammo(kProxy) == 12);
+    f.shoot();
+    CHECK(f.reg.state(f.b)->ammo == 11);
+    f.backend.request_hand(f.reg, f.a);
+    f.tick(2);
+    CHECK(f.reg.active() == f.a);
+    CHECK(f.game.ammo(kProxy) == 118);
+    CHECK(f.reg.state(f.b)->ammo == 11);
+
+    // Out of ammo: fire is held up.
+    f.reg.set_ammo(f.a, 0);
+    f.tick();
+    CHECK(f.game.ammo(kProxy) == 0);
+    CHECK(f.backend.fire_blocked(f.reg));
+    // The proxy gathers no experience.
+    f.game.set_xp(kProxy, 500);
+    f.tick();
+    CHECK(f.game.xp(kProxy) == 0);
+}
+
+void test_other_ammo_untouched() {
+    Fixture f;
+    f.game.set_ammo(30, 77);
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.backend.before_take_ammo(f.reg, 30);  // a shot of the real Lancer
+    f.backend.after_take_ammo(f.reg, 30);
+    CHECK(f.reg.state(f.a)->ammo == 120);
+    CHECK(f.game.ammo(30) == 77);
+}
+
+void test_level_start_puts_the_weapon_back() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.shoot();
+    f.game.load_level(1);  // also what a death does: the same level loaded again
+    f.backend.level_loaded();
+    CHECK(f.game.hand() == 10);  // the game swapped the inactive proxy for the wrench
+    CHECK(f.game.u32(kProxy, rec::kClass) == 2076);
+    f.tick();
+    CHECK(f.game.u32(kProxy, rec::kClass) == 1490);  // prepared again from this level's Lancer row
+    CHECK(f.reg.active() == kNoWeapon);
+    f.tick(ProxyBackend::kRestoreDelayTicks);
+    f.tick();
+    CHECK(f.game.hand() == kProxy);
+    CHECK(f.reg.active() == f.a);
+    CHECK(f.game.ammo(kProxy) == 119);
+}
+
+void test_row_repaired_if_reloaded() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    // Something reloads the row without a level change.
+    f.game.set_row_u32(kProxy, rec::kClass, 2076);
+    f.tick();
+    CHECK(f.game.u32(kProxy, rec::kClass) == 1490);
+}
+
+void test_player_switching_away() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.game.player_selects(12);
+    f.tick();
+    CHECK(f.reg.active() == kNoWeapon);
+    CHECK(f.backend.in_hand() == kNoWeapon);
+    CHECK(!f.backend.fire_blocked(f.reg));
+    // A level change afterwards does not force the custom weapon back.
+    f.game.load_level(2);
+    f.backend.level_loaded();
+    f.tick(ProxyBackend::kRestoreDelayTicks + 2);
+    CHECK(f.game.hand() == 12);
+}
+
+void test_save_keeps_the_proxy_out() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.backend.before_game_save(f.reg);
+    CHECK(!f.game.owned(kProxy));
+    CHECK(f.game.ammo(kProxy) == 0);
+    CHECK(f.game.xp(kProxy) == 0);
+    f.backend.after_game_save(f.reg);
+    CHECK(f.game.owned(kProxy));
+    CHECK(f.game.ammo(kProxy) == 120);
+}
+
+void test_release_and_level_up() {
+    Fixture f;
+    CHECK(f.backend.block_level_up(kProxy));
+    CHECK(!f.backend.block_level_up(30));
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    CHECK(f.backend.request_hand(f.reg, kNoWeapon) == Result::Ok);
+    CHECK(f.game.equip_log.back() == 10);
+    CHECK(!f.game.owned(kProxy));
+    CHECK(f.game.ammo(kProxy) == 0);
+    CHECK(f.reg.active() == kNoWeapon);
+    f.tick();
+    CHECK(f.game.hand() == 10);
+    CHECK(f.reg.state(f.a)->ammo == 120);  // the weapon's own state is kept
+}
+
+void test_refusals_and_timeout() {
+    Fixture f;
+    f.tick();
+    WeaponDef bad = def_a();
+    bad.id = "orw-test/bad";
+    bad.presentation = 12;
+    Registry reg2;
+    Handle h;
+    reg2.register_weapon("orw-test", bad, &h);
+    reg2.grant(h);
+    CHECK(f.backend.request_hand(reg2, h) == Result::InvalidField);
+    f.reg.revoke(f.b);
+    CHECK(f.backend.request_hand(f.reg, f.b) == Result::NotOwned);
+    CHECK(f.backend.request_hand(f.reg, 99) == Result::Unknown);
+    CHECK(f.game.equips == 0);
+
+    // The game never carries out the equip: the switch gives up and unbinds.
+    f.game.m_refuse_equip = true;
+    f.backend.request_hand(f.reg, f.a);
+    f.tick(ProxyBackend::kStepTimeoutTicks + 1);
+    CHECK(!f.backend.switching());
+    CHECK(f.reg.active() == kNoWeapon);
+    CHECK(f.backend.bound() == kNoWeapon);
+    CHECK(!f.game.owned(kProxy));
+    CHECK(f.game.equips > 2);  // asked again while waiting
+}
+
+void test_reset() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.backend.reset();
+    CHECK(f.backend.bound() == kNoWeapon);
+    CHECK(!f.backend.switching());
+}
+
+}  // namespace
+
+int main() {
+    test_disabled_backend_does_nothing();
+    test_bind_from_wrench();
+    test_switch_goes_through_the_wrench();
+    test_ammo_and_cooldown_are_per_weapon();
+    test_other_ammo_untouched();
+    test_level_start_puts_the_weapon_back();
+    test_row_repaired_if_reloaded();
+    test_player_switching_away();
+    test_save_keeps_the_proxy_out();
+    test_release_and_level_up();
+    test_refusals_and_timeout();
+    test_reset();
+    std::printf("%d checks, %d failed\n", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}

@@ -1,0 +1,291 @@
+#include "backend/rac2/proxy_backend.hpp"
+
+#include "backend/rac2/discs.hpp"
+
+#include <algorithm>
+#include <cstdarg>
+#include <cstdio>
+
+namespace orw::rac2 {
+
+namespace {
+constexpr int kLancer = 30;
+constexpr int kGravityBomb = 42;
+}  // namespace
+
+ProxyBackend::ProxyBackend(Engine& engine, bool enabled, const char* name)
+    : m_engine(engine), m_enabled(enabled), m_name(name) {}
+
+bool ProxyBackend::valid_presentation(std::uint32_t presentation) {
+    return presentation == kLancer || presentation == kGravityBomb;
+}
+
+bool ProxyBackend::ready() const {
+    return m_enabled && m_engine.level() >= 0 && m_engine.row_ready(kProxyId);
+}
+
+void ProxyBackend::logf(const char* fmt, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(line, sizeof line, fmt, args);
+    va_end(args);
+    m_engine.log(line);
+}
+
+int ProxyBackend::resolve(int item) const { return item >= 0 ? item : m_engine.hand(); }
+
+// ---- the proxy's row and bytes ----
+
+// Makes the proxy's row a copy of the weapon's presentation row, with these changes:
+//  +0x00 active stays 0: the vendor's lists, the weapon menu and the challenge-mode inventory
+//        rebuild skip inactive rows, and a level start puts the wrench in hand instead of an
+//        inactive item (L00_002A3B88), so a stale proxy is never made from another level's row.
+//  +0x4A/+0x4C version links cleared: the proxy has no upgrade row.
+//  +0x8E/+0x92 ammo capacity and starting ammo set to the custom weapon's (HUD and vendor caps).
+// No other row is written.
+void ProxyBackend::prepare_row(const Registry& registry, Handle h) {
+    const WeaponDef* def = registry.def(h);
+    const int from = static_cast<int>(def->presentation);
+    m_engine.copy_row(from, kProxyId);
+    m_engine.set_row_u32(kProxyId, record::kExists, 0);
+    m_engine.set_row_u16(kProxyId, record::kNext, 0);
+    m_engine.set_row_u16(kProxyId, record::kPrev, 0);
+    const auto cap = static_cast<std::uint16_t>(std::clamp<std::int32_t>(def->max_ammo, 0, 0xFFFF));
+    m_engine.set_row_u16(kProxyId, record::kAmmoMax, cap);
+    m_engine.set_row_u16(kProxyId, record::kAmmoStart, cap);
+    m_engine.set_owned(kProxyId, true);
+    m_bound = h;
+    sync_ammo(registry);
+    logf("row %d <- copy of row %d for %s (class %u, ammo cap %u)", kProxyId, from, def->id.c_str(),
+         m_engine.row_u32(kProxyId, record::kClass), cap);
+}
+
+void ProxyBackend::sync_ammo(const Registry& registry) {
+    if (m_bound == kNoWeapon || m_in_save) return;
+    const WeaponDef* def = registry.def(m_bound);
+    const WeaponState* st = registry.state(m_bound);
+    // An endless weapon (max_ammo 0) has capacity 0 in its row, which the game reads as endless.
+    const std::int32_t want = def->max_ammo > 0 ? st->ammo : 0;
+    if (m_engine.ammo(kProxyId) != want) m_engine.set_ammo(kProxyId, want);
+    // The proxy keeps no experience of its own.
+    if (m_engine.xp(kProxyId) != 0) m_engine.set_xp(kProxyId, 0);
+}
+
+void ProxyBackend::unbind() {
+    if (m_bound == kNoWeapon) return;
+    m_bound = kNoWeapon;
+    m_engine.set_owned(kProxyId, false);
+    m_engine.set_ammo(kProxyId, 0);
+    m_engine.set_xp(kProxyId, 0);
+    logf("proxy %d unbound", kProxyId);
+}
+
+// ---- switching ----
+
+Result ProxyBackend::request_hand(Registry& registry, Handle h) {
+    if (!ready()) return Result::NotAvailable;
+    if (h == kNoWeapon) {
+        m_want = kNoWeapon;
+        m_phase = Phase::Idle;
+        m_restore = kNoWeapon;
+        registry.set_active(kNoWeapon);
+        if (m_engine.hand() == kProxyId) m_engine.equip(kWrenchId);
+        unbind();
+        logf("hand given back to the game");
+        return Result::Ok;
+    }
+    if (!registry.valid(h)) return Result::Unknown;
+    if (!valid_presentation(registry.def(h)->presentation)) return Result::InvalidField;
+    const WeaponState* st = registry.state(h);
+    if (!st->owned) return Result::NotOwned;
+    if (!st->available) return Result::NotAvailable;
+
+    m_want = h;
+    m_restore = kNoWeapon;
+    if (m_engine.hand() == kProxyId && m_bound == h) {
+        // Already showing this weapon.
+        m_phase = Phase::Idle;
+        return registry.set_active(h);
+    }
+    if (m_engine.hand() == kProxyId) {
+        // The proxy is in hand with another weapon's row: go through the wrench so the game makes
+        // the held weapon again.
+        const int made = m_engine.equip(kWrenchId);
+        m_phase = Phase::Unholster;
+        m_wait = kStepTimeoutTicks;
+        logf("switch to %s: wrench first (equip 10 -> %d)", registry.def(h)->id.c_str(), made);
+        return Result::Ok;
+    }
+    start_equip(registry);
+    return Result::Ok;
+}
+
+void ProxyBackend::start_equip(Registry& registry) {
+    prepare_row(registry, m_want);
+    const int made = m_engine.equip(kProxyId);
+    m_phase = Phase::Equip;
+    m_wait = kStepTimeoutTicks;
+    logf("switch to %s: equip %d -> %d", registry.def(m_want)->id.c_str(), kProxyId, made);
+}
+
+void ProxyBackend::fail(Registry& registry, const char* why) {
+    logf("switch to %s FAILED: %s (hand %d, held class %d)",
+         m_want != kNoWeapon ? registry.def(m_want)->id.c_str() : "none", why, m_engine.hand(),
+         m_engine.held_class());
+    m_phase = Phase::Idle;
+    m_want = kNoWeapon;
+    registry.set_active(kNoWeapon);
+    if (m_engine.hand() != kProxyId) unbind();
+}
+
+Handle ProxyBackend::in_hand() const {
+    if (!m_enabled || m_phase != Phase::Idle) return kNoWeapon;
+    return m_engine.hand() == kProxyId ? m_bound : kNoWeapon;
+}
+
+void ProxyBackend::tick(Registry& registry) {
+    if (!m_enabled) return;
+    const int level = m_engine.level();
+    if (level < 0 || !m_engine.row_ready(kProxyId)) return;
+
+    const int hand = m_engine.hand();
+
+    // A new level (or the same one after a death): every row was loaded again, so the proxy's
+    // row is the borrowed id's own until it is prepared again. The game has put the wrench in
+    // hand (the row is inactive); put the weapon that was in hand back once the level settles.
+    if (level != m_level) {
+        logf("level %d -> %d (hand %d, bound %s)", m_level, level, hand,
+             m_bound != kNoWeapon ? registry.def(m_bound)->id.c_str() : "none");
+        m_level = level;
+        if (m_phase != Phase::Idle) {
+            m_phase = Phase::Idle;
+            logf("switch interrupted by the level change");
+        }
+        m_restore = registry.active();
+        m_restore_in = kRestoreDelayTicks;
+        registry.set_active(kNoWeapon);
+        if (m_bound != kNoWeapon) prepare_row(registry, m_bound);
+    }
+
+    // Repair the row if something reloaded it (the class no longer matches the presentation's).
+    if (m_bound != kNoWeapon) {
+        const int from = static_cast<int>(registry.def(m_bound)->presentation);
+        if (m_engine.row_u32(kProxyId, record::kClass) != m_engine.row_u32(from, record::kClass)) {
+            logf("row %d was reloaded: preparing it again", kProxyId);
+            prepare_row(registry, m_bound);
+        }
+    }
+
+    if (m_restore != kNoWeapon && m_restore_in > 0 && --m_restore_in == 0) {
+        const Handle h = m_restore;
+        m_restore = kNoWeapon;
+        const Result r = request_hand(registry, h);
+        logf("put %s back in hand after the level start: %s", registry.def(h)->id.c_str(), to_string(r));
+    }
+
+    switch (m_phase) {
+    case Phase::Unholster:
+        if (hand != kProxyId) {
+            logf("wrench step done (hand %d)", hand);
+            start_equip(registry);
+        } else if (--m_wait <= 0) {
+            fail(registry, "the proxy did not leave the hand");
+        } else if (m_wait % 15 == 0) {
+            m_engine.equip(kWrenchId);  // asked again: a cutscene may have refused the request
+        }
+        break;
+    case Phase::Equip:
+        if (hand == kProxyId) {
+            m_phase = Phase::Idle;
+            const Result r = registry.set_active(m_want);
+            logf("%s in hand (held class %d, row class %u, ammo %d): %s", registry.def(m_want)->id.c_str(),
+                 m_engine.held_class(), m_engine.row_u32(kProxyId, record::kClass), m_engine.ammo(kProxyId),
+                 to_string(r));
+            m_xp_presentation = m_engine.xp(static_cast<int>(registry.def(m_bound)->presentation));
+        } else if (--m_wait <= 0) {
+            fail(registry, "the proxy never reached the hand");
+        } else if (m_wait % 15 == 0) {
+            m_engine.equip(kProxyId);
+        }
+        break;
+    case Phase::Idle:
+        // The player put something else in hand (quick select, the menu): no custom weapon is
+        // active, but the binding stays so the HUD and ammo stay right if it comes back.
+        if (registry.active() != kNoWeapon && hand != kProxyId) {
+            logf("hand %d: %s no longer in hand", hand, registry.def(registry.active())->id.c_str());
+            registry.set_active(kNoWeapon);
+            m_want = kNoWeapon;
+        }
+        break;
+    }
+
+    if (hand != m_last_hand) {
+        logf("hand %d -> %d (held class %d)", m_last_hand, hand, m_engine.held_class());
+        m_last_hand = hand;
+    }
+
+    // Diagnostic for risk 4: what kills with the proxy credit to the presentation's experience.
+    if (m_bound != kNoWeapon && hand == kProxyId) {
+        const int p = static_cast<int>(registry.def(m_bound)->presentation);
+        const std::int32_t xp = m_engine.xp(p);
+        if (xp != m_xp_presentation) {
+            logf("xp[%d] %d -> %d while %d is in hand", p, m_xp_presentation, xp, kProxyId);
+            m_xp_presentation = xp;
+        }
+    }
+
+    sync_ammo(registry);
+}
+
+void ProxyBackend::reset() {
+    // A save was loaded or a new game started: the game's bytes are the save's (the save hook
+    // kept the proxy's out of it), so only this side's state goes.
+    m_bound = kNoWeapon;
+    m_want = kNoWeapon;
+    m_restore = kNoWeapon;
+    m_phase = Phase::Idle;
+    m_level = -100;
+    logf("reset for a new game or a loaded save");
+}
+
+// ---- hooks ----
+
+void ProxyBackend::before_take_ammo(Registry& registry, int item) {
+    if (!m_enabled || m_bound == kNoWeapon || resolve(item) != kProxyId) return;
+    const Result r = registry.fire(m_bound);
+    if (r != Result::Ok) {
+        logf("shot of %s while it could not fire: %s", registry.def(m_bound)->id.c_str(), to_string(r));
+    }
+}
+
+void ProxyBackend::after_take_ammo(Registry& registry, int item) {
+    if (!m_enabled || resolve(item) != kProxyId) return;
+    sync_ammo(registry);
+}
+
+bool ProxyBackend::fire_blocked(const Registry& registry) const {
+    if (!m_enabled || m_bound == kNoWeapon) return false;
+    if (m_phase != Phase::Idle) return m_engine.hand() == kProxyId;
+    return m_engine.hand() == kProxyId && registry.can_fire(m_bound) != Result::Ok;
+}
+
+void ProxyBackend::before_game_save(Registry&) {
+    if (!m_enabled || m_in_save) return;
+    m_in_save = true;
+    m_saved_owned = m_engine.owned(kProxyId);
+    m_saved_ammo = m_engine.ammo(kProxyId);
+    m_engine.set_owned(kProxyId, false);
+    m_engine.set_ammo(kProxyId, 0);
+    m_engine.set_xp(kProxyId, 0);
+}
+
+void ProxyBackend::after_game_save(Registry& registry) {
+    if (!m_enabled || !m_in_save) return;
+    m_in_save = false;
+    m_engine.set_owned(kProxyId, m_saved_owned);
+    m_engine.set_ammo(kProxyId, m_saved_ammo);
+    sync_ammo(registry);
+}
+
+}  // namespace orw::rac2

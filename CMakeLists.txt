@@ -39,10 +39,25 @@ if(NOT MSVC)
   target_compile_options(orw_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# Phase 3: the RaC2 proxy backend's logic, engine-free (the game is reached through Engine).
+add_library(orw_rac2 STATIC src/backend/rac2/proxy_backend.cpp)
+target_link_libraries(orw_rac2 PUBLIC orw_core)
+set_target_properties(orw_rac2 PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
+if(NOT MSVC)
+  target_compile_options(orw_rac2 PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Phase 3: the prototype mod.
+add_subdirectory(mods/openrac-weapons)
+
 include(CTest)
 if(BUILD_TESTING)
   add_executable(orw_registry_test tests/registry_test.cpp)
   target_link_libraries(orw_registry_test PRIVATE orw_core)
   set_target_properties(orw_registry_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
   add_test(NAME orw_registry COMMAND orw_registry_test)
+  add_executable(orw_proxy_backend_test tests/proxy_backend_test.cpp)
+  target_link_libraries(orw_proxy_backend_test PRIVATE orw_rac2)
+  set_target_properties(orw_proxy_backend_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+  add_test(NAME orw_proxy_backend COMMAND orw_proxy_backend_test)
 endif()

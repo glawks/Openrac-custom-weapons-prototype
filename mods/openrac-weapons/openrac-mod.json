@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "id": "openrac-weapons",
+  "name": "Custom weapons (prototype)",
+  "version": "0.3.0",
+  "author": "glawks",
+  "description": "Prototype of the custom weapon framework, Phase 3: custom weapons shown through one borrowed item id (33). NTSC-U v1.01 only; it does nothing on other discs until they are verified. Debug keys bind two test weapons.",
+  "license": "MIT",
+  "api": "1.42",
+  "multiplayer": "solo",
+  "games": { "rac2": ["ntsc", "pal", "ntsc2"] },
+  "hooks": [
+    "rac2.item.equip",
+    "rac2.weapon.take_ammo",
+    "rac2.weapon.level_up",
+    "rac2.save.serialize",
+    "rac2.level.load"
+  ],
+  "settings": [
+    { "key": "key_weapon_a", "multiplayer": "own", "name": "Key: test weapon A", "type": "string", "default": "F6",
+      "description": "Puts test weapon A (Lancer look, fast, 120 rounds) in hand." },
+    { "key": "key_weapon_b", "multiplayer": "own", "name": "Key: test weapon B", "type": "string", "default": "F7",
+      "description": "Puts test weapon B (Gravity Bomb look, slow, 12 rounds) in hand." },
+    { "key": "key_release", "multiplayer": "own", "name": "Key: give the hand back", "type": "string", "default": "F8",
+      "description": "Puts the wrench back in hand and unbinds the borrowed id." },
+    { "key": "pad_combo", "multiplayer": "own", "name": "L3+R3 cycles the test weapons", "type": "bool", "default": true,
+      "description": "Clicking both sticks together cycles A, B, then back to the game's weapon." },
+    { "key": "debug_grant", "multiplayer": "own", "name": "Give the test weapons when bound", "type": "bool", "default": true,
+      "description": "A test weapon the save does not own yet is given (with its starting ammo) the first time its key is pressed." }
+  ]
+}

@@ -10,6 +10,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 | [03-phase2-registry.md](03-phase2-registry.md) | Phase 2: the core registry as built |
 - [04-probe-results.md](04-probe-results.md): runtime probe logs and what they show
 - [05-phase3-plan.md](05-phase3-plan.md): Phase 3 plan, proxy id 33 on NTSC-U
+- [06-phase3-testing.md](06-phase3-testing.md): what Phase 3 built and the in-game test steps
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
 | [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |
