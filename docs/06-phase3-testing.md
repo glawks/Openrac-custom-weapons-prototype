@@ -119,3 +119,10 @@ Note: in the middle of a switch the hand reads 0, not 10. That is the game's own
 - On screen, Ratchet spawned with an empty hand, then switched to the gun.
 
 **Phase 3 is complete on NTSC-U v1.01.** Everything passes: equip, switching, per-weapon ammo, XP guard, menus, vendor, save/load, death and flight.
+
+### Smoke test, NTSC-U v2.00 (0.3.4): pass
+- Equip A, switch to B and back: the held class followed (1490 / 3299).
+- Refill works.
+- **XP guard confirmed in game.** B's kills credited the real Gravity Bomb (`xp[42] 0 -> 53`, `0 -> 80`) and the backend took each gain back.
+- Level change by debug warp (1 to 2): A was put back in hand and fired.
+- Save and load with A in hand: the hand loaded as the wrench, then A (ammo 87), with no class 2076.
