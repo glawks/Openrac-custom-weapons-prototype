@@ -85,7 +85,7 @@ Send the full log as before. The lines to look at start with `[orw]`.
 | 6 Save | **Pass (0.3.0).** Save, quit to the menu and load: the custom weapon comes back in hand |
 | 7 Death | **Pass (0.3.0).** After respawn the custom weapon is back in hand and works |
 | 7 Flight | **Fail on 0.3.0, fixed in 0.3.2 (retest pending).** On arrival the gun model was in hand but didn't fire, and the menu said "In hand: none" |
-| Vendor | not run yet |
+| Vendor | **Pass.** 33 isn't listed, so there's no ammo row for the custom weapon. Buying ammo for custom weapons is a Phase 4 question, through a vendor hook of the framework's own |
 
 ### Fix for the flight (0.3.2)
 - **Cause.** On 0.3.0 the put-back ran 30 ticks into the ship level, where the hero holds the ship's weapon. Its equip timed out, and the timeout unbound 33, which cleared its ownership and ammo. The game then brought 33 back on the new planet with nothing bound, so it showed the model but couldn't fire.
