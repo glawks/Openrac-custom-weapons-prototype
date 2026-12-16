@@ -15,7 +15,7 @@ Target discs: NTSC-U v1.01 (`ntsc`), PAL (`pal`), NTSC-U v2.00 (`ntsc2`).
 | 1. Borrowed id safety | **done on all three discs** (1, 11, 33, 35, 40 cleared on NTSC-U v1.01, PAL, NTSC-U v2.00) | [docs/04-probe-results.md](docs/04-probe-results.md), [docs/01-borrowed-id-safety.md](docs/01-borrowed-id-safety.md), [probes/id-probe](probes/id-probe) |
 | 2. Core registry | done: engine-free, 208 unit checks | [docs/03-phase2-registry.md](docs/03-phase2-registry.md), [src/core](src/core) |
 | 3. Proxy (one borrowed id, 33) | **done on all three discs** (0.3.4): full in-game test on NTSC-U, smoke tests on PAL and v2.00, 118 host checks | [docs/05-phase3-plan.md](docs/05-phase3-plan.md), [docs/06-phase3-testing.md](docs/06-phase3-testing.md), [mods/openrac-weapons](mods/openrac-weapons) |
-| 4, 5. Dummy weapons, test UI | Phase 4 built (0.4.0): own XP and levels per weapon saved in the mod, shot tracking, menu ammo, overlay HUD; 405 host checks; in-game test next | [docs/07-phase4-plan.md](docs/07-phase4-plan.md), [docs/08-phase4-testing.md](docs/08-phase4-testing.md) |
+| 4, 5. Dummy weapons, test UI | Phase 4 built (0.4.0): own XP and levels per weapon saved in the mod, shot tracking, menu ammo, overlay HUD (0.4.2); passes in game on NTSC-U, PAL and v2.00 smoke tests next | [docs/07-phase4-plan.md](docs/07-phase4-plan.md), [docs/08-phase4-testing.md](docs/08-phase4-testing.md) |
 | 6, 7. EQS boundary, SDK extraction | not started | |
 
 Phase 1's result: ids 0, 6, 15, 34, 47, 48 and 52 are used by the game. Ids 1, 11, 33, 35 and 40
