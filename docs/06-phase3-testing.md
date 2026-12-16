@@ -70,3 +70,16 @@ The "Give the test weapons when bound" setting can be turned off.
 8. **Release.** Choose Give the hand back. The wrench is in hand and 33 is unbound (log: `proxy 33 unbound`).
 
 Send the full log as before. The lines to look at start with `[orw]`.
+
+## Results
+
+### Run 1 (2026-12-16, NTSC-U, Endako, godmode on)
+| Step | Result |
+|---|---|
+| 1 Equip | **Pass.** `equip 33 -> 1`, and the hand reached 33 in 2 ticks with held class 1490 (Lancer) |
+| 2 Switching | **Pass, 4 switches.** The wrench step works: the hand goes 33 -> 0 -> 33. The held class followed the row each time (1490 / 3299), so the game rebuilds the held weapon from the swapped row |
+| 3 Ammo | **Pass so far.** A went 120 -> 112 and B 12 -> 11, and each kept its own count across switches. The cooldown limit isn't confirmed yet: no "shot while it could not fire" line appeared, and the fire rate wasn't reported |
+| Release, refill | **Pass.** The wrench came back, 33 was unbound, and refill worked |
+| 4 XP, 5 menus/vendor, 6 save, 7 death/level | not run yet |
+
+Note: in the middle of a switch the hand reads 0, not 10. That is the game's own empty state between items, and the backend treats any hand other than 33 as "left".
