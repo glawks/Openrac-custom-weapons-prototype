@@ -84,3 +84,11 @@ Then a short smoke test on PAL and v2.00: steps 1, 2, 5 and 7.
   (5 s), and logs each shot's end and, on every kill, the shots it weighed, so the next run shows
   the timing if it still fails.
 - Not yet: the Lobber's level 3 look.
+
+### Run 3: NTSC-U, 0.4.2 (16 Dec 2026)
+
+- **Pass: bomb landing after a switch (step 3).** The bomb (reported as item 33, credits 42)
+  ended (reason 0, gone) 64 ticks after the throw, after the hand went back to the wrench. The
+  kill came 63 ticks after the bomb ended and went to test-b (+57). This confirms the run 2
+  cause: the death is recorded about a second after the blast, past 0.4.1's 45 ticks.
+- Not yet: the Lobber's level 3 look.
