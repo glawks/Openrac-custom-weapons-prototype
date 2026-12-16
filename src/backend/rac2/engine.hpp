@@ -64,6 +64,17 @@ public:
     // Hides (or shows again) the game's held moby.
     virtual bool hide_held(bool hidden) = 0;
 
+    // ---- diagnostics (0.5.4) ----
+
+    // A dying moby's damage record (its pvars' first pointer, when +0x34 has 0x20): the item its
+    // last hit credits (byte +0x17, what Moby_RecordDeath gives the experience to; 255 none) and
+    // the class of the moby that hit it (+0x18, -1 when cleared). -1 / -1 with no record.
+    virtual int death_record_item(std::uint32_t moby, int* attacker_class) const {
+        (void)moby;
+        if (attacker_class) *attacker_class = -1;
+        return -1;
+    }
+
     virtual void log(const std::string& line) = 0;
 };
 

@@ -500,15 +500,37 @@ Handle ProxyBackend::earner(int item) const {
     return kNoWeapon;
 }
 
-void ProxyBackend::before_record_death() {
+void ProxyBackend::before_record_death(std::uint32_t moby) {
     if (!m_enabled || m_in_death) return;
     for (std::size_t i = 0; i < kWatchedXp.size(); ++i) m_xp_before[i] = m_engine.xp(kWatchedXp[i]);
+    for (int i = 0; i < kItems; ++i) m_all_xp_before[static_cast<std::size_t>(i)] = m_engine.xp(i);
+    m_death_item = m_engine.death_record_item(moby, &m_death_attacker);
     m_in_death = true;
 }
 
 void ProxyBackend::after_record_death(Registry& registry) {
     if (!m_enabled || !m_in_death) return;
     m_in_death = false;
+    // Diagnostics: with a custom weapon bound, a kill whose experience went to no watched item
+    // (or also to another item) is logged with the damage record the game read.
+    if (m_bound != kNoWeapon && (m_engine.hand() == kProxyId || !m_shots.empty())) {
+        bool watched = false;
+        std::string others;
+        for (int i = 0; i < kItems; ++i) {
+            const std::int32_t gain = m_engine.xp(i) - m_all_xp_before[static_cast<std::size_t>(i)];
+            if (gain == 0) continue;
+            if (std::find(kWatchedXp.begin(), kWatchedXp.end(), i) != kWatchedXp.end()) {
+                if (gain > 0) watched = true;
+                continue;
+            }
+            others += " xp[" + std::to_string(i) + "]" + (gain > 0 ? "+" : "") + std::to_string(gain);
+        }
+        if (!watched || !others.empty()) {
+            logf("death: record item %d, hit by class %d, hand %d, bound %s, %zu shots; watched gain %s; other gains:%s",
+                 m_death_item, m_death_attacker, m_engine.hand(), registry.def(m_bound)->id.c_str(), m_shots.size(),
+                 watched ? "yes" : "none", others.empty() ? " none" : others.c_str());
+        }
+    }
     for (std::size_t i = 0; i < kWatchedXp.size(); ++i) {
         const int item = kWatchedXp[i];
         const std::int32_t before = m_xp_before[i];

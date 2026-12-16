@@ -54,3 +54,23 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
   (`moby_visuals`, class -1), as RACRL's mod does, and logs both results once.
 - **0.5.3:** the Test Blaster had no levels (shown as max level). It now has three (3,000 and
   9,000 XP; ammo cap 200, 250, 300) and its own "XP to the next level" and level rows.
+
+### Run 3: NTSC-U, 0.5.3 (16 Dec 2026)
+
+- **Pass: both hides are taken.** `hide held moby 0x01C85FC0: slot 1171 (moby_hide ok),
+  moby_visuals ok`. Levels given from the menu work (level 2 at 250 ammo, level 3 at 300).
+- **Fail: Test Blaster kills give no XP.** Enemies die (bolts rise 840 → 1102) but no
+  `[orw] kill:` line appears, so the kill raised none of the watched items (33, 30, 42). With the
+  Test Rifle (the same Lancer look, no model) kills log `kill: xp[33] +48`.
+- **How the game picks the item** (decomp, `SetDeathBits` / func_002A6C58): the dying moby's
+  damage record (pvars[0]) byte +0x17 is the item credited; 255 credits nothing. The hit sets it
+  (`moby_update_aim_target_strength`, func in 002A7750.c) from `moby_get_kind_slot(attacker)`:
+  a few shot classes by name, then **the hero's held moby (hero +0x1220) → the item in hand
+  (+0x1248)**, then a class match against each item's row. So a hit whose attacker is no longer
+  recognised as the held moby, or a hit by something else, credits another item or none.
+  `moby_hide` sets flag 0x1 at moby +0x34, a flag the game itself reads; `moby_visuals` is
+  render-only. Not yet known which (if either) changes the hit.
+- **0.5.4 (diagnostics):** each Moby_RecordDeath with a custom weapon bound and in hand (or its
+  shots flying) that raised no watched item, or raised any other item, logs `death: record item
+  N, hit by class C, hand H, ... other gains: ...`. A new setting, **Hide the held Lancer by**
+  (both / moby_visuals only / moby_hide only / not hidden), finds which hide stops the credit.

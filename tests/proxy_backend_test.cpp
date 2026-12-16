@@ -553,6 +553,26 @@ void test_lancer_look_kills_credit_the_custom_weapon() {
     CHECK(f.game.xp(30) == 1200);
 }
 
+// 0.5.4 diagnostics: a kill whose experience goes to an item nobody watches, or to none, is only
+// logged: neither the custom weapon nor the game's value changes.
+void test_unwatched_kill_is_only_logged() {
+    Fixture f;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.tick();
+    CHECK(f.reg.active() == f.a);
+    f.game.set_xp(5, 100);
+    kill(f, 5, 40);
+    CHECK(f.game.xp(5) == 140);
+    CHECK(f.reg.state(f.a)->xp == 0);
+    kill(f, kProxy, 0);
+    CHECK(f.reg.state(f.a)->xp == 0);
+    f.backend.before_record_death(0x123456u);
+    f.backend.after_record_death(f.reg);
+    CHECK(f.reg.state(f.a)->xp == 0);
+}
+
 void test_thrown_bomb_credits_its_weapon_after_a_switch() {
     Fixture f;
     f.game.set_xp(42, 500);
@@ -811,6 +831,7 @@ int main() {
     test_save_keeps_the_proxy_out();
     test_release_and_level_up();
     test_lancer_look_kills_credit_the_custom_weapon();
+    test_unwatched_kill_is_only_logged();
     test_thrown_bomb_credits_its_weapon_after_a_switch();
     test_real_and_custom_bombs_together();
     test_proxy_xp_with_nothing_bound_is_dropped();

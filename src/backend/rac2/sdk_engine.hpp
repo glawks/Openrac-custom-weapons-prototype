@@ -149,20 +149,23 @@ public:
         if (hidden) {
             const std::uint32_t moby = held_moby();
             const int slot = moby != 0 ? m_mod.moby_slot_of(moby) : -1;
-            const bool by_slot = slot >= 0 && m_mod.moby_hide(slot, true);
+            const bool use_hide = m_hide_mode == 0 || m_hide_mode == 2;
+            const bool use_visual = m_hide_mode == 0 || m_hide_mode == 1;
+            const bool by_slot = use_hide && slot >= 0 && m_mod.moby_hide(slot, true);
             const openrac_moby_visual none{moby, -1, 0.0f};
-            const bool by_visual = moby != 0 && m_mod.moby_visuals(&none, 1);
+            const bool by_visual = use_visual && moby != 0 && m_mod.moby_visuals(&none, 1);
             if (!m_hide_logged) {
                 m_hide_logged = true;
-                char line[160];
-                std::snprintf(line, sizeof line, "hide held moby 0x%08X: slot %d (moby_hide %s), moby_visuals %s", moby, slot,
-                              by_slot ? "ok" : "refused", by_visual ? "ok" : "refused");
+                char line[200];
+                std::snprintf(line, sizeof line, "hide held moby 0x%08X (hide mode %d): slot %d (moby_hide %s), moby_visuals %s",
+                              moby, m_hide_mode, slot, use_hide ? (by_slot ? "ok" : "refused") : "off",
+                              use_visual ? (by_visual ? "ok" : "refused") : "off");
                 log(line);
             }
             m_hidden_moby = moby;
             m_hidden_slot = by_slot ? slot : -1;
             m_hidden_visual = by_visual;
-            return by_slot || by_visual;
+            return by_slot || by_visual || m_hide_mode == 3;
         }
         // Shown again only if that slot still holds the moby that was hidden.
         if (m_hidden_slot >= 0 && m_mod.moby_slot_of(m_hidden_moby) == m_hidden_slot) {
@@ -175,11 +178,34 @@ public:
         return true;
     }
 
+    int death_record_item(std::uint32_t moby, int* attacker_class) const override {
+        if (attacker_class) *attacker_class = -1;
+        if (!valid(moby)) return -1;
+        if (!(mem().read<std::uint16_t>(moby + 0x34) & 0x20)) return -1;
+        const std::uint32_t pvars = mem().read<std::uint32_t>(moby + 0x68);
+        if (!valid(pvars)) return -1;
+        const std::uint32_t rec = mem().read<std::uint32_t>(pvars);
+        if (!valid(rec)) return -1;
+        const std::uint32_t attacker = mem().read<std::uint32_t>(rec + 0x18);
+        if (attacker_class && valid(attacker)) *attacker_class = mem().read<std::int16_t>(attacker + kMobyClass);
+        return mem().read<std::uint8_t>(rec + 0x17);
+    }
+
+    // How the held moby is hidden while a model is in the hand (setting "hide_mode"):
+    // 0 both moby_hide and moby_visuals, 1 moby_visuals only, 2 moby_hide only, 3 not at all.
+    void set_hide_mode(int mode) {
+        if (mode == m_hide_mode) return;
+        if (m_hidden_moby != 0) hide_held(false);
+        m_hide_mode = mode;
+        m_hide_logged = false;
+    }
+
     void log(const std::string& line) override { m_mod.info(m_prefix + line); }
 
 private:
     static constexpr std::uint32_t kRamSize = 0x2000000;  // the EE's 32 MB
     static constexpr std::uint32_t kMobyClass = 0xAA;     // s16 o_class
+    static bool valid(std::uint32_t a) { return a >= 0x100000 && a < kRamSize - 0x100; }
     static std::uint32_t u(int id) { return static_cast<std::uint32_t>(id); }
     openrac::Memory mem() const { return m_mod.memory(); }
 
@@ -200,6 +226,7 @@ private:
     bool m_attach_logged = false;
     bool m_hide_logged = false;
     bool m_hidden_visual = false;
+    int m_hide_mode = 0;
     std::uint32_t m_hidden_moby = 0;
     int m_hidden_slot = -1;
     std::string m_prefix;

@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4b: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod, and a test weapon holding the RaC1 Blaster's model (copied at load from your own prepared RaC1 data, never shipped). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts the test weapons in hand.",
   "license": "MIT",
@@ -39,6 +39,33 @@
       "type": "bool",
       "default": true,
       "description": "A small panel at the bottom left while a custom weapon is in hand: its name, ammo, level and XP bar."
+    },
+    {
+      "key": "hide_mode",
+      "multiplayer": "own",
+      "name": "Hide the held Lancer by",
+      "type": "choice",
+      "default": "both",
+      "choices": [
+        {
+          "value": "both",
+          "name": "moby_hide and moby_visuals"
+        },
+        {
+          "value": "visuals",
+          "name": "moby_visuals only"
+        },
+        {
+          "value": "hide",
+          "name": "moby_hide only"
+        },
+        {
+          "value": "none",
+          "name": "Not hidden"
+        }
+      ],
+      "section": "Test Blaster model (tuning)",
+      "description": "Test setting (0.5.4): how the game's held Lancer is hidden under the Blaster model, to find which one stops kills giving XP."
     },
     {
       "key": "blaster_scale",

@@ -218,6 +218,14 @@ void apply_model_placement() {
     log(line);
 }
 
+// Setting "hide_mode": how the held Lancer is hidden under a custom weapon's own model.
+void apply_hide_mode() {
+    const std::string mode = g_mod->setting<std::string>("hide_mode");
+    const int m = mode == "visuals" ? 1 : mode == "hide" ? 2 : mode == "none" ? 3 : 0;
+    g_engine->set_hide_mode(m);
+    log("held weapon hide mode: " + mode);
+}
+
 void register_test_weapons() {
     using r2::ProxyBackend;
     // Experience is in the game's own units (the per-item XP array's, compared by the game as
@@ -537,11 +545,13 @@ void load(openrac::Mod& mod) {
     g_debug_grant = mod.setting<bool>("debug_grant");
     g_hud = mod.setting<bool>("hud");
     apply_model_placement();
+    apply_hide_mode();
     if (mod.has_settings_set()) {
         mod.on_settings([] {
             g_hud = g_mod->setting<bool>("hud");
             g_debug_grant = g_mod->setting<bool>("debug_grant");
             apply_model_placement();
+            apply_hide_mode();
         });
     }
 
@@ -570,7 +580,7 @@ void load(openrac::Mod& mod) {
     });
     mod.hook<h::Moby_RecordDeath>([](auto original, std::uint32_t moby, std::int32_t a, std::int32_t b) {
         // A kill's experience goes to the custom weapon that made it (docs/07-phase4-plan.md).
-        g_backend->before_record_death();
+        g_backend->before_record_death(moby);
         original(moby, a, b);
         g_backend->after_record_death(g_registry);
     });
@@ -619,4 +629,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.5.3", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.5.4", load)

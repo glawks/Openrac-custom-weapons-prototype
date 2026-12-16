@@ -77,7 +77,9 @@ public:
     // made it (docs/07-phase4-plan.md, "Kill credit"). before_ notes the experience of the proxy
     // and of each look item; after_ gives each gain to its custom weapon and puts the game's
     // value back, or leaves it where the real weapon made the kill.
-    void before_record_death();
+    // `moby` is the dying moby (0 unknown): its damage record is logged when a custom weapon is
+    // bound and no watched item gained (0.5.4 diagnostics).
+    void before_record_death(std::uint32_t moby = 0);
     void after_record_death(Registry& registry);
 
     // on_weapon_fire / on_shot_end: the shots in flight and whose they are. `key` is the shot's
@@ -172,6 +174,10 @@ private:
     long m_tick = 0;
     std::vector<Shot> m_shots;
     std::array<std::int32_t, kWatchedXp.size()> m_xp_before{};
+    static constexpr int kItems = 56;
+    std::array<std::int32_t, kItems> m_all_xp_before{};
+    int m_death_item = -1;
+    int m_death_attacker = -1;
     bool m_in_death = false;
 
     // What the save hook took away from the proxy's bytes.
