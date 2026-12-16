@@ -74,3 +74,15 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
   shots flying) that raised no watched item, or raised any other item, logs `death: record item
   N, hit by class C, hand H, ... other gains: ...`. A new setting, **Hide the held Lancer by**
   (both / moby_visuals only / moby_hide only / not hidden), finds which hide stops the credit.
+
+### Run 4: NTSC-U, 0.5.4 (16 Dec 2026)
+
+- **Pass: Test Blaster kills credit the Blaster** with hide mode moby_visuals only (+48, +48,
+  +143; again later +14, +14, +42, +143, +71), moby_hide only (+24, +24, +71) and not hidden
+  (+19, +57, +19): every gain landed on xp[33] and went to test-c (737 XP at the end). So neither
+  hide stops the credit.
+- With both hides (the 0.5.3 setting) this run logged only `death:` lines and no kill. Every
+  `death:` line in every mode reads `record item 0 (or 255), hit by class -1, 0 shots, no gains`,
+  in a batch of about 12 at each area, so those are breakables (crates and the like) that give no
+  XP, not enemies. Most likely no enemy died with both hides on in this run, and 0.5.3's "no XP"
+  was the same; to be confirmed with enemies on "both".
