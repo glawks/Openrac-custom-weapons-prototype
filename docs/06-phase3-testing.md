@@ -126,3 +126,12 @@ Note: in the middle of a switch the hand reads 0, not 10. That is the game's own
 - **XP guard confirmed in game.** B's kills credited the real Gravity Bomb (`xp[42] 0 -> 53`, `0 -> 80`) and the backend took each gain back.
 - Level change by debug warp (1 to 2): A was put back in hand and fired.
 - Save and load with A in hand: the hand loaded as the wrench, then A (ammo 87), with no class 2076.
+
+### Smoke test, PAL (0.3.4): pass
+- Equip B, switch A/B several times: the held class followed each time.
+- Fire: B went 12 -> 11, and refill works.
+- XP guard: `xp[42]` gains were taken back.
+- Level change 1 to 2 with B in hand: B was put back and fired.
+- Save and load with A in hand: the hand loaded as the wrench, then A.
+
+**Phase 3 is complete on all three discs** (NTSC-U v1.01, PAL, NTSC-U v2.00).
