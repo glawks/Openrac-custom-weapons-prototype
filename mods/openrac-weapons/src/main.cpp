@@ -1,8 +1,8 @@
 // openrac-weapons, Phase 3 prototype (docs/05-phase3-plan.md).
 //
 // The core registry (src/core) plus the RaC2 proxy backend (src/backend/rac2): two test weapons,
-// each with its own ammo and cooldown, shown through the one borrowed item id 33. Debug keys put
-// either in hand; the Phase 5 test UI replaces them.
+// each with its own ammo and cooldown, shown through the one borrowed item id 33. A tab of its own
+// in OpenRAC's menu ("Custom weapons") puts either in hand; the Phase 5 test UI replaces it.
 //
 // Runs only on NTSC-U v1.01, the one disc whose borrowed id is verified (docs/04-probe-results.md).
 // On PAL and NTSC-U v2.00 it loads, logs that the disc is not verified, and changes nothing.
@@ -31,8 +31,6 @@ constexpr const char* kLogPrefix = "[orw] ";
 constexpr const char* kVerifiedDiscs[] = {"ntsc"};
 
 // Pad report bits (docs/scripts.md, "The pad report"): a bit is clear while its button is held.
-constexpr std::uint16_t kPadL3 = 0x0002;
-constexpr std::uint16_t kPadR3 = 0x0004;
 constexpr std::uint16_t kPadCircle = 0x2000;  // fire in Going Commando's default controls
 constexpr int kCirclePressure = 11;
 
@@ -45,11 +43,25 @@ std::unique_ptr<r2::ProxyBackend> g_backend;
 orw::Handle g_weapon_a = orw::kNoWeapon;
 orw::Handle g_weapon_b = orw::kNoWeapon;
 
-int g_key_a = 0, g_key_b = 0, g_key_release = 0;
-bool g_pad_combo = true;
 bool g_debug_grant = true;
-bool g_combo_down = false;
-bool g_combo_request = false;
+bool g_verified = false;
+
+// The mod's tab in OpenRAC's menu. Presses reach the mod at the tick boundary after the menu
+// closes (the menu pauses the game); the tick then carries them out.
+enum MenuAction : std::uint32_t {
+    kMenuA = 1,
+    kMenuB,
+    kMenuRelease,
+    kMenuRefill,
+    kMenuInfoHand,
+    kMenuInfoA,
+    kMenuInfoB,
+};
+bool g_menu = false;
+bool g_menu_request = false;
+orw::Handle g_menu_want = orw::kNoWeapon;
+bool g_menu_refill = false;
+std::uint64_t g_menu_shown_revision = ~0ull;
 std::uint64_t g_saved_revision = ~0ull;
 
 void log(const std::string& line) { g_mod->info(kLogPrefix + line); }
@@ -102,30 +114,79 @@ void bind(orw::Handle h) {
         orw::to_string(r));
 }
 
-void read_debug_input() {
-    orw::Handle want = orw::kNoWeapon;
-    bool asked = false;
-    if (g_mod->has_input()) {
-        const openrac::Input in = g_mod->input();
-        if (!in.overlay()) {
-            if (g_key_a && in.pressed(g_key_a)) want = g_weapon_a, asked = true;
-            if (g_key_b && in.pressed(g_key_b)) want = g_weapon_b, asked = true;
-            if (g_key_release && in.pressed(g_key_release)) want = orw::kNoWeapon, asked = true;
+std::string ammo_text(orw::Handle h) {
+    const orw::WeaponState* st = g_registry.state(h);
+    if (!st->owned) return "not owned";
+    return std::to_string(st->ammo) + "/" + std::to_string(g_registry.def(h)->max_ammo);
+}
+
+// At the tick boundary: take the menu's presses, and refresh the rows that show state.
+void on_tick_boundary() {
+    if (!g_menu) return;
+    std::uint32_t action;
+    while ((action = g_mod->take_developer_menu_action()) != 0) {
+        switch (action) {
+        case kMenuA: g_menu_want = g_weapon_a, g_menu_request = true; break;
+        case kMenuB: g_menu_want = g_weapon_b, g_menu_request = true; break;
+        case kMenuRelease: g_menu_want = orw::kNoWeapon, g_menu_request = true; break;
+        case kMenuRefill: g_menu_refill = true; break;
+        default: break;
         }
     }
-    if (g_combo_request) {
-        g_combo_request = false;
-        const orw::Handle now = g_registry.active();
-        want = now == orw::kNoWeapon ? g_weapon_a : now == g_weapon_a ? g_weapon_b : orw::kNoWeapon;
-        asked = true;
+    const std::uint64_t shown = g_registry.revision() ^ (static_cast<std::uint64_t>(g_registry.active()) << 56);
+    if (shown == g_menu_shown_revision) return;
+    g_menu_shown_revision = shown;
+    const orw::Handle active = g_registry.active();
+    const char* hand = !g_verified ? "off on this disc"
+                       : active == g_weapon_a ? "Test weapon A"
+                       : active == g_weapon_b ? "Test weapon B" : "none";
+    g_mod->menu_look(kMenuInfoHand, OPENRAC_DEVELOPER_MENU_INFO, hand);
+    g_mod->menu_look(kMenuInfoA, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_a).c_str());
+    g_mod->menu_look(kMenuInfoB, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_b).c_str());
+}
+
+void make_menu(openrac::Mod& mod) {
+    static const openrac_developer_menu_item items[] = {
+        {"Test weapon A (Lancer look)", nullptr, kMenuA, "Put in hand"},
+        {"Test weapon B (Gravity Bomb look)", nullptr, kMenuB, "Put in hand"},
+        {"Give the hand back (wrench)", nullptr, kMenuRelease, "Put in hand"},
+        {"Refill both", nullptr, kMenuRefill, "Ammo"},
+        {"In hand", nullptr, kMenuInfoHand, "State"},
+        {"Test weapon A ammo", nullptr, kMenuInfoA, "State"},
+        {"Test weapon B ammo", nullptr, kMenuInfoB, "State"},
+    };
+    g_menu = mod.developer_menu("Custom weapons", items, sizeof items / sizeof items[0]);
+    if (!g_menu) {
+        log("this OpenRAC has no mod tabs in its menu: nothing can put the test weapons in hand");
+        return;
     }
-    if (asked) bind(want);
+    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB}) mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
+    if (!g_verified) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuRelease, kMenuRefill}) {
+            mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
+        }
+    }
+    mod.on_tick_boundary([](std::uint32_t) { on_tick_boundary(); });
+}
+
+void read_menu_requests() {
+    if (g_menu_refill) {
+        g_menu_refill = false;
+        for (orw::Handle h : {g_weapon_a, g_weapon_b}) {
+            if (g_registry.state(h)->owned) g_registry.set_ammo(h, g_registry.def(h)->max_ammo);
+        }
+        log("refilled the test weapons");
+    }
+    if (g_menu_request) {
+        g_menu_request = false;
+        bind(g_menu_want);
+    }
 }
 
 void on_tick() {
     g_registry.tick(g_disc->tick_seconds);
     if (!g_backend->ready()) return;
-    read_debug_input();
+    read_menu_requests();
     g_backend->tick(g_registry);
     store_save_data();
 }
@@ -133,12 +194,6 @@ void on_tick() {
 void on_pad(int port, std::uint8_t* report, int size) {
     if (port != 0 || size < 12) return;
     const std::uint16_t buttons = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
-
-    if (g_pad_combo) {
-        const bool down = !(buttons & kPadL3) && !(buttons & kPadR3);
-        if (down && !g_combo_down) g_combo_request = true;
-        g_combo_down = down;
-    }
 
     // Hold fire up while the custom weapon in hand is cooling down or out of ammo.
     if (g_backend->fire_blocked(g_registry)) {
@@ -172,15 +227,12 @@ void load(openrac::Mod& mod) {
     g_mod = &mod;
 
     const bool verified = disc_verified(g_disc->version);
+    g_verified = verified;
     g_engine = std::make_unique<r2::SdkEngine>(mod, *g_disc, kLogPrefix);
     g_backend = std::make_unique<r2::ProxyBackend>(*g_engine, verified, verified ? "rac2-proxy" : "rac2-off");
 
     register_test_weapons();
 
-    g_key_a = openrac::bind_from_name(mod.setting<std::string>("key_weapon_a"));
-    g_key_b = openrac::bind_from_name(mod.setting<std::string>("key_weapon_b"));
-    g_key_release = openrac::bind_from_name(mod.setting<std::string>("key_release"));
-    g_pad_combo = mod.setting<bool>("pad_combo");
     g_debug_grant = mod.setting<bool>("debug_grant");
 
     namespace h = openrac::rac2;
@@ -211,6 +263,7 @@ void load(openrac::Mod& mod) {
 
     mod.on_frame([] { on_tick(); });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
+    make_menu(mod);
     if (mod.has_save_data()) {
         mod.on_save_data([] { on_game_changed(); });
     } else {
@@ -227,9 +280,7 @@ void load(openrac::Mod& mod) {
 
     if (verified) {
         log(std::string("loaded on ") + g_disc->version + ": proxy id " +
-            std::to_string(r2::ProxyBackend::kProxyId) + "; keys " +
-            mod.setting<std::string>("key_weapon_a") + " A, " + mod.setting<std::string>("key_weapon_b") +
-            " B, " + mod.setting<std::string>("key_release") + " release" + (g_pad_combo ? ", L3+R3 cycles" : ""));
+            std::to_string(r2::ProxyBackend::kProxyId) + "; the test weapons are in OpenRAC's menu, tab Custom weapons");
     } else {
         log(std::string("loaded on ") + g_disc->version +
             ": this disc's borrowed id is not verified yet, so custom weapons are off");

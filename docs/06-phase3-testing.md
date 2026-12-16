@@ -28,15 +28,17 @@ It follows [05-phase3-plan.md](05-phase3-plan.md), with the changes listed below
 - **A level start can't make a stale proxy.** For the same reason, a level start swaps an inactive item in hand for the wrench (`L00_002A3B88`). So a level load can't build the held weapon from the borrowed id's own row.
 - **A `Level_Load` hook was added** so that a death, which reloads the same level, is noticed.
 
-## Controls
-| Input | Does |
+## Controls: the "Custom weapons" tab in OpenRAC's menu
+| Row | Does |
 |---|---|
-| F6 | test weapon A in hand (given with full ammo the first time) |
-| F7 | test weapon B in hand |
-| F8 | give the hand back (wrench) and unbind 33 |
-| L3 + R3 together | cycle A, B, off |
+| Put in hand: Test weapon A (Lancer look) | A in hand (given with full ammo the first time) |
+| Put in hand: Test weapon B (Gravity Bomb look) | B in hand |
+| Put in hand: Give the hand back (wrench) | wrench in hand, 33 unbound |
+| Ammo: Refill both | both test weapons back to full |
+| State: In hand / A ammo / B ammo | read-only: what is in hand and each weapon's own ammo |
 
-The keys can be changed in the mod's settings. The "Give the test weapons when bound" setting can be turned off.
+The menu pauses the game, so a press is carried out as soon as the menu closes. The function keys and L3+R3 from the first build are gone, because the user's other mods already use them.
+The "Give the test weapons when bound" setting can be turned off.
 
 ## Before testing
 - **Use a throwaway save.** This mod writes to game memory for id 33.
@@ -45,16 +47,16 @@ The keys can be changed in the mod's settings. The "Give the test weapons when b
 - **Turn the probe off.** It can stay on, but its log lines are noisy, since 33 is one of the ids it watches.
 
 ## Test steps (the risks in 05-phase3-plan.md)
-1. **Equip (risk 1).** Load a save on any planet and press F6.
+1. **Equip (risk 1).** Load a save on any planet, open OpenRAC's menu, Custom weapons, Test weapon A, and close the menu.
    - The Lancer appears in hand with 120 on the HUD.
    - Log: `[orw] openrac-weapons/test-a in hand (held class 1490 ...)`.
-2. **Switching (risk 2).** Press F7, F6, F7 ... about ten times.
+2. **Switching (risk 2).** Alternate Test weapon B and Test weapon A from the menu about ten times.
    - The model alternates between the Lancer and the Gravity Bomb, and each shows its own ammo.
    - Log: `held class` alternates 1490 / 3299.
 3. **Ammo and cooldown.**
    - Hold fire with A. It fires about 6 times a second and the count drops by 1 each shot.
    - B throws once a second at most and drops by 1 each throw.
-   - Switch between them: each weapon keeps its own count.
+   - Switch between them: each weapon keeps its own count, and the menu's State rows match the HUD.
 4. **XP (risk 4).** Kill a few enemies with A.
    - The log shows `xp[30] a -> b while 33 is in hand` if kills credit the real Lancer.
    - Note whether the real Lancer's level bar moves.
@@ -65,6 +67,6 @@ The keys can be changed in the mod's settings. The "Give the test weapons when b
 7. **Death and level change (risk 7).**
    - With A in hand, die. After respawn the wrench comes out, then A comes back within about half a second.
    - Do the same with a ship flight to another planet.
-8. **Release.** Press F8. The wrench is in hand and 33 is unbound (log: `proxy 33 unbound`).
+8. **Release.** Choose Give the hand back. The wrench is in hand and 33 is unbound (log: `proxy 33 unbound`).
 
 Send the full log as before. The lines to look at start with `[orw]`.
