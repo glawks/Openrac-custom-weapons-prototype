@@ -89,3 +89,9 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
 - Only **both** hides the Lancer (user, 16 Dec 2026): moby_visuals alone or moby_hide alone
   leaves it drawn. "both" stays the default, and **enemy kills on "both" credit the Blaster**
   (user: the XP goes up with about 3 kills). Blaster kill XP: PASS.
+
+### Run 5: NTSC-U, 0.5.4 (16 Dec 2026)
+
+- **Pass (steps 3, 4, 5 in part):** the Blaster model comes back correctly after switching
+  weapons, after a death, and after save and load. Swimming puts it away, and it comes back as
+  the Blaster with no Lancer. Not yet reported: flight and a cutscene with it held.
