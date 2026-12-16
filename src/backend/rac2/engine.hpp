@@ -50,6 +50,20 @@ public:
     // was made (0 while a cutscene runs, or the item's class is not loaded and cannot be now).
     virtual int equip(int id) = 0;
 
+    // ---- props: a mod's own model in the hero's hand (since phase 4b) ----
+
+    // Counts level loads (and deaths): props go with each, so a new value means make them again.
+    virtual std::uint32_t loads() const = 0;
+    // The held moby's address (hero +0x1220), 0 for none: a new one means attach again.
+    virtual std::uint32_t held_moby() const = 0;
+    // A prop of mesh `path` (in the mod's folder): its id, or a value below 0.
+    virtual int prop_create(const std::string& path) = 0;
+    // Fixes the prop to the hero's hand attach point, times `offset` (4 by 4, column-major).
+    virtual bool prop_attach_hand(int prop, const float offset[16]) = 0;
+    virtual void prop_hide(int prop, bool hidden) = 0;
+    // Hides (or shows again) the game's held moby.
+    virtual bool hide_held(bool hidden) = 0;
+
     virtual void log(const std::string& line) = 0;
 };
 

@@ -86,6 +86,10 @@ public:
     // InvalidField: the weapon has no price or is endless. NoAmmo: not even one round affordable
     // (or already full: *rounds 0, Ok).
     Result buy_ammo(Handle h, std::int32_t bolts, std::int32_t* rounds = nullptr, std::int32_t* cost = nullptr);
+    // Moves a weapon's model in the hand (a tuning setting): the definition's model_scale,
+    // model_offset and model_rotation, validated as at registration. The only change a
+    // definition takes after registration; not saved.
+    Result set_model_placement(Handle h, float scale, const float offset[3], const float rotation[3]);
     // Advances every weapon's cooldown by `seconds` (one game tick).
     void tick(float seconds);
 

@@ -41,6 +41,10 @@ public:
     // ---- the game's side ----
     void load_level(int level) {
         m_level = level;
+        ++m_loads;
+        m_held_hidden = false;  // the held moby is made again with the level
+        m_prop_visible = false; // props go with the level
+        m_attached = -1;
         for (int row = 0; row < rac2::kRecordRows; ++row) disc_row(row, m_rows[row]);
         // The level start: an item in hand whose row is inactive is swapped for the wrench.
         if (m_hand != 0 && u32(m_hand, rec::kExists) == 0) m_hand = 10;
@@ -48,12 +52,18 @@ public:
     }
     // One game tick: the hero's update carries out the last equip request.
     void step() {
-        if (m_pending >= 0 && !m_refuse_equip) m_hand = m_pending;
+        if (m_pending >= 0 && !m_refuse_equip) {
+            m_hand = m_pending;
+            ++m_equips_done;
+        }
         m_pending = -1;
     }
     // The game's Weapon_TakeAmmo for the item in hand.
     void shoot(int rounds) { m_ammo[m_hand] -= rounds; }
-    void player_selects(int id) { m_hand = id; }
+    void player_selects(int id) {
+        m_hand = id;
+        ++m_equips_done;
+    }
 
     int equips = 0;
     std::vector<int> equip_log;
@@ -85,6 +95,33 @@ public:
         m_pending = id;
         return m_refuse_equip ? 0 : 1;
     }
+    // Props: one per load; the held moby changes with each equip.
+    std::uint32_t loads() const override { return m_loads; }
+    std::uint32_t held_moby() const override { return m_hand == 0 ? 0 : 0x400000u + static_cast<std::uint32_t>(m_equips_done) * 0x100u; }
+    int prop_create(const std::string& path) override {
+        ++prop_creates;
+        if (m_refuse_prop || path.empty()) return -1;
+        return m_next_prop++;
+    }
+    bool prop_attach_hand(int prop, const float offset[16]) override {
+        ++prop_attaches;
+        m_attached = prop;
+        m_last_scale = offset[0];
+        return true;
+    }
+    void prop_hide(int prop, bool hidden) override { if (prop == m_attached) m_prop_visible = !hidden; }
+    bool hide_held(bool hidden) override { m_held_hidden = hidden; return true; }
+    std::uint32_t m_loads = 1;
+    int m_equips_done = 0;
+    int m_next_prop = 0;
+    int m_attached = -1;
+    bool m_prop_visible = false;
+    bool m_held_hidden = false;
+    bool m_refuse_prop = false;
+    float m_last_scale = 0.0f;
+    int prop_creates = 0;
+    int prop_attaches = 0;
+
     void log(const std::string& line) override { if (m_verbose) std::printf("  log: %s\n", line.c_str()); }
 
     std::uint32_t u32(int id, std::uint32_t off) const {
@@ -666,6 +703,80 @@ void test_reset() {
     CHECK(!f.backend.switching());
 }
 
+void test_model_in_the_hand() {
+    FakeGame game;
+    Registry reg;
+    WeaponDef d = def_a();
+    d.id = "orw-test/c";
+    d.model = "rac1/mobys/moby_168.glb";
+    d.model_scale = 0.15f;
+    Handle c, a;
+    reg.register_weapon("orw-test", d, &c);
+    reg.register_weapon("orw-test", def_a(), &a);
+    reg.close();
+    reg.grant(c);
+    reg.grant(a);
+    ProxyBackend backend(game, true, "test");
+    auto tick = [&](int n) {
+        for (int i = 0; i < n; ++i) {
+            game.step();
+            reg.tick(1.0f / 60.0f);
+            backend.tick(reg);
+        }
+    };
+    tick(1);
+    CHECK(game.prop_creates == 0);  // nothing until a weapon with a model is in hand
+    backend.request_hand(reg, c);
+    tick(2);
+    CHECK(reg.active() == c);
+    CHECK(backend.showing_model());
+    CHECK(game.prop_creates == 1 && game.m_prop_visible && game.m_held_hidden);
+    CHECK(game.m_last_scale > 0.149f && game.m_last_scale < 0.151f);
+    // Stays put: no attach every tick.
+    const int attaches = game.prop_attaches;
+    tick(30);
+    CHECK(game.prop_attaches == attaches && game.prop_creates == 1);
+    // A tuning change re-attaches with the new placement.
+    const float off[3] = {0.0f, 0.1f, 0.0f}, rot[3] = {0.0f, 0.0f, 90.0f};
+    CHECK(reg.set_model_placement(c, 0.2f, off, rot) == Result::Ok);
+    CHECK(reg.set_model_placement(c, -1.0f, off, rot) == Result::InvalidField);
+    tick(1);
+    CHECK(game.prop_attaches == attaches + 1);
+    float m[16];
+    ProxyBackend::model_matrix(*reg.def(c), m);
+    CHECK(m[13] > 0.099f && m[13] < 0.101f && m[15] == 1.0f);
+    CHECK(m[1] > 0.199f && m[1] < 0.201f);  // 90 degrees about z: x axis to y, scaled
+    // Switching to a weapon without a model: the game's own look comes back.
+    backend.request_hand(reg, a);
+    tick(1);
+    CHECK(!backend.showing_model() && !game.m_prop_visible && !game.m_held_hidden);
+    tick(4);
+    CHECK(reg.active() == a && !backend.showing_model());
+    // Back to C: the same prop, attached to the new held moby.
+    backend.request_hand(reg, c);
+    tick(5);
+    CHECK(reg.active() == c && backend.showing_model() && game.prop_creates == 1);
+    // The player picks a stock weapon: the model goes.
+    game.player_selects(12);
+    tick(1);
+    CHECK(!backend.showing_model() && !game.m_held_hidden);
+    // A level change: the prop went with the level, a new one is made.
+    backend.request_hand(reg, c);
+    tick(3);
+    CHECK(backend.showing_model());
+    game.load_level(4);
+    backend.level_loaded();
+    tick(ProxyBackend::kRestoreDelayTicks + 5);
+    CHECK(reg.active() == c && backend.showing_model() && game.prop_creates == 2);
+    // A refused model: asked once a load, the stock look stays, nothing else breaks.
+    game.m_refuse_prop = true;
+    game.load_level(5);
+    backend.level_loaded();
+    tick(ProxyBackend::kRestoreDelayTicks + 30);
+    CHECK(reg.active() == c && !backend.showing_model() && game.prop_creates == 3);
+    CHECK(!game.m_held_hidden);
+}
+
 }  // namespace
 
 int main() {
@@ -688,6 +799,7 @@ int main() {
     test_proxy_xp_with_nothing_bound_is_dropped();
     test_xp_scale();
     test_level_up_changes_look_and_cap();
+    test_model_in_the_hand();
     test_refusals_and_timeout();
     test_reset();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);

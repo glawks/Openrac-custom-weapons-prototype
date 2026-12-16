@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace orw::rac2 {
@@ -98,6 +99,10 @@ public:
 
     // For logs and the test UI.
     Handle bound() const { return m_bound; }
+    // Whether the bound weapon's own model is in the hand now (phase 4b).
+    bool showing_model() const { return m_prop_shown; }
+    // The offset matrix (column-major) for a definition's model fields.
+    static void model_matrix(const WeaponDef& def, float out[16]);
     bool switching() const { return m_phase != Phase::Idle; }
 
 private:
@@ -122,6 +127,9 @@ private:
 
     // Who earned experience gained on `item`: a custom weapon, or kNoWeapon for the real weapon.
     Handle earner(int item) const;
+    // Shows or takes away the bound weapon's own model (each tick).
+    void update_model(const Registry& registry, int hand);
+    void drop_model();
     // The table row the presentation shows.
     int look_row(std::uint32_t presentation) const;
     void prepare_row(const Registry& registry, Handle h);
@@ -147,6 +155,16 @@ private:
     std::uint32_t m_bound_look = 0;  // the presentation the row was made from
     int m_bound_row = -1;
     std::int32_t m_bound_cap = -1;   // the ammo capacity written in the row
+
+    // The model in the hand (phase 4b).
+    std::uint32_t m_prop_loads = 0xFFFFFFFFu;
+    int m_prop = -1;                 // the prop of this load, for m_prop_model
+    std::string m_prop_model;
+    bool m_prop_failed = false;      // prop_create refused this model in this load: not again
+    bool m_prop_shown = false;
+    std::uint32_t m_prop_on = 0;     // the held moby it was attached to
+    Handle m_prop_for = kNoWeapon;   // whose offset it was attached with
+    float m_prop_offset[16] = {};    // the offset it was attached with (a change re-attaches)
 
     // Kill credit.
     long m_tick = 0;

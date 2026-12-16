@@ -296,7 +296,100 @@ void ProxyBackend::tick(Registry& registry) {
         m_last_hand = hand;
     }
 
+    update_model(registry, hand);
     sync_ammo(registry);
+}
+
+// ---- the weapon's own model ----
+
+void ProxyBackend::model_matrix(const WeaponDef& def, float out[16]) {
+    constexpr float kRad = 3.14159265358979f / 180.0f;
+    const float cx = std::cos(def.model_rotation[0] * kRad), sx = std::sin(def.model_rotation[0] * kRad);
+    const float cy = std::cos(def.model_rotation[1] * kRad), sy = std::sin(def.model_rotation[1] * kRad);
+    const float cz = std::cos(def.model_rotation[2] * kRad), sz = std::sin(def.model_rotation[2] * kRad);
+    // R = Rz * Ry * Rx (about x first), times the scale; row-major r[row][col].
+    const float r[3][3] = {
+        {cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx},
+        {sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx},
+        {-sy, cy * sx, cy * cx},
+    };
+    const float k = def.model_scale;
+    for (int col = 0; col < 3; ++col) {
+        for (int row = 0; row < 3; ++row) out[col * 4 + row] = r[row][col] * k;
+        out[col * 4 + 3] = 0.0f;
+    }
+    out[12] = def.model_offset[0];
+    out[13] = def.model_offset[1];
+    out[14] = def.model_offset[2];
+    out[15] = 1.0f;
+}
+
+void ProxyBackend::drop_model() {
+    if (!m_prop_shown) return;
+    if (m_prop >= 0) m_engine.prop_hide(m_prop, true);
+    m_engine.hide_held(false);
+    m_prop_shown = false;
+    m_prop_on = 0;
+    logf("model taken out of the hand");
+}
+
+// The bound weapon's model replaces the presentation's held moby while the proxy is in hand and
+// the game has made the held moby from the proxy's row (its class matches); otherwise the game's
+// own look shows. A model the port refuses is not asked for again this load (the look stays).
+void ProxyBackend::update_model(const Registry& registry, int hand) {
+    const std::uint32_t loads = m_engine.loads();
+    if (loads != m_prop_loads) {
+        // A new load: the props and the held moby went with the last one.
+        m_prop_loads = loads;
+        m_prop = -1;
+        m_prop_failed = false;
+        m_prop_shown = false;
+        m_prop_on = 0;
+    }
+    const WeaponDef* def = m_bound != kNoWeapon ? registry.def(m_bound) : nullptr;
+    const bool want = def != nullptr && !def->model.empty() && hand == kProxyId && m_phase == Phase::Idle &&
+                      registry.active() == m_bound && m_engine.held_moby() != 0 &&
+                      static_cast<std::uint32_t>(m_engine.held_class()) == m_engine.row_u32(kProxyId, record::kClass);
+    if (!want) {
+        drop_model();
+        return;
+    }
+    if (m_prop >= 0 && m_prop_model != def->model) {
+        drop_model();
+        m_prop = -1;
+        m_prop_failed = false;
+    }
+    if (m_prop < 0) {
+        if (m_prop_failed) return;
+        m_prop_model = def->model;
+        m_prop = m_engine.prop_create(def->model);
+        if (m_prop < 0) {
+            m_prop_failed = true;
+            logf("model %s refused (%d): %s keeps its stock look this level", def->model.c_str(), m_prop,
+                 def->id.c_str());
+            return;
+        }
+        logf("model %s made (prop %d)", def->model.c_str(), m_prop);
+    }
+    const std::uint32_t held = m_engine.held_moby();
+    float offset[16];
+    model_matrix(*def, offset);
+    if (m_prop_shown && held == m_prop_on && m_prop_for == m_bound &&
+        std::equal(offset, offset + 16, m_prop_offset)) {
+        return;
+    }
+    if (!m_engine.prop_attach_hand(m_prop, offset)) {
+        logf("model: attach to the hand refused (held class %d)", m_engine.held_class());
+        drop_model();
+        return;
+    }
+    m_engine.hide_held(true);
+    m_engine.prop_hide(m_prop, false);
+    m_prop_shown = true;
+    m_prop_on = held;
+    m_prop_for = m_bound;
+    std::copy(offset, offset + 16, m_prop_offset);
+    logf("model %s in the hand of %s (held class %d)", def->model.c_str(), def->id.c_str(), m_engine.held_class());
 }
 
 void ProxyBackend::reset() {
@@ -310,6 +403,7 @@ void ProxyBackend::reset() {
     m_phase = Phase::Idle;
     m_level = -100;
     m_shots.clear();
+    drop_model();
     logf("reset for a new game or a loaded save");
 }
 

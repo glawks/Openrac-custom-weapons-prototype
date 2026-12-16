@@ -147,6 +147,20 @@ Result Registry::validate(std::string_view caller_mod, const WeaponDef& d) {
     if (d.level_presentation.size() > levels) return Result::InvalidField;
     if (!std::isfinite(d.xp_scale) || d.xp_scale < 0.0f || d.xp_scale > kMaxXpScale) return Result::InvalidField;
     if (d.ammo_price < 0 || (d.ammo_price > 0 && d.max_ammo == 0)) return Result::InvalidField;
+    // Model.
+    if (d.model.size() > kMaxIcon || !printable(d.model)) return Result::InvalidField;
+    if (!d.model.empty()) {
+        const std::string_view m = d.model;
+        if (m.size() < 5 || m.substr(m.size() - 4) != ".glb" || m.front() == '/' || m.find("..") != std::string_view::npos ||
+            m.find('\\') != std::string_view::npos) {
+            return Result::InvalidField;
+        }
+    }
+    if (!std::isfinite(d.model_scale) || d.model_scale <= 0.0f || d.model_scale > 100.0f) return Result::InvalidField;
+    for (int i = 0; i < 3; ++i) {
+        if (!std::isfinite(d.model_offset[i]) || std::fabs(d.model_offset[i]) > 10.0f) return Result::InvalidField;
+        if (!std::isfinite(d.model_rotation[i]) || std::fabs(d.model_rotation[i]) > 360.0f) return Result::InvalidField;
+    }
     return Result::Ok;
 }
 
@@ -404,6 +418,21 @@ Result Registry::fire(Handle h) {
     e->state.cooldown_remaining = e->def.cooldown_seconds;
     ++e->state.shots;
     emit(Event::Fired, h);
+    return Result::Ok;
+}
+
+Result Registry::set_model_placement(Handle h, float scale, const float offset[3], const float rotation[3]) {
+    Entry* e = entry(h);
+    if (!e) return Result::Unknown;
+    WeaponDef d = e->def;
+    d.model_scale = scale;
+    for (int i = 0; i < 3; ++i) {
+        d.model_offset[i] = offset[i];
+        d.model_rotation[i] = rotation[i];
+    }
+    const Result r = validate(e->owner_mod, d);
+    if (r != Result::Ok) return r;
+    e->def = std::move(d);
     return Result::Ok;
 }
 

@@ -86,6 +86,58 @@ public:
         return original != nullptr ? original(id) : -1;
     }
 
+    // ---- props ----
+
+    std::uint32_t loads() const override { return m_mod.play_status().loads; }
+
+    std::uint32_t held_moby() const override {
+        const std::uint32_t moby = mem().read<std::uint32_t>(m_disc.hero + kHeroHeldMoby);
+        return (moby == 0 || moby >= kRamSize - 0x100) ? 0 : moby;
+    }
+
+    int prop_create(const std::string& path) override { return m_mod.prop_create(path); }
+
+    // The hero is class 0; his hand is the held piece worn in equipment slot 0 (hero_held names
+    // its attach point).
+    bool prop_attach_hand(int prop, const float offset[16]) override {
+        int hero = -1;
+        for (const openrac_moby& m : m_mod.moby_list()) {
+            if (m.oclass == 0) {
+                hero = m.slot;
+                break;
+            }
+        }
+        openrac_held held{};
+        held.size = sizeof held;
+        if (hero < 0 || !m_mod.hero_held(held)) return false;
+        for (int i = 0; i < held.count && i < OPENRAC_HELD_MAX; ++i) {
+            if (held.pieces[i].slot == 0) {
+                return m_mod.prop_attach(prop, hero, held.pieces[i].joint, OPENRAC_ATTACH_HELD, offset);
+            }
+        }
+        return false;
+    }
+
+    void prop_hide(int prop, bool hidden) override { m_mod.prop_hide(prop, hidden); }
+
+    bool hide_held(bool hidden) override {
+        if (hidden) {
+            const std::uint32_t moby = held_moby();
+            const int slot = moby != 0 ? m_mod.moby_slot_of(moby) : -1;
+            if (slot < 0 || !m_mod.moby_hide(slot, true)) return false;
+            m_hidden_moby = moby;
+            m_hidden_slot = slot;
+            return true;
+        }
+        // Shown again only if that slot still holds the moby that was hidden.
+        if (m_hidden_slot >= 0 && m_mod.moby_slot_of(m_hidden_moby) == m_hidden_slot) {
+            m_mod.moby_hide(m_hidden_slot, false);
+        }
+        m_hidden_slot = -1;
+        m_hidden_moby = 0;
+        return true;
+    }
+
     void log(const std::string& line) override { m_mod.info(m_prefix + line); }
 
 private:
@@ -107,6 +159,8 @@ private:
 
     openrac::Mod& m_mod;
     const Disc& m_disc;
+    std::uint32_t m_hidden_moby = 0;
+    int m_hidden_slot = -1;
     std::string m_prefix;
 };
 

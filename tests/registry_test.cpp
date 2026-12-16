@@ -415,6 +415,28 @@ void test_experience() {
     CHECK(g2 == 2 && r2.state(l2)->level == 3);
 }
 
+void test_model_validation() {
+    WeaponDef d = pulse();
+    d.model = "rac1/mobys/moby_168.glb";
+    d.model_scale = 0.15f;
+    d.model_offset[1] = -0.2f;
+    d.model_rotation[2] = 90.0f;
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::Ok);
+    for (const char* bad : {"model.obj", "/abs/model.glb", "../model.glb", "a\\b.glb", ".glb"}) {
+        d.model = bad;
+        CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    }
+    d.model = "m.glb";
+    d.model_scale = 0.0f;
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d.model_scale = 1.0f;
+    d.model_offset[0] = 11.0f;
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+    d.model_offset[0] = 0.0f;
+    d.model_rotation[0] = NAN;
+    CHECK_EQ_R(Registry::validate("orw-test", d), Result::InvalidField);
+}
+
 void test_buy_ammo() {
     Registry r;
     Handle a, l;
@@ -480,6 +502,7 @@ int main() {
     test_experience_validation();
     test_experience();
     test_buy_ammo();
+    test_model_validation();
     test_experience_save();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

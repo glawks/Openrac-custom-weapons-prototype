@@ -2,9 +2,9 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "author": "glawks",
-  "description": "Prototype of the custom weapon framework, Phase 4: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. All three Going Commando discs (NTSC-U v1.01, PAL, NTSC-U v2.00). Its tab in OpenRAC's menu, Custom weapons, puts two test weapons in hand and buys their ammo; a small HUD shows the one in hand.",
+  "description": "Prototype of the custom weapon framework, Phase 4b: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod, and a test weapon holding the RaC1 Blaster's model (copied at load from your own prepared RaC1 data, never shipped). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts the test weapons in hand.",
   "license": "MIT",
   "api": "1.42",
   "multiplayer": "solo",
@@ -39,6 +39,93 @@
       "type": "bool",
       "default": true,
       "description": "A small panel at the bottom left while a custom weapon is in hand: its name, ammo, level and XP bar."
+    },
+    {
+      "key": "blaster_scale",
+      "multiplayer": "own",
+      "name": "Blaster model scale",
+      "type": "float",
+      "default": 0.1458,
+      "min": 0.01,
+      "max": 2.0,
+      "step": 0.005,
+      "section": "Test Blaster model (tuning)",
+      "description": "Size of the RaC1 Blaster model in the hand."
+    },
+    {
+      "key": "blaster_x",
+      "multiplayer": "own",
+      "name": "Blaster model offset x",
+      "type": "float",
+      "default": 0.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.01,
+      "section": "Test Blaster model (tuning)",
+      "description": "Moves the model along the hand's x axis (game units)."
+    },
+    {
+      "key": "blaster_y",
+      "multiplayer": "own",
+      "name": "Blaster model offset y",
+      "type": "float",
+      "default": 0.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.01,
+      "section": "Test Blaster model (tuning)",
+      "description": "Moves the model along the hand's y axis (game units)."
+    },
+    {
+      "key": "blaster_z",
+      "multiplayer": "own",
+      "name": "Blaster model offset z",
+      "type": "float",
+      "default": 0.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.01,
+      "section": "Test Blaster model (tuning)",
+      "description": "Moves the model along the hand's z axis (game units)."
+    },
+    {
+      "key": "blaster_rot_x",
+      "multiplayer": "own",
+      "name": "Blaster model rotation x",
+      "type": "float",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 5.0,
+      "section": "Test Blaster model (tuning)",
+      "description": "Turns the model about the hand's x axis (degrees)."
+    },
+    {
+      "key": "blaster_rot_y",
+      "multiplayer": "own",
+      "name": "Blaster model rotation y",
+      "type": "float",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 5.0,
+      "section": "Test Blaster model (tuning)",
+      "description": "Turns the model about the hand's y axis (degrees)."
+    },
+    {
+      "key": "blaster_rot_z",
+      "multiplayer": "own",
+      "name": "Blaster model rotation z",
+      "type": "float",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 5.0,
+      "section": "Test Blaster model (tuning)",
+      "description": "Turns the model about the hand's z axis (degrees)."
     }
+  ],
+  "reads_games": [
+    "rac1"
   ]
 }

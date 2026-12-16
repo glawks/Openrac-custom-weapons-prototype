@@ -79,6 +79,17 @@ struct WeaponDef {
     float xp_scale = 1.0f;
     // Bolts per round when ammo is bought (0: it can't be bought).
     std::int32_t ammo_price = 0;
+
+    // ---- a model of its own (since phase 4b) ----
+    // A mesh the backend shows in place of the presentation's held model ("" for none): a path
+    // the backend resolves (RaC2: a .glb in the openrac-weapons mod's folder). The presentation
+    // still gives the hand pose, animations and fire.
+    std::string model;
+    // How the model sits in the hand: uniform scale, offset (game units) and rotation (degrees
+    // about x, then y, then z), in the hand's attach frame.
+    float model_scale = 1.0f;
+    float model_offset[3] = {0.0f, 0.0f, 0.0f};
+    float model_rotation[3] = {0.0f, 0.0f, 0.0f};
 };
 
 // A weapon's state, kept by the registry per weapon. Nothing here is shared between weapons, so

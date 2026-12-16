@@ -1,4 +1,4 @@
-// openrac-weapons, Phase 4 prototype (docs/07-phase4-plan.md).
+// openrac-weapons, Phase 4b prototype (docs/07-phase4-plan.md, docs/10-phase4b-plan.md).
 //
 // The core registry (src/core) plus the RaC2 proxy backend (src/backend/rac2): two test weapons,
 // each with its own ammo, cooldown, experience and levels, shown through the one borrowed item id
@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -47,6 +49,7 @@ std::unique_ptr<r2::ProxyBackend> g_backend;
 
 orw::Handle g_weapon_a = orw::kNoWeapon;
 orw::Handle g_weapon_b = orw::kNoWeapon;
+orw::Handle g_weapon_c = orw::kNoWeapon;
 
 bool g_debug_grant = true;
 bool g_hud = true;
@@ -82,6 +85,9 @@ enum MenuAction : std::uint32_t {
     kMenuInfoB,
     kMenuInfoLevelA,
     kMenuInfoLevelB,
+    kMenuC,
+    kMenuInfoC,
+    kMenuInfoModel,
 };
 bool g_menu = false;
 bool g_menu_request = false;
@@ -99,6 +105,115 @@ bool disc_verified(const char* version) {
         if (std::strcmp(v, version) == 0) return true;
     }
     return false;
+}
+
+// ---- the RaC1 Blaster's model (phase 4b) ----
+//
+// It is RaC1 game data, so it is never shipped: OpenRAC's prepared RaC1 data has it as a .glb
+// (port/<version>/level_00/mobys/moby_168.glb, its textures beside it under textures/). The mod
+// copies it, with the pictures its .glb names, into its own folder, where prop_create reads.
+namespace fs = std::filesystem;
+constexpr const char* kBlasterModel = "rac1/mobys/moby_168.glb";
+std::string g_model_status = "not tried";
+
+std::vector<char> read_file(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::vector<char>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+bool write_file(const fs::path& p, const std::vector<char>& data) {
+    std::error_code ec;
+    fs::create_directories(p.parent_path(), ec);
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    return static_cast<bool>(out);
+}
+
+// The "uri" values in a .glb's JSON chunk (its external pictures).
+std::vector<std::string> glb_uris(const std::vector<char>& glb) {
+    std::vector<std::string> uris;
+    if (glb.size() < 20 || std::memcmp(glb.data(), "glTF", 4) != 0) return uris;
+    std::uint32_t len = 0;
+    std::memcpy(&len, glb.data() + 12, 4);
+    if (len > glb.size() - 20 || std::memcmp(glb.data() + 16, "JSON", 4) != 0) return uris;
+    const std::string json(glb.data() + 20, len);
+    std::size_t at = 0;
+    while ((at = json.find("\"uri\"", at)) != std::string::npos) {
+        const std::size_t open = json.find('"', json.find(':', at) + 1);
+        const std::size_t close = open == std::string::npos ? open : json.find('"', open + 1);
+        if (close == std::string::npos) break;
+        const std::string uri = json.substr(open + 1, close - open - 1);
+        if (uri.rfind("data:", 0) != 0) uris.push_back(uri);
+        at = close + 1;
+    }
+    return uris;
+}
+
+// Copies the model into the mod's folder. Returns its path there, or "" (g_model_status says why).
+std::string prepare_blaster_model(openrac::Mod& mod) {
+    std::string rac1;
+    const int got = mod.game_data_dir("rac1", rac1);
+    if (got <= 0) {
+        g_model_status = got == 0 ? "RaC1 is not installed or prepared" : "this OpenRAC cannot read RaC1's data";
+        return "";
+    }
+    const std::string plugins = mod.plugins_folder();
+    const fs::path own = fs::u8path(plugins) / kModId;
+    if (plugins.empty() || !fs::exists(own / "openrac-mod.json")) {
+        g_model_status = "cannot find this mod's folder (" + plugins + ")";
+        return "";
+    }
+    std::error_code ec;
+    fs::path source;
+    for (const auto& dir : fs::directory_iterator(fs::u8path(rac1) / "port", ec)) {
+        const fs::path glb = dir.path() / "level_00" / "mobys" / "moby_168.glb";
+        if (fs::exists(glb, ec)) {
+            source = glb;
+            break;
+        }
+    }
+    if (source.empty()) {
+        g_model_status = "no port/<version>/level_00/mobys/moby_168.glb in " + rac1;
+        return "";
+    }
+    const std::vector<char> glb = read_file(source);
+    const fs::path target = own / fs::u8path(kBlasterModel);
+    if (glb.empty() || !write_file(target, glb)) {
+        g_model_status = "cannot copy " + source.u8string() + " to " + target.u8string();
+        return "";
+    }
+    int pictures = 0;
+    for (const std::string& uri : glb_uris(glb)) {
+        const fs::path rel = fs::u8path(uri).lexically_normal();
+        const fs::path from = (source.parent_path() / rel).lexically_normal();
+        const fs::path to = (target.parent_path() / rel).lexically_normal();
+        // Only pictures that stay inside the copied tree (level_00/ there, rac1/ here).
+        const std::string inside = (own / "rac1").lexically_normal().u8string();
+        if (rel.is_absolute() || to.u8string().rfind(inside, 0) != 0) continue;
+        const std::vector<char> data = read_file(from);
+        if (data.empty() || !write_file(to, data)) {
+            g_model_status = "cannot copy the picture " + uri;
+            return "";
+        }
+        ++pictures;
+    }
+    g_model_status = "from " + source.u8string() + " (" + std::to_string(glb.size()) + " bytes, " +
+                     std::to_string(pictures) + " pictures)";
+    return kBlasterModel;
+}
+
+void apply_model_placement() {
+    if (!g_registry.valid(g_weapon_c)) return;
+    const float offset[3] = {g_mod->setting<float>("blaster_x"), g_mod->setting<float>("blaster_y"),
+                             g_mod->setting<float>("blaster_z")};
+    const float rotation[3] = {g_mod->setting<float>("blaster_rot_x"), g_mod->setting<float>("blaster_rot_y"),
+                               g_mod->setting<float>("blaster_rot_z")};
+    const orw::Result r = g_registry.set_model_placement(g_weapon_c, g_mod->setting<float>("blaster_scale"), offset, rotation);
+    char line[200];
+    std::snprintf(line, sizeof line, "Blaster model placement: scale %.4f, offset %.3f %.3f %.3f, rotation %.0f %.0f %.0f: %s",
+                  g_mod->setting<float>("blaster_scale"), offset[0], offset[1], offset[2], rotation[0], rotation[1],
+                  rotation[2], orw::to_string(r));
+    log(line);
 }
 
 void register_test_weapons() {
@@ -132,7 +247,23 @@ void register_test_weapons() {
     b.level_presentation = {0, 0, ProxyBackend::look(42, ProxyBackend::kMaxVersions)};  // its last row
     b.ammo_price = 100;
 
-    for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}}) {
+    // Phase 4b: the RaC1 Blaster's model on the Lancer's hand pose and fire. Without the model
+    // (no RaC1 data) it is a plain Lancer-look weapon.
+    orw::WeaponDef c;
+    c.id = "openrac-weapons/test-c";
+    c.name = "Test Blaster";
+    c.description = "Phase 4b test: the RaC1 Blaster's model in hand, Lancer pose and fire.";
+    c.presentation = ProxyBackend::look(30);
+    c.max_ammo = 200;
+    c.starting_ammo = 200;
+    c.cooldown_seconds = 0.1f;
+    c.flags = orw::kFlagDryFire;
+    c.ammo_price = 5;
+    c.model = prepare_blaster_model(*g_mod);
+    c.model_scale = 7.0f / 48.0f;
+    log("Blaster model: " + (c.model.empty() ? std::string("none: ") : c.model + " ") + g_model_status);
+
+    for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}, std::pair{&c, &g_weapon_c}}) {
         if (!ProxyBackend::valid_presentations(*def)) {
             log("register " + def->id + ": a look this backend cannot show");
             continue;
@@ -230,6 +361,7 @@ void on_tick_boundary() {
         switch (action) {
         case kMenuA: g_menu_want = g_weapon_a, g_menu_request = true; break;
         case kMenuB: g_menu_want = g_weapon_b, g_menu_request = true; break;
+        case kMenuC: g_menu_want = g_weapon_c, g_menu_request = true; break;
         case kMenuRelease: g_menu_want = orw::kNoWeapon, g_menu_request = true; break;
         case kMenuRefill: g_menu_refill = true; break;
         case kMenuBuyA: g_menu_buy = g_weapon_a; break;
@@ -244,19 +376,25 @@ void on_tick_boundary() {
     g_menu_shown_revision = shown;
     const orw::Handle active = g_registry.active();
     const char* hand = !g_verified ? "off on this disc"
-                       : active == g_weapon_a ? "Test weapon A"
-                       : active == g_weapon_b ? "Test weapon B" : "none";
+                       : active == g_weapon_a ? "Test Rifle"
+                       : active == g_weapon_b ? "Test Lobber"
+                       : active == g_weapon_c ? (g_backend->showing_model() ? "Test Blaster (own model)" : "Test Blaster (Lancer look)")
+                                              : "none";
     g_mod->menu_look(kMenuInfoHand, OPENRAC_DEVELOPER_MENU_INFO, hand);
     g_mod->menu_look(kMenuInfoA, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_a).c_str());
     g_mod->menu_look(kMenuInfoB, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_b).c_str());
     g_mod->menu_look(kMenuInfoLevelA, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_a).c_str());
     g_mod->menu_look(kMenuInfoLevelB, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_b).c_str());
+    g_mod->menu_look(kMenuInfoC, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_c).c_str());
+    g_mod->menu_look(kMenuInfoModel, OPENRAC_DEVELOPER_MENU_INFO,
+                     g_registry.valid(g_weapon_c) && !g_registry.def(g_weapon_c)->model.empty() ? "copied" : "missing (see log)");
 }
 
 void make_menu(openrac::Mod& mod) {
     static const openrac_developer_menu_item items[] = {
         {"Test Rifle (Lancer look)", nullptr, kMenuA, "Put in hand"},
         {"Test Lobber (Gravity Bomb look)", nullptr, kMenuB, "Put in hand"},
+        {"Test Blaster (RaC1 model, Lancer fire)", nullptr, kMenuC, "Put in hand"},
         {"Give the hand back (wrench)", nullptr, kMenuRelease, "Put in hand"},
         {"Refill both (free)", nullptr, kMenuRefill, "Ammo"},
         {"Buy Test Rifle ammo (10 bolts a round)", nullptr, kMenuBuyA, "Ammo"},
@@ -268,17 +406,19 @@ void make_menu(openrac::Mod& mod) {
         {"Test Lobber ammo", nullptr, kMenuInfoB, "State"},
         {"Test Rifle level", nullptr, kMenuInfoLevelA, "State"},
         {"Test Lobber level", nullptr, kMenuInfoLevelB, "State"},
+        {"Test Blaster ammo", nullptr, kMenuInfoC, "State"},
+        {"Blaster model", nullptr, kMenuInfoModel, "State"},
     };
     g_menu = mod.developer_menu("Custom weapons", items, sizeof items / sizeof items[0]);
     if (!g_menu) {
         log("this OpenRAC has no mod tabs in its menu: nothing can put the test weapons in hand");
         return;
     }
-    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB, kMenuInfoLevelA, kMenuInfoLevelB}) {
+    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB, kMenuInfoLevelA, kMenuInfoLevelB, kMenuInfoC, kMenuInfoModel}) {
         mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
     }
     if (!g_verified) {
-        for (std::uint32_t row : {kMenuA, kMenuB, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB}) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB}) {
             mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
         }
     }
@@ -288,7 +428,7 @@ void make_menu(openrac::Mod& mod) {
 void read_menu_requests() {
     if (g_menu_refill) {
         g_menu_refill = false;
-        for (orw::Handle h : {g_weapon_a, g_weapon_b}) {
+        for (orw::Handle h : {g_weapon_a, g_weapon_b, g_weapon_c}) {
             if (g_registry.valid(h) && g_registry.state(h)->owned) g_registry.set_ammo(h, g_registry.max_ammo(h));
         }
         log("refilled the test weapons");
@@ -388,6 +528,14 @@ void load(openrac::Mod& mod) {
 
     g_debug_grant = mod.setting<bool>("debug_grant");
     g_hud = mod.setting<bool>("hud");
+    apply_model_placement();
+    if (mod.has_settings_set()) {
+        mod.on_settings([] {
+            g_hud = g_mod->setting<bool>("hud");
+            g_debug_grant = g_mod->setting<bool>("debug_grant");
+            apply_model_placement();
+        });
+    }
 
     namespace h = openrac::rac2;
     // Taken for its original: the backend equips through it (SdkEngine::equip).
@@ -463,4 +611,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.4.2", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.5.0", load)

@@ -1,6 +1,7 @@
 # Phase 4b plan: a custom weapon with a model of its own (prop presentation)
 
-Status: **proposed, waiting for approval**. Nothing here is built yet.
+Status: **approved (Lancer base) and built** as openrac-weapons 0.5.0. Test steps:
+[11-phase4b-testing.md](11-phase4b-testing.md).
 
 Phase 4 showed custom weapons only through a stock weapon's look (Lancer, Gravity Bomb). The
 review of RACRL's Blaster port ([09-racrl-blaster-review.md](09-racrl-blaster-review.md)) showed
