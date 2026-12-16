@@ -87,4 +87,5 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
   XP, not enemies. Most likely no enemy died with both hides on in this run, and 0.5.3's "no XP"
   was the same; to be confirmed with enemies on "both".
 - Only **both** hides the Lancer (user, 16 Dec 2026): moby_visuals alone or moby_hide alone
-  leaves it drawn. "both" stays the default; enemy kills on "both" still to be confirmed.
+  leaves it drawn. "both" stays the default, and **enemy kills on "both" credit the Blaster**
+  (user: the XP goes up with about 3 kills). Blaster kill XP: PASS.
