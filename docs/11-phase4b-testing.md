@@ -29,4 +29,14 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
 
 ## Results
 
-None yet.
+
+
+### Run 1: NTSC-U, 0.5.0 (16 Dec 2026)
+
+- **Fail: the model's attach was refused**, logged every tick (`model: attach to the hand refused
+  (held class 1490)`), so the Lancer stayed. 0.5.0 found the hero as the moby of class 0 and
+  attached at the hand's attach point (`OPENRAC_ATTACH_HELD`).
+- **0.5.1:** finds the hero with `figure_slot(-1)` (the SDK's own answer), tries the attach point,
+  then the hero's grip joint 56 without the flag (what RACRL's mod uses). A refusal is retried
+  once a second and logged once a load, and the first refusal logs the hero slot and every held
+  piece, so the next log shows exactly what was refused.

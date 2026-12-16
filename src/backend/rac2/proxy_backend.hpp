@@ -164,7 +164,9 @@ private:
     bool m_prop_shown = false;
     std::uint32_t m_prop_on = 0;     // the held moby it was attached to
     Handle m_prop_for = kNoWeapon;   // whose offset it was attached with
-    float m_prop_offset[16] = {};    // the offset it was attached with (a change re-attaches)
+    float m_prop_offset[16] = {};
+    int m_attach_wait = 0;           // ticks before a refused attach is tried again
+    bool m_attach_refused = false;    // the offset it was attached with (a change re-attaches)
 
     // Kill credit.
     long m_tick = 0;

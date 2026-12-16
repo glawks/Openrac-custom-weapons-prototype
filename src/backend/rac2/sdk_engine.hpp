@@ -97,25 +97,46 @@ public:
 
     int prop_create(const std::string& path) override { return m_mod.prop_create(path); }
 
-    // The hero is class 0; his hand is the held piece worn in equipment slot 0 (hero_held names
-    // its attach point).
+    // The hero's moby (figure_slot(-1)); his hand is the held piece worn in equipment slot 0, whose
+    // attach point hero_held names. If the port refuses that, the hero's grip joint (56) is tried
+    // without the attach-point flag. Each try is logged the first time it is refused (0.5.1:
+    // 0.5.0's attach was refused on NTSC-U with no reason given).
     bool prop_attach_hand(int prop, const float offset[16]) override {
-        int hero = -1;
-        for (const openrac_moby& m : m_mod.moby_list()) {
-            if (m.oclass == 0) {
-                hero = m.slot;
-                break;
+        int hero = m_mod.figure_slot(-1);
+        if (hero < 0) {
+            for (const openrac_moby& m : m_mod.moby_list()) {
+                if (m.oclass == 0) {
+                    hero = m.slot;
+                    break;
+                }
             }
         }
         openrac_held held{};
         held.size = sizeof held;
-        if (hero < 0 || !m_mod.hero_held(held)) return false;
-        for (int i = 0; i < held.count && i < OPENRAC_HELD_MAX; ++i) {
+        const bool have_held = m_mod.hero_held(held);
+        int joint = -1;
+        for (int i = 0; have_held && i < held.count && i < OPENRAC_HELD_MAX; ++i) {
             if (held.pieces[i].slot == 0) {
-                return m_mod.prop_attach(prop, hero, held.pieces[i].joint, OPENRAC_ATTACH_HELD, offset);
+                joint = held.pieces[i].joint;
+                break;
             }
         }
-        return false;
+        if (hero >= 0 && joint >= 0 && m_mod.prop_attach(prop, hero, joint, OPENRAC_ATTACH_HELD, offset)) {
+            return true;
+        }
+        const bool grip = hero >= 0 && m_mod.prop_attach(prop, hero, kHeroGripJoint, 0, offset);
+        if (!m_attach_logged) {
+            m_attach_logged = true;
+            std::string pieces;
+            for (int i = 0; have_held && i < held.count && i < OPENRAC_HELD_MAX; ++i) {
+                pieces += " [slot " + std::to_string(held.pieces[i].slot) + " item " + std::to_string(held.pieces[i].item) +
+                          " class " + std::to_string(held.pieces[i].oclass) + " joint " + std::to_string(held.pieces[i].joint) + "]";
+            }
+            log("prop attach: hero slot " + std::to_string(hero) + ", has_prop_attach " +
+                std::to_string(m_mod.has_prop_attach()) + ", hero_held " + std::to_string(have_held) + pieces +
+                "; attach point " + std::to_string(joint) + " refused" + (grip ? ", grip joint 56 taken" : ", grip joint 56 refused too"));
+        }
+        return grip;
     }
 
     void prop_hide(int prop, bool hidden) override { m_mod.prop_hide(prop, hidden); }
@@ -159,6 +180,8 @@ private:
 
     openrac::Mod& m_mod;
     const Disc& m_disc;
+    static constexpr int kHeroGripJoint = 56;  // the hero's grip joint (RACRL's notes)
+    bool m_attach_logged = false;
     std::uint32_t m_hidden_moby = 0;
     int m_hidden_slot = -1;
     std::string m_prefix;

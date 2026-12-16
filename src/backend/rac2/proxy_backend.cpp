@@ -345,6 +345,8 @@ void ProxyBackend::update_model(const Registry& registry, int hand) {
         m_prop_failed = false;
         m_prop_shown = false;
         m_prop_on = 0;
+        m_attach_wait = 0;
+        m_attach_refused = false;
     }
     const WeaponDef* def = m_bound != kNoWeapon ? registry.def(m_bound) : nullptr;
     const bool want = def != nullptr && !def->model.empty() && hand == kProxyId && m_phase == Phase::Idle &&
@@ -378,11 +380,19 @@ void ProxyBackend::update_model(const Registry& registry, int hand) {
         std::equal(offset, offset + 16, m_prop_offset)) {
         return;
     }
+    if (m_attach_wait > 0) {
+        --m_attach_wait;
+        return;
+    }
     if (!m_engine.prop_attach_hand(m_prop, offset)) {
-        logf("model: attach to the hand refused (held class %d)", m_engine.held_class());
+        // Tried again once a second, logged once a load (0.5.0 logged it every tick).
+        if (!m_attach_refused) logf("model: attach to the hand refused (held class %d): the stock look stays", m_engine.held_class());
+        m_attach_refused = true;
+        m_attach_wait = 60;
         drop_model();
         return;
     }
+    m_attach_refused = false;
     m_engine.hide_held(true);
     m_engine.prop_hide(m_prop, false);
     m_prop_shown = true;

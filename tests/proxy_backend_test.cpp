@@ -105,6 +105,7 @@ public:
     }
     bool prop_attach_hand(int prop, const float offset[16]) override {
         ++prop_attaches;
+        if (m_refuse_attach) return false;
         m_attached = prop;
         m_last_scale = offset[0];
         return true;
@@ -118,6 +119,7 @@ public:
     bool m_prop_visible = false;
     bool m_held_hidden = false;
     bool m_refuse_prop = false;
+    bool m_refuse_attach = false;
     float m_last_scale = 0.0f;
     int prop_creates = 0;
     int prop_attaches = 0;
@@ -775,6 +777,21 @@ void test_model_in_the_hand() {
     tick(ProxyBackend::kRestoreDelayTicks + 30);
     CHECK(reg.active() == c && !backend.showing_model() && game.prop_creates == 3);
     CHECK(!game.m_held_hidden);
+
+    // A refused attach (NTSC-U, 0.5.0): tried again once a second, not every tick; the stock
+    // look stays; once taken, the model shows.
+    game.m_refuse_prop = false;
+    game.m_refuse_attach = true;
+    game.load_level(6);
+    backend.level_loaded();
+    tick(ProxyBackend::kRestoreDelayTicks + 5);
+    const int before = game.prop_attaches;
+    tick(120);
+    CHECK(game.prop_attaches - before <= 3);
+    CHECK(!backend.showing_model() && !game.m_held_hidden && reg.active() == c);
+    game.m_refuse_attach = false;
+    tick(61);
+    CHECK(backend.showing_model() && game.m_held_hidden);
 }
 
 }  // namespace
