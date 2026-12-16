@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4b: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod, and a test weapon holding the RaC1 Blaster's model (copied at load from your own prepared RaC1 data, never shipped). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts the test weapons in hand.",
   "license": "MIT",

@@ -52,3 +52,5 @@ Check the log first for `[orw] Blaster model: rac1/mobys/moby_168.glb from ...`.
   not enough (or was refused: 0.5.1 did not log it).
 - **0.5.2:** also hides the held moby with a render-only replacement of no class
   (`moby_visuals`, class -1), as RACRL's mod does, and logs both results once.
+- **0.5.3:** the Test Blaster had no levels (shown as max level). It now has three (3,000 and
+  9,000 XP; ammo cap 200, 250, 300) and its own "XP to the next level" and level rows.

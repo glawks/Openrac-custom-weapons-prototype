@@ -88,6 +88,8 @@ enum MenuAction : std::uint32_t {
     kMenuC,
     kMenuInfoC,
     kMenuInfoModel,
+    kMenuXpC,
+    kMenuInfoLevelC,
 };
 bool g_menu = false;
 bool g_menu_request = false;
@@ -259,6 +261,8 @@ void register_test_weapons() {
     c.cooldown_seconds = 0.1f;
     c.flags = orw::kFlagDryFire;
     c.ammo_price = 5;
+    c.level_xp = {3000, 9000};          // RaC1 had a Blaster and a Gold Blaster; three levels here
+    c.level_max_ammo = {200, 250, 300};
     c.model = prepare_blaster_model(*g_mod);
     c.model_scale = 7.0f / 48.0f;
     log("Blaster model: " + (c.model.empty() ? std::string("none: ") : c.model + " ") + g_model_status);
@@ -368,6 +372,7 @@ void on_tick_boundary() {
         case kMenuBuyB: g_menu_buy = g_weapon_b; break;
         case kMenuXpA: g_menu_xp = g_weapon_a; break;
         case kMenuXpB: g_menu_xp = g_weapon_b; break;
+        case kMenuXpC: g_menu_xp = g_weapon_c; break;
         default: break;
         }
     }
@@ -386,6 +391,7 @@ void on_tick_boundary() {
     g_mod->menu_look(kMenuInfoLevelA, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_a).c_str());
     g_mod->menu_look(kMenuInfoLevelB, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_b).c_str());
     g_mod->menu_look(kMenuInfoC, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_c).c_str());
+    g_mod->menu_look(kMenuInfoLevelC, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_c).c_str());
     g_mod->menu_look(kMenuInfoModel, OPENRAC_DEVELOPER_MENU_INFO,
                      g_registry.valid(g_weapon_c) && !g_registry.def(g_weapon_c)->model.empty() ? "copied" : "missing (see log)");
 }
@@ -401,12 +407,14 @@ void make_menu(openrac::Mod& mod) {
         {"Buy Test Lobber ammo (100 bolts a round)", nullptr, kMenuBuyB, "Ammo"},
         {"Test Rifle: XP to the next level", nullptr, kMenuXpA, "Experience (testing)"},
         {"Test Lobber: XP to the next level", nullptr, kMenuXpB, "Experience (testing)"},
+        {"Test Blaster: XP to the next level", nullptr, kMenuXpC, "Experience (testing)"},
         {"In hand", nullptr, kMenuInfoHand, "State"},
         {"Test Rifle ammo", nullptr, kMenuInfoA, "State"},
         {"Test Lobber ammo", nullptr, kMenuInfoB, "State"},
         {"Test Rifle level", nullptr, kMenuInfoLevelA, "State"},
         {"Test Lobber level", nullptr, kMenuInfoLevelB, "State"},
         {"Test Blaster ammo", nullptr, kMenuInfoC, "State"},
+        {"Test Blaster level", nullptr, kMenuInfoLevelC, "State"},
         {"Blaster model", nullptr, kMenuInfoModel, "State"},
     };
     g_menu = mod.developer_menu("Custom weapons", items, sizeof items / sizeof items[0]);
@@ -414,11 +422,11 @@ void make_menu(openrac::Mod& mod) {
         log("this OpenRAC has no mod tabs in its menu: nothing can put the test weapons in hand");
         return;
     }
-    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB, kMenuInfoLevelA, kMenuInfoLevelB, kMenuInfoC, kMenuInfoModel}) {
+    for (std::uint32_t row : {kMenuInfoHand, kMenuInfoA, kMenuInfoB, kMenuInfoLevelA, kMenuInfoLevelB, kMenuInfoC, kMenuInfoModel, kMenuInfoLevelC}) {
         mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
     }
     if (!g_verified) {
-        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB}) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC}) {
             mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
         }
     }
@@ -611,4 +619,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.5.2", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.5.3", load)
