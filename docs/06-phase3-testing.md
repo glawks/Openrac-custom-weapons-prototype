@@ -80,12 +80,12 @@ Send the full log as before. The lines to look at start with `[orw]`.
 | 2 Switching | **Pass, 4 switches.** The wrench step works: the hand goes 33 -> 0 -> 33. The held class followed the row each time (1490 / 3299), so the game rebuilds the held weapon from the swapped row |
 | 3 Ammo | **Pass so far.** A went 120 -> 112 and B 12 -> 11, and each kept its own count across switches. The cooldown limit isn't confirmed yet: no "shot while it could not fire" line appeared, and the fire rate wasn't reported |
 | Release, refill | **Pass.** The wrench came back, 33 was unbound, and refill worked |
-| 4 XP | **Pass (corrected).** At first this was read as a fail. The user then confirmed that the real Lancer gained no XP from A's kills on 0.3.0, and the log has no `xp[30]` line. Kills credit the id in hand (33), and the backend clears xp[33] every tick, so custom weapon XP is currently discarded |
+| 4 XP | **Mixed on 0.3.0, guarded in 0.3.1 (retest pending).** A's kills gave the real Lancer no XP: they credit the id in hand, 33, whose XP the backend clears. B's kills **did** give the real Gravity Bomb XP: the thrown bomb is a moby of its own that credits its constant id, 42. The 0.3.1 guard takes back that gain while 33 is in hand |
 | 5 Menus | **Pass.** 33 doesn't appear in the weapon menu. With 33 in hand, the menu marks the real Lancer as equipped, which the user judged correct |
 | 6 save, 7 death/level, vendor | not run yet |
 
-### Extra guard (0.3.1), added after the first reading
-- Kept as a safety net, since it changes nothing when the real weapon gains no XP. While 33 is in hand, the backend snapshots the presentation weapon's XP and takes back any gain every tick.
+### Fix for risk 4 (0.3.1)
+- While 33 is in hand, the backend snapshots the presentation weapon's XP and takes back any gain every tick.
 - The `Weapon_LevelUp` hook blocks the presentation weapon's level-up while 33 is in hand, so the real weapon can't step up in the same tick before the gain is taken back.
 - **Known gap:** a kill made after switching away by a shot already in flight (a thrown Gravity Bomb) still goes to the real weapon. Attributing those needs the shot-serial tracking planned for Phase 4.
 - The XP is discarded for now. Giving custom weapons XP of their own is a Phase 4 question.
