@@ -29,6 +29,10 @@ public:
     virtual void set_row_u32(int id, std::uint32_t offset, std::uint32_t value) = 0;
     virtual void set_row_u16(int id, std::uint32_t offset, std::uint16_t value) = 0;
 
+    // What the hero has in each equipment slot (0 the hand; saved with the game, chunk 32).
+    virtual int equip_slot(int slot) const = 0;
+    virtual void set_equip_slot(int slot, int id) = 0;
+
     // The per-item arrays.
     virtual bool owned(int id) const = 0;
     virtual void set_owned(int id, bool owned) = 0;

@@ -100,6 +100,7 @@ private:
     // What the save hook took away from the proxy's bytes.
     bool m_saved_owned = false;
     std::int32_t m_saved_ammo = 0;
+    int m_saved_hand_slot = 0;
     bool m_in_save = false;
 };
 

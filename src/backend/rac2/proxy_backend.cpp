@@ -152,6 +152,7 @@ void ProxyBackend::tick(Registry& registry) {
     if (level < 0 || !m_engine.row_ready(kProxyId)) return;
 
     const int hand = m_engine.hand();
+    const bool entered = hand == kProxyId && m_last_hand != kProxyId;
 
     // A new level (or the same one after a death): every row was loaded again, so the proxy's
     // row is the borrowed id's own until it is prepared again. The game has put the wrench in
@@ -229,7 +230,7 @@ void ProxyBackend::tick(Registry& registry) {
             logf("hand %d: %s no longer in hand", hand, registry.def(registry.active())->id.c_str());
             registry.set_active(kNoWeapon);
             m_want = kNoWeapon;
-        } else if (registry.active() == kNoWeapon && hand == kProxyId && m_bound != kNoWeapon &&
+        } else if (entered && registry.active() == kNoWeapon && m_bound != kNoWeapon &&
                    m_restore == kNoWeapon) {
             // The game put the proxy in hand by itself (the menu cannot): the bound weapon is in
             // hand again.
@@ -307,6 +308,11 @@ void ProxyBackend::before_game_save(Registry&) {
     m_in_save = true;
     m_saved_owned = m_engine.owned(kProxyId);
     m_saved_ammo = m_engine.ammo(kProxyId);
+    // The hand's slot too: a save made with the proxy in hand would otherwise load with 33 in hand
+    // before anything is bound, and the game would make the borrowed id's own class (2076, a cut
+    // weapon with no code: in-game run 2 logged a call to a missing function right then).
+    m_saved_hand_slot = m_engine.equip_slot(0);
+    if (m_saved_hand_slot == kProxyId) m_engine.set_equip_slot(0, kWrenchId);
     m_engine.set_owned(kProxyId, false);
     m_engine.set_ammo(kProxyId, 0);
     m_engine.set_xp(kProxyId, 0);
@@ -317,6 +323,7 @@ void ProxyBackend::after_game_save(Registry& registry) {
     m_in_save = false;
     m_engine.set_owned(kProxyId, m_saved_owned);
     m_engine.set_ammo(kProxyId, m_saved_ammo);
+    if (m_saved_hand_slot == kProxyId) m_engine.set_equip_slot(0, kProxyId);
     sync_ammo(registry);
 }
 

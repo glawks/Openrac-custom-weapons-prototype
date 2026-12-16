@@ -1,7 +1,7 @@
 # Phase 3: what was built and how to test it in game
 
-The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.2). It is built by `build.cmd` / `build.sh` as
-`dist/openrac-weapons-0.3.2-<platform>.zip`.
+The mod is `mods/openrac-weapons` (id `openrac-weapons`, 0.3.3). It is built by `build.cmd` / `build.sh` as
+`dist/openrac-weapons-0.3.3-<platform>.zip`.
 It follows [05-phase3-plan.md](05-phase3-plan.md), with the changes listed below.
 
 ## What it does
@@ -84,7 +84,7 @@ Send the full log as before. The lines to look at start with `[orw]`.
 | 5 Menus | **Pass.** 33 doesn't appear in the weapon menu. With 33 in hand, the menu marks the real Lancer as equipped, which the user judged correct |
 | 6 Save | **Pass (0.3.0).** Save, quit to the menu and load: the custom weapon comes back in hand |
 | 7 Death | **Pass (0.3.0).** After respawn the custom weapon is back in hand and works |
-| 7 Flight | **Fail on 0.3.0, fixed in 0.3.2 (retest pending).** On arrival the gun model was in hand but didn't fire, and the menu said "In hand: none" |
+| 7 Flight | **Pass on 0.3.2** (Endako to Barlow: A was back in hand on arrival and fired). On 0.3.0 it failed: On arrival the gun model was in hand but didn't fire, and the menu said "In hand: none" |
 | Vendor | **Pass.** 33 isn't listed, so there's no ammo row for the custom weapon. Buying ammo for custom weapons is a Phase 4 question, through a vendor hook of the framework's own |
 
 ### Fix for the flight (0.3.2)
@@ -101,3 +101,13 @@ Send the full log as before. The lines to look at start with `[orw]`.
 - The XP is discarded for now. Giving custom weapons XP of their own is a Phase 4 question.
 
 Note: in the middle of a switch the hand reads 0, not 10. That is the game's own empty state between items, and the backend treats any hand other than 33 as "left".
+
+### Run 2 (0.3.2): a save made with 33 in hand
+- **What happened.** Loading a save made with A in hand put 33 in hand before anything was bound. The game made the borrowed id's own class (2076) and logged `call to code address 0x7119bc00, which no function of the port has`. Class 2076 is a cut weapon with no code. Nothing crashed, and the backend replaced it within a second.
+- **Also.** A had 0 ammo in that save. "The game put 33 back in hand" was then logged every tick, because the registry refuses an empty weapon.
+
+### Fixes (0.3.3)
+- The `Save_Serialize` hook also writes the wrench into the hand's equipment slot (`equip_slots[0]`, saved as chunk 32) while the game saves, then restores it. A save now never holds 33 in hand.
+  - This assumes slot 0 is what the save restores to the hand. Retest by saving with A in hand, loading, and checking that the log has no `held class 2076` and no missing-function error.
+- The backend only takes over 33 when it *enters* the hand, so a refusal is logged once.
+- Both test weapons have `kFlagDryFire`, so they stay selectable when empty, as the game's own weapons are.

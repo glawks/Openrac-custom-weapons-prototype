@@ -82,6 +82,7 @@ void register_test_weapons() {
     a.max_ammo = 120;
     a.starting_ammo = 120;
     a.cooldown_seconds = 0.15f;
+    a.flags = orw::kFlagDryFire;  // holdable when empty, as the game's own weapons are
 
     orw::WeaponDef b;
     b.id = "openrac-weapons/test-b";
@@ -91,6 +92,7 @@ void register_test_weapons() {
     b.max_ammo = 12;
     b.starting_ammo = 12;
     b.cooldown_seconds = 1.0f;
+    b.flags = orw::kFlagDryFire;
 
     for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}}) {
         const orw::Result r = g_registry.register_weapon(kModId, *def, out);
@@ -292,4 +294,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.3.2", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.3.3", load)

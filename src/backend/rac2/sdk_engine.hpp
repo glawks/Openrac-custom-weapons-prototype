@@ -54,6 +54,13 @@ public:
         if (rec != 0) mem().write<std::uint16_t>(rec + offset, value);
     }
 
+    int equip_slot(int slot) const override {
+        return mem().read<std::int32_t>(m_disc.equip_slots + 4 * u(slot));
+    }
+    void set_equip_slot(int slot, int id) override {
+        mem().write<std::int32_t>(m_disc.equip_slots + 4 * u(slot), id);
+    }
+
     bool owned(int id) const override { return mem().read<std::uint8_t>(m_disc.owned + u(id)) != 0; }
     void set_owned(int id, bool owned) override {
         mem().write<std::uint8_t>(m_disc.owned + u(id), owned ? 1 : 0);

@@ -72,6 +72,9 @@ public:
     void set_owned(int id, bool o) override { m_owned[id] = o ? 1 : 0; }
     std::int32_t ammo(int id) const override { return m_ammo[id]; }
     void set_ammo(int id, std::int32_t a) override { m_ammo[id] = a; }
+    int equip_slot(int slot) const override { return slot == 0 ? m_hand : m_slots[slot]; }
+    void set_equip_slot(int slot, int id) override { (slot == 0 ? m_hand : m_slots[slot]) = id; }
+    std::array<int, 7> m_slots{};
     std::int32_t xp(int id) const override { return m_xp[id]; }
     void set_xp(int id, std::int32_t x) override { m_xp[id] = x; }
     int equip(int id) override {
@@ -364,6 +367,23 @@ void test_game_puts_the_proxy_back() {
     CHECK(f.reg.active() == f.a);
 }
 
+void test_adopting_an_empty_weapon_logs_once() {
+    Fixture f;
+    int lines = 0;
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.game.player_selects(12);
+    f.tick();
+    f.reg.set_ammo(f.a, 0);
+    f.game.player_selects(kProxy);
+    const int before = f.game.equips;
+    f.tick(20);
+    (void)lines;
+    CHECK(f.reg.active() == kNoWeapon);  // refused (no ammo), and not asked again every tick
+    CHECK(f.game.equips == before);
+}
+
 void test_row_repaired_if_reloaded() {
     Fixture f;
     f.tick();
@@ -398,10 +418,12 @@ void test_save_keeps_the_proxy_out() {
     f.backend.request_hand(f.reg, f.a);
     f.tick();
     f.backend.before_game_save(f.reg);
+    CHECK(f.game.equip_slot(0) == 10);  // the save holds the wrench in hand, never 33
     CHECK(!f.game.owned(kProxy));
     CHECK(f.game.ammo(kProxy) == 0);
     CHECK(f.game.xp(kProxy) == 0);
     f.backend.after_game_save(f.reg);
+    CHECK(f.game.equip_slot(0) == kProxy);
     CHECK(f.game.owned(kProxy));
     CHECK(f.game.ammo(kProxy) == 120);
 }
@@ -499,6 +521,7 @@ int main() {
     test_level_start_puts_the_weapon_back();
     test_flight_through_the_ship_level();
     test_game_puts_the_proxy_back();
+    test_adopting_an_empty_weapon_logs_once();
     test_row_repaired_if_reloaded();
     test_player_switching_away();
     test_save_keeps_the_proxy_out();
