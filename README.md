@@ -33,6 +33,9 @@ have no use in the code of any release, and need the probe's runtime check befor
 
 ## Build
 
+One step: `build.cmd` on Windows, `./build.sh` on Linux or macOS. It fetches the pinned SDK, builds,
+runs the tests and leaves the installable zip in `dist/`. By hand:
+
 ```sh
 python3 tools/fetch_sdk.py                 # the SDK sdk.lock pins, into .sdk/ (SHA-256 checked)
 cmake -S . -B build -G Ninja
