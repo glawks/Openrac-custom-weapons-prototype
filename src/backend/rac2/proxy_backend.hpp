@@ -82,7 +82,7 @@ public:
     // on_weapon_fire / on_shot_end: the shots in flight and whose they are. `key` is the shot's
     // serial (or its slot where it has none); a shot with no moby (flag ROUNDS) is not kept.
     void shot_fired(const Registry& registry, int item, std::uint32_t key, bool has_moby);
-    void shot_ended(std::uint32_t key, int item);
+    void shot_ended(const Registry& registry, std::uint32_t key, int item, int reason);
 
     // How many shots are being followed (for the test UI and tests).
     std::size_t shots_in_flight() const;
@@ -112,8 +112,10 @@ private:
         long fired;        // tick
         long ended;        // tick it ended, -1 while it flies
     };
-    // A shot's kill may come a little after the shot ends (a blast left behind).
-    static constexpr long kShotGraceTicks = 45;
+    // A shot's kill may come a while after the shot ends: the game records a death when the
+    // enemy's death animation ends, not at the hit (NTSC-U run 1: a bomb's kill came after the
+    // 45 ticks 0.4.1 allowed). 5 seconds; a later shot of the real weapon still wins.
+    static constexpr long kShotGraceTicks = 300;
     static constexpr std::size_t kMaxShots = 64;
     // The items whose experience a kill can raise for a custom weapon.
     static constexpr std::array<int, 3> kWatchedXp = {kProxyId, 30, 42};

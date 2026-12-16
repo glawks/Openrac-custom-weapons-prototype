@@ -68,3 +68,19 @@ Then a short smoke test on PAL and v2.00: steps 1, 2, 5 and 7.
 - **Pass: level reload with the Rifle in hand.** The row was rebuilt at level 3's cap and the
   weapon put back.
 - Still to do: step 3 on 0.4.1, step 4, the Lobber's level 3 look, save and load, flight, HUD.
+
+### Run 2: NTSC-U, 0.4.1 (16 Dec 2026)
+
+- **Pass: HUD.** Screenshots: name, ammo, level and XP bar show; gold full bar at the last level.
+- **Pass: real Gravity Bomb in hand (step 4).** `kill: xp[42] +48: the real weapon's`, seven kills.
+- **Pass: level-ups to the last level** (Rifle 4, cap 200), "is at its last level" after.
+- **Pass: save and load (step 7).** Sidecar 103 bytes read back; the Rifle came back at level 4,
+  cap 200, in hand after the level start.
+- **Pass: level reload holding the real Lancer.** Nothing was forced into the hand.
+- **Fail: bomb landing after a switch (step 3).** `shot 1 (item 33, credits 42)` was kept, the
+  hand was given back to the wrench, and the kill came as `kill: xp[42] +143: the real weapon's`.
+  Likely cause: the game records a death when the enemy's death animation ends, which can be
+  more than the 45 ticks 0.4.1 kept an ended shot. **0.4.2** keeps an ended shot for 300 ticks
+  (5 s), and logs each shot's end and, on every kill, the shots it weighed, so the next run shows
+  the timing if it still fails.
+- Not yet: the Lobber's level 3 look.

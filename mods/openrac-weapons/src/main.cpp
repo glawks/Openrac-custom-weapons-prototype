@@ -423,7 +423,7 @@ void load(openrac::Mod& mod) {
         const bool has_moby = shot->slot >= 0 && shot->serial != 0 && !(shot->flags & OPENRAC_WEAPON_SHOT_ROUNDS);
         g_backend->shot_fired(g_registry, shot->item, shot->serial, has_moby);
     }) && mod.on_shot_end([](void*, const openrac_shot_end* end) {
-        g_backend->shot_ended(end->serial, end->item);
+        g_backend->shot_ended(g_registry, end->serial, end->item, end->reason);
     });
     if (!shots) log("this OpenRAC tells no shots: a bomb that lands after a switch counts for the real weapon");
     if (!mod.on_overlay([](void*, const openrac_overlay* o) { draw_hud(o); })) {
@@ -463,4 +463,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.4.1", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.4.2", load)

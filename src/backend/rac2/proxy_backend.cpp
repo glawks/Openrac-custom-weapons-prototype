@@ -361,10 +361,14 @@ void ProxyBackend::shot_fired(const Registry& registry, int item, std::uint32_t 
     }
 }
 
-void ProxyBackend::shot_ended(std::uint32_t key, int item) {
+void ProxyBackend::shot_ended(const Registry& registry, std::uint32_t key, int item, int reason) {
     for (Shot& s : m_shots) {
         if (s.key == key && s.item == item && s.ended < 0) {
             s.ended = m_tick;
+            if (s.weapon != kNoWeapon) {
+                logf("shot %u of %s ended (reason %d) after %ld ticks", key, registry.def(s.weapon)->id.c_str(), reason,
+                     m_tick - s.fired);
+            }
             return;
         }
     }
@@ -407,6 +411,15 @@ void ProxyBackend::after_record_death(Registry& registry) {
         const std::int32_t gain = m_engine.xp(item) - before;
         if (gain <= 0) continue;
         const Handle h = earner(item);
+        if (m_shots.empty()) {
+            logf("kill: xp[%d] +%d, no shots followed (hand %d)", item, gain, m_engine.hand());
+        } else {
+            for (const Shot& s : m_shots) {
+                logf("kill: xp[%d] +%d, shot %u credits %d %s %ld ticks (%s)", item, gain, s.key, s.credits,
+                     s.ended < 0 ? "flying" : "ended", s.ended < 0 ? m_tick - s.fired : m_tick - s.ended,
+                     s.weapon != kNoWeapon ? registry.def(s.weapon)->id.c_str() : "real");
+            }
+        }
         if (h == kNoWeapon) {
             if (item == kProxyId) {
                 m_engine.set_xp(item, before);

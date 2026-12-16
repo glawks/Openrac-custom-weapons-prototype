@@ -525,7 +525,7 @@ void test_thrown_bomb_credits_its_weapon_after_a_switch() {
     CHECK(f.backend.shots_in_flight() == 1);
     kill(f, 42, 100);  // the bomb lands while B is still in hand
     CHECK(f.reg.state(f.b)->xp == 100 && f.game.xp(42) == 500);
-    f.backend.shot_ended(5, 42);
+    f.backend.shot_ended(f.reg, 5, 42, 1);
     CHECK(f.backend.shots_in_flight() == 0);
 
     // Throw, then switch to the wrench before it lands: still B's. The game reports the shot as
@@ -537,14 +537,18 @@ void test_thrown_bomb_credits_its_weapon_after_a_switch() {
     kill(f, 42, 50);
     CHECK(f.reg.state(f.b)->xp == 150 && f.game.xp(42) == 500);
     // Its blast kills just after it ended: still B's, within the grace.
-    f.backend.shot_ended(6, kProxy);
+    f.backend.shot_ended(f.reg, 6, kProxy, 1);
     f.tick(10);
     kill(f, 42, 50);
     CHECK(f.reg.state(f.b)->xp == 200 && f.game.xp(42) == 500);
+    // An enemy whose death animation ends 3 seconds later (NTSC-U run 1): still B's.
+    f.tick(180);
+    kill(f, 42, 10);
+    CHECK(f.reg.state(f.b)->xp == 210 && f.game.xp(42) == 500);
     // Long after: a kill on 42 with no shot of B's about is the real bomb's.
-    f.tick(static_cast<int>(60));
+    f.tick(300);  // past the grace (kShotGraceTicks)
     kill(f, 42, 70);
-    CHECK(f.reg.state(f.b)->xp == 200 && f.game.xp(42) == 570);
+    CHECK(f.reg.state(f.b)->xp == 210 && f.game.xp(42) == 570);
 }
 
 void test_real_and_custom_bombs_together() {
@@ -559,7 +563,7 @@ void test_real_and_custom_bombs_together() {
     CHECK(f.backend.shots_in_flight() == 2);
     kill(f, 42, 40);  // the oldest in flight lands first: B's
     CHECK(f.reg.state(f.b)->xp == 40 && f.game.xp(42) == 0);
-    f.backend.shot_ended(7, 42);
+    f.backend.shot_ended(f.reg, 7, 42, 1);
     kill(f, 42, 40);  // the one still flying: the real bomb's
     CHECK(f.reg.state(f.b)->xp == 40 && f.game.xp(42) == 40);
     // Shots of other weapons and shots with no moby are not followed.
