@@ -52,3 +52,6 @@ in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
   the archive and every billboard prop failed. 0.1.2 writes it out at load.
   The 7 `death:` lines in that run all say record item 0 with no XP: to check
   whether they were crates or enemies.
+- 0.1.2, NTSC-U (Oozla), 17 Dec 2026: **PASS.** Bolts and sparks visible, and
+  enemy kills give the Blaster its own XP through the framework. The earlier
+  no-XP deaths were crates (crates never give XP).
