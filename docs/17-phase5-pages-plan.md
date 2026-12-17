@@ -144,3 +144,10 @@ back (`back in slot 3/4/5 from the save`), are drawn, and each brings its own
 weapon. The Blaster, in hand at the save, is put back in hand after the level
 start. Remaining Phase 5 work: per-slot icons (step 4) and Weapons-menu pages
 copied from EQS (step 3, later).
+
+### 0.11.3 run and 0.11.4 fix (17 Dec)
+
+- The Save_Serialize hook runs many times a second (front end too), so it is not a save signal. 0.11.4 drops its log and forced store.
+- Cause of the lost slots: loading a save from the pause menu, the game empties the quick select slots before the new level. The sweep forgot all three slots, the mod set its data to 152 bytes with no slots, and the port wrote that beside save 3 during the load (the port writes whatever the mod set last, at each save file write). The next start read it back.
+- 0.11.4: the slots are only forgotten, restored or given, and the save data only set, while `play_status` is PLAYING. In menus, loads and level changes only the wheel is followed. Slots of a load not yet put back are saved as the save's own.
+- Test: give slots, save, quit the game, start it, load. Look for `save data now ... quick select ...` and `quick select slots read from the save: ...`.

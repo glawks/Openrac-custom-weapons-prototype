@@ -628,6 +628,8 @@ void ProxyBackend::before_game_save(Registry&) {
 }
 
 std::array<std::string, 8> ProxyBackend::quick_ids(const Registry& registry) const {
+    // 0.11.4: a load's slots not put back yet are still the save's.
+    if (m_quick_restore) return m_quick_restore_ids;
     std::array<std::string, 8> out;
     for (int i = 0; i < Engine::kQuickSlots; ++i) {
         if (registry.valid(m_quick_weapon[i])) out[i] = registry.def(m_quick_weapon[i])->id;
@@ -647,9 +649,39 @@ int ProxyBackend::quick_slot_of_proxy() const {
     return -1;
 }
 
-void ProxyBackend::sync_quick_select(Registry& registry) {
+void ProxyBackend::follow_wheel(Registry& registry) {
+    // 0.10.1: the game's wheel does not call Item_Equip (NTSC-U run, 0.10.0), so follow the slot
+    // the wheel closed on. When it changes to a slot of a custom weapon: bind that weapon before
+    // the game makes the held moby, or, if the game has put the proxy in hand already with
+    // another weapon's row, switch to it through the wrench.
+    const int sel = m_engine.wheel_selection();
+    if (sel != m_wheel_last) {
+        if (m_wheel_last != -2) logf("wheel selection %d -> %d", m_wheel_last, sel);
+        m_wheel_last = sel;
+        const Handle h = quick_weapon(sel);
+        if (m_quick_on && h != kNoWeapon && m_engine.quick_slot(sel) == kProxyId && m_phase == Phase::Idle &&
+            registry.state(h)->owned && registry.state(h)->available &&
+            (h != m_bound || m_bound_look != registry.presentation(h))) {
+            if (m_engine.hand() == kProxyId) {
+                logf("wheel slot %d is %s: switching to it", sel, registry.def(h)->id.c_str());
+                request_hand(registry, h);
+            } else {
+                logf("wheel slot %d is %s: bound before the game equips it", sel, registry.def(h)->id.c_str());
+                prepare_row(registry, h);
+            }
+        }
+    }
+}
+
+void ProxyBackend::sync_quick_select(Registry& registry, bool settled) {
     if (!m_enabled || m_in_save) return;
     if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
+    // 0.11.4: outside play (menus, a load, a level change) the game empties and refills the slots
+    // by itself. Only the wheel is followed then: a slot is never forgotten, restored or given.
+    if (!settled) {
+        follow_wheel(registry);
+        return;
+    }
     if (m_quick_restore) {
         m_quick_restore = false;
         for (int i = 0; i < Engine::kQuickSlots; ++i) {
@@ -683,27 +715,7 @@ void ProxyBackend::sync_quick_select(Registry& registry) {
         }
         if (h == m_bound) bound_has_slot = true;
     }
-    // 0.10.1: the game's wheel does not call Item_Equip (NTSC-U run, 0.10.0), so follow the slot
-    // the wheel closed on. When it changes to a slot of a custom weapon: bind that weapon before
-    // the game makes the held moby, or, if the game has put the proxy in hand already with
-    // another weapon's row, switch to it through the wrench.
-    const int sel = m_engine.wheel_selection();
-    if (sel != m_wheel_last) {
-        if (m_wheel_last != -2) logf("wheel selection %d -> %d", m_wheel_last, sel);
-        m_wheel_last = sel;
-        const Handle h = quick_weapon(sel);
-        if (m_quick_on && h != kNoWeapon && m_engine.quick_slot(sel) == kProxyId && m_phase == Phase::Idle &&
-            registry.state(h)->owned && registry.state(h)->available &&
-            (h != m_bound || m_bound_look != registry.presentation(h))) {
-            if (m_engine.hand() == kProxyId) {
-                logf("wheel slot %d is %s: switching to it", sel, registry.def(h)->id.c_str());
-                request_hand(registry, h);
-            } else {
-                logf("wheel slot %d is %s: bound before the game equips it", sel, registry.def(h)->id.c_str());
-                prepare_row(registry, h);
-            }
-        }
-    }
+    follow_wheel(registry);
     // 0.11.1: the wheel draws a slot of an item that is not owned as empty, and 33 is only owned
     // while something is bound. After a load nothing is, so the restored slots looked empty until
     // a weapon was put in hand from the menu. Bind the first slot's weapon (row only, nothing is

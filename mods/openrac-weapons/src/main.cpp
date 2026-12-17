@@ -275,6 +275,8 @@ void register_test_weapons() {
 // older version (no trailer) still loads, and the registry's own reader stops before it.
 constexpr char kQuickTag[4] = {'O', 'Q', 'S', '1'};
 std::uint32_t g_saved_quick_revision = 0xFFFFFFFFu;
+std::string g_logged_summary = "?";
+std::string quick_summary();
 
 void store_save_data() {
     if (g_registry.revision() == g_saved_revision && g_backend->quick_revision() == g_saved_quick_revision) return;
@@ -290,7 +292,15 @@ void store_save_data() {
     data.insert(data.end(), kQuickTag, kQuickTag + 4);
     const auto len = static_cast<std::uint32_t>(data.size() - start + 4);
     for (int i = 0; i < 4; ++i) data.push_back(static_cast<std::uint8_t>(len >> (8 * i)));
-    if (!g_mod->save_data_set(data)) log("save_data_set refused");
+    if (!g_mod->save_data_set(data)) {
+        log("save_data_set refused");
+        return;
+    }
+    const std::string summary = quick_summary();
+    if (summary != g_logged_summary) {
+        g_logged_summary = summary;
+        log("save data now " + std::to_string(data.size()) + " bytes, quick select " + summary);
+    }
 }
 
 std::string quick_summary() {
@@ -764,10 +774,14 @@ void on_tick() {
     if (!g_backend->ready()) return;
     read_menu_requests();
     g_backend->tick(g_registry);
-    g_backend->sync_quick_select(g_registry);
+    // 0.11.4: the slots are kept, and the save data set, only while the player is in control. A
+    // load from the pause menu empties the slots before the game writes the save again, and the
+    // port writes what the mod set last (a restart read 152 bytes with no slots).
+    const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
+    g_backend->sync_quick_select(g_registry, playing);
     run_triggers();
     make_hud_snapshot();
-    store_save_data();
+    if (playing) store_save_data();
 }
 
 void on_pad(int port, std::uint8_t* report, int size) {
@@ -868,11 +882,7 @@ void load(openrac::Mod& mod) {
     });
     mod.hook<h::Save_Serialize>([](auto original, std::uint32_t output) {
         // The game's save never holds the borrowed id's bytes; the sidecar holds the weapons.
-        // 0.11.3: always set it here, and say what goes with this save (a restart lost the slots).
-        g_saved_revision = ~0ull;
-        store_save_data();
-        log("game save: mod data " + std::to_string(g_mod->save_data().size()) + " bytes, quick select " +
-            quick_summary());
+        // 0.11.4: the game calls this many times a second, not only for a save: no log, no store.
         g_backend->before_game_save(g_registry);
         original(output);
         g_backend->after_game_save(g_registry);
@@ -951,4 +961,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.11.3", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.11.4", load)
