@@ -1,0 +1,30 @@
+{
+  "format": 2,
+  "id": "racrl-blaster",
+  "name": "RACRL Blaster (on openrac-weapons)",
+  "version": "0.1.0",
+  "description": "RACRL's Blaster Dev 0.5.5 (the RaC1 Blaster: opening animation, barrel, bolts, sounds, reticle) ported to openrac-weapons: it is a custom weapon of the framework on borrowed id 33, which keeps its ammo, XP, levels and save. NTSC-U only, Oozla and Barlow only. Needs prepared RaC1 US data and openrac-weapons 0.8.0 or later. Give it from the framework's tab in OpenRAC's menu.",
+  "author": "RACRL; framework port by glawks",
+  "license": "GPL-3.0-or-later",
+  "api": "1.42",
+  "multiplayer": "solo",
+  "games": {
+    "rac2": [
+      "ntsc"
+    ]
+  },
+  "reads_games": [
+    "rac1"
+  ],
+  "hooks": [
+    "rac2.moby.record_death",
+    "rac2.combat.get_hit"
+  ],
+  "settings": [],
+  "requires": [
+    {
+      "id": "openrac-weapons",
+      "version": ">=0.8.0"
+    }
+  ]
+}

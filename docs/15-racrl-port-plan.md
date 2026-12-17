@@ -1,6 +1,6 @@
 # 15. Porting the RACRL Blaster onto the framework (plan)
 
-Status: proposed, 17 Dec 2026. Waiting for approval before build.
+Status: approved and built 17 Dec 2026 (racrl-blaster 0.1.0). Test steps in [16-racrl-port-testing.md](16-racrl-port-testing.md).
 
 ## Why
 

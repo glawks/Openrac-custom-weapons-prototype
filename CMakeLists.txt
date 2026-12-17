@@ -53,6 +53,11 @@ add_subdirectory(mods/openrac-weapons)
 # Phase 4c: the RaC1 Blaster (GPL-3.0-or-later), a separate mod on the framework's service.
 add_subdirectory(mods/rac1-blaster)
 
+# RACRL's Blaster (GPL-3.0-or-later) ported onto the service. Windows only (Win32 file calls).
+if(WIN32)
+  add_subdirectory(mods/racrl-blaster)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
   add_executable(orw_registry_test tests/registry_test.cpp)

@@ -1,0 +1,43 @@
+# 16. RACRL Blaster on the framework: test steps
+
+Build: `racrl-blaster` 0.1.0 with `openrac-weapons` 0.8.0 (unchanged). Plan in
+[15-racrl-port-plan.md](15-racrl-port-plan.md); every change to RACRL's code is
+in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
+
+## Setup (NTSC-U, Windows)
+
+1. Pull, run `build.cmd`. `dist\` now has `racrl-blaster-0.1.0-windows-x86_64.zip`
+   (our own `rac1-blaster` is no longer packaged).
+2. In the launcher: add the racrl-blaster zip. Enable `openrac-weapons` and
+   `racrl-blaster`. **Disable** `rac1-blaster` (ours) and RACRL's original
+   `racrl-blaster-dev` (it binds item 15 and has its own quick select). EQS may
+   stay off for this test.
+3. RaC1 US must be prepared in the same OpenRAC install (as for RACRL's mod).
+4. Load a save on **Oozla** or **Barlow** (the port is still limited to those).
+
+## Test
+
+1. OpenRAC menu, openrac-weapons tab: "Another mod's weapon" row, **Put in hand**.
+2. Expect: the RaC1 Blaster model in hand with the opening animation, no
+   Gravity Bomb visible.
+3. Hold Circle: bolts from the barrel, firing animation, sounds, reticle on a
+   target, sparks on impact.
+4. Ammo on the framework HUD goes down one per shot.
+5. Kill a few enemies: the Blaster's XP on the framework HUD goes up; Gravity
+   Bomb and Lancer XP do not.
+6. Switch away and back, die, save and reload: the Blaster comes back and keeps
+   its ammo and XP.
+
+## Log lines to look for
+
+- `racrl-blaster: registered key=rac1.blaster id=racrl-blaster/blaster handle=… slot=33 look=42`
+- `racrl-blaster: Prepared RAC1 assets…`
+- `racrl-blaster: Blaster selected=1, ammo=…, XP=…, level=…`
+- `racrl-blaster: First Blaster shot. Item 33, ammo …`
+- `openrac-weapons: death: …` lines after kills, with the XP moved to the Blaster.
+- A `refused level=… prop=… live=0` line means registration failed; the line
+  just before it from openrac-weapons says why.
+
+## Results
+
+(none yet)
