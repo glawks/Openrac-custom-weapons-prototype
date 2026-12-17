@@ -93,6 +93,7 @@ public:
     bool in_hand(Handle h) const;
     Result custom_shot(Registry& registry, Handle h);
     bool model_frame(Handle h, float out[16]) const;
+    bool model_animate(Handle h, int clip, float seconds, bool loop);
 
     // How many shots are being followed (for the test UI and tests).
     std::size_t shots_in_flight() const;

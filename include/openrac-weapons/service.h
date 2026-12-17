@@ -115,6 +115,10 @@ typedef struct orw_service_v1 {
     int32_t (*grant_and_equip)(uint32_t weapon);
     /* Moves its model in the hand (scale 0 means 1; offset in game units; rotation in degrees). */
     int32_t (*set_model_placement)(uint32_t weapon, float scale, const float offset[3], const float rotation[3]);
+    /* Since openrac-weapons 0.8.0 (check `size` first): poses its model (a skinned .glb) at
+     * `seconds` into its animation `clip` (the clip's index in the .glb), looped if `loop`.
+     * ORW_E_UNAVAILABLE when no model of its is shown. */
+    int32_t (*model_animate)(uint32_t weapon, int32_t clip, float seconds, int32_t loop);
 } orw_service_v1;
 
 #ifdef __cplusplus

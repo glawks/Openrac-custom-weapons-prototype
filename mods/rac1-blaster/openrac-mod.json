@@ -2,9 +2,9 @@
   "format": 2,
   "id": "rac1-blaster",
   "name": "RaC1 Blaster (custom weapon test)",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "glawks",
-  "description": "Phase 4c test: the Blaster from the first Ratchet & Clank as a custom weapon of openrac-weapons, with its own model (copied from your own prepared RaC1 data, never shipped), its own shots, auto-aim and damage, and its own ammo, XP and levels. Needs openrac-weapons 0.7.0 or later. Put it in hand from the RaC1 Blaster tab in OpenRAC's menu.",
+  "description": "Phase 4c test: the Blaster from the first Ratchet & Clank as a custom weapon of openrac-weapons, with its own model (copied from your own prepared RaC1 data, never shipped), its own shots, auto-aim and damage, and its own ammo, XP and levels. Needs openrac-weapons 0.8.0 or later. Put it in hand from the RaC1 Blaster tab in OpenRAC's menu.",
   "license": "GPL-3.0-or-later",
   "api": "1.42",
   "multiplayer": "solo",
@@ -18,7 +18,7 @@
   "requires": [
     {
       "id": "openrac-weapons",
-      "version": ">=0.7.0"
+      "version": ">=0.8.0"
     }
   ],
   "settings": [
@@ -165,6 +165,42 @@
       "step": 5.0,
       "section": "Model in hand (tuning)",
       "description": "Turns the model about the hand's z axis (degrees)."
+    },
+    {
+      "key": "muzzle_x",
+      "multiplayer": "own",
+      "name": "Muzzle offset x",
+      "type": "float",
+      "default": 0.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.05,
+      "section": "Model in hand (tuning)",
+      "description": "Moves where bolts start along the model's own x axis (model units, before its scale), from the barrel's rim the mod finds in the model."
+    },
+    {
+      "key": "muzzle_y",
+      "multiplayer": "own",
+      "name": "Muzzle offset y",
+      "type": "float",
+      "default": 0.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.05,
+      "section": "Model in hand (tuning)",
+      "description": "Moves where bolts start along the model's own y axis (model units, before its scale), from the barrel's rim the mod finds in the model."
+    },
+    {
+      "key": "muzzle_z",
+      "multiplayer": "own",
+      "name": "Muzzle offset z",
+      "type": "float",
+      "default": 0.0,
+      "min": -10.0,
+      "max": 10.0,
+      "step": 0.05,
+      "section": "Model in hand (tuning)",
+      "description": "Moves where bolts start along the model's own z axis (model units, before its scale), from the barrel's rim the mod finds in the model."
     }
   ]
 }

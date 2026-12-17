@@ -67,6 +67,11 @@ public:
         (void)out;
         return false;
     }
+    // Poses a skinned prop at `seconds` into its animation `clip`.
+    virtual bool prop_animate(int prop, int clip, float seconds, bool loop) {
+        (void)prop, (void)clip, (void)seconds, (void)loop;
+        return false;
+    }
     // Hides (or shows again) the game's held moby.
     virtual bool hide_held(bool hidden) = 0;
 

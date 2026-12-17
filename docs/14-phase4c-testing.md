@@ -88,3 +88,24 @@ launcher orders them by the `requires` field.
     creature as a sphere (radius 0.8, centred 0.7 up). Auto-aim's line-of-sight check uses
     the same trace.
   - Level 1 damage is 0.35 again.
+
+### Run 3: NTSC-U, openrac-weapons 0.7.1 + rac1-blaster 0.2.0 (17 Dec 2026)
+
+- Bolts fire and are seen, but **it looks bad next to RACRL's Blaster** (user, with a
+  screenshot). The bolts are flat yellow diamonds that start at the grip, not the barrel. The
+  model has no opening or firing animation. RACRL's has the RaC1 opening animation, the bolt
+  pattern, and bolts coming out of the gun.
+- What RACRL does differently (techniques only, no code taken):
+  - it plays the model's own clips with `prop_animate` (0 opening, about 0.9 s; 1 idle;
+    4 firing, a 30-key loop, one clock per burst);
+  - it starts bolts at the barrel's front rim (the model points down its -y axis);
+  - it draws bolts as soft glowing sprites (a white disc fading at its rim, its own mesh),
+    not solid meshes.
+- **openrac-weapons 0.8.0:** service v1 gains `model_animate(weapon, clip, seconds, loop)`
+  (appended; a mod checks `size`).
+- **rac1-blaster 0.3.0** (requires openrac-weapons 0.8.0):
+  - plays clip 0 when it comes into hand, then 1, and 4 while firing;
+  - finds the muzzle in the copied model (the middle of the vertices nearest its lowest y) and
+    starts bolts there through the model's drawn frame, with `muzzle_x/y/z` settings to adjust;
+  - draws bolts as camera-facing glow sprites stretched along their path (its own `bolt.png`
+    and quad, both generated at load), tinted orange-yellow, additive.

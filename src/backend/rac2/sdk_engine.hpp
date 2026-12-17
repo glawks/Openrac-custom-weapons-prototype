@@ -99,6 +99,9 @@ public:
     int prop_create(const std::string& path) override { return m_mod.prop_create(path); }
 
     bool prop_frame(int prop, float out[16]) const override { return m_mod.prop_frame(prop, out); }
+    bool prop_animate(int prop, int clip, float seconds, bool loop) override {
+        return m_mod.prop_animate(prop, clip, seconds, loop);
+    }
 
     // The hero's moby (figure_slot(-1)); his hand is the held piece worn in equipment slot 0, whose
     // attach point hero_held names. If the port refuses that, the hero's grip joint (56) is tried

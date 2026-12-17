@@ -587,6 +587,11 @@ Result ProxyBackend::custom_shot(Registry& registry, Handle h) {
     return r;
 }
 
+bool ProxyBackend::model_animate(Handle h, int clip, float seconds, bool loop) {
+    if (!in_hand(h) || !m_prop_shown || m_prop < 0 || m_prop_for != h) return false;
+    return m_engine.prop_animate(m_prop, clip, seconds, loop);
+}
+
 bool ProxyBackend::model_frame(Handle h, float out[16]) const {
     if (!in_hand(h) || !m_prop_shown || m_prop < 0 || m_prop_for != h) return false;
     return m_engine.prop_frame(m_prop, out);
