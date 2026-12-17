@@ -293,6 +293,16 @@ void store_save_data() {
     if (!g_mod->save_data_set(data)) log("save_data_set refused");
 }
 
+std::string quick_summary() {
+    std::string out;
+    const auto ids = g_backend->quick_ids(g_registry);
+    for (int i = 0; i < 8; ++i) {
+        if (ids[i].empty()) continue;
+        out += (out.empty() ? "" : ", ") + std::to_string(i) + "=" + ids[i];
+    }
+    return out.empty() ? "none" : out;
+}
+
 // The quick select trailer of a save's data, if it has one.
 bool read_quick_trailer(const std::vector<std::uint8_t>& data, std::array<std::string, 8>& ids) {
     if (data.size() < 8 || std::memcmp(data.data() + data.size() - 8, kQuickTag, 4) != 0) return false;
@@ -794,7 +804,11 @@ void on_game_changed() {
     std::array<std::string, 8> ids;
     if (!data.empty() && read_quick_trailer(data, ids)) {
         g_backend->restore_quick(ids);
-        log("quick select slots read from the save");
+        std::string list;
+        for (int i = 0; i < 8; ++i) {
+            if (!ids[i].empty()) list += (list.empty() ? "" : ", ") + std::to_string(i) + "=" + ids[i];
+        }
+        log("quick select slots read from the save: " + (list.empty() ? std::string("none") : list));
     }
     g_saved_quick_revision = g_backend->quick_revision();
 }
@@ -854,7 +868,11 @@ void load(openrac::Mod& mod) {
     });
     mod.hook<h::Save_Serialize>([](auto original, std::uint32_t output) {
         // The game's save never holds the borrowed id's bytes; the sidecar holds the weapons.
+        // 0.11.3: always set it here, and say what goes with this save (a restart lost the slots).
+        g_saved_revision = ~0ull;
         store_save_data();
+        log("game save: mod data " + std::to_string(g_mod->save_data().size()) + " bytes, quick select " +
+            quick_summary());
         g_backend->before_game_save(g_registry);
         original(output);
         g_backend->after_game_save(g_registry);
@@ -933,4 +951,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.11.2", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.11.3", load)
