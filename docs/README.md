@@ -19,6 +19,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [12-phase4c-plan.md](12-phase4c-plan.md): Phase 4c plan, the Blaster's own fire as a separate GPL mod through a framework service (approved 16 Dec 2026; step 1 built)
 - [13-phase4c-probe-testing.md](13-phase4c-probe-testing.md): Phase 4c-1 hit probe (0.6.0): passed
 - [14-phase4c-testing.md](14-phase4c-testing.md): Phase 4c, the RaC1 Blaster's own fire (openrac-weapons 0.7.0 + rac1-blaster 0.1.0) test steps
+- [15-racrl-port-plan.md](15-racrl-port-plan.md): plan to port the RACRL Blaster as given onto the framework
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
 | [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |
