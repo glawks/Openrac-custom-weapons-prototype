@@ -62,3 +62,10 @@ launcher orders them by the `requires` field.
 ## Results
 
 (none yet)
+
+### Run 1: NTSC-U, 0.7.0 (17 Dec 2026)
+
+- **Fail: the service was refused.** `service "registry" refused: a name of the form <its
+  id>/<name> ... are needed`. The port wants the whole name, "openrac-weapons/registry", not the
+  part after the mod's id (as mod.hpp's comment suggests). So the Blaster found no service and
+  stayed off. **0.7.1** offers it under the whole name.

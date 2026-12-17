@@ -858,7 +858,7 @@ void load(openrac::Mod& mod) {
     if (mod.has_services()) {
         static const orw_service_v1 service = make_service();
         log(std::string("service ") + ORW_SERVICE_NAME + " v1: " +
-            (mod.provide("registry", ORW_SERVICE_VERSION, service) ? "offered" : "refused"));
+            (mod.provide(ORW_SERVICE_NAME, ORW_SERVICE_VERSION, service) ? "offered" : "refused"));
     } else {
         log("this OpenRAC carries no services between mods: only the test weapons");
     }
@@ -874,4 +874,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.7.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.7.1", load)
