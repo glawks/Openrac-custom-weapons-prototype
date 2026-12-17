@@ -50,6 +50,9 @@ endif()
 # Phase 3: the prototype mod.
 add_subdirectory(mods/openrac-weapons)
 
+# Phase 4c: the RaC1 Blaster (GPL-3.0-or-later), a separate mod on the framework's service.
+add_subdirectory(mods/rac1-blaster)
+
 include(CTest)
 if(BUILD_TESTING)
   add_executable(orw_registry_test tests/registry_test.cpp)

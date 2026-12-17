@@ -570,7 +570,26 @@ void ProxyBackend::after_record_death(Registry& registry) {
 bool ProxyBackend::fire_blocked(const Registry& registry) const {
     if (!m_enabled || m_bound == kNoWeapon) return false;
     if (m_phase != Phase::Idle) return m_engine.hand() == kProxyId;
-    return m_engine.hand() == kProxyId && registry.can_fire(m_bound) != Result::Ok;
+    if (m_engine.hand() != kProxyId) return false;
+    // A weapon that fires its own shots never lets the look's weapon fire.
+    if (registry.def(m_bound)->flags & kFlagCustomFire) return true;
+    return registry.can_fire(m_bound) != Result::Ok;
+}
+
+bool ProxyBackend::in_hand(Handle h) const {
+    return m_enabled && h != kNoWeapon && m_bound == h && m_phase == Phase::Idle && m_engine.hand() == kProxyId;
+}
+
+Result ProxyBackend::custom_shot(Registry& registry, Handle h) {
+    if (!in_hand(h)) return Result::NotAvailable;
+    const Result r = registry.fire(h);
+    if (r == Result::Ok) sync_ammo(registry);
+    return r;
+}
+
+bool ProxyBackend::model_frame(Handle h, float out[16]) const {
+    if (!in_hand(h) || !m_prop_shown || m_prop < 0 || m_prop_for != h) return false;
+    return m_engine.prop_frame(m_prop, out);
 }
 
 void ProxyBackend::before_game_save(Registry&) {

@@ -46,6 +46,7 @@ ctest --test-dir build -C Release --output-on-failure || exit /b 1
 
 python "%SDK%\tools\package_mod.py" build\package\orw_weapons -o dist || exit /b 1
 python "%SDK%\tools\package_mod.py" build\package\orw_id_probe -o dist || exit /b 1
+python "%SDK%\tools\package_mod.py" build\package\rac1_blaster -o dist || exit /b 1
 echo.
 echo Done: the archive is in dist\. In the OpenRAC launcher: Mods, Add a mod, and choose it.
 exit /b 0

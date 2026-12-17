@@ -15,6 +15,7 @@
 #include "backend/rac2/proxy_backend.hpp"
 #include "backend/rac2/sdk_engine.hpp"
 #include "core/registry.hpp"
+#include "openrac-weapons/service.h"
 
 #include <algorithm>
 #include <cmath>
@@ -120,7 +121,6 @@ bool disc_verified(const char* version) {
 // (port/<version>/level_00/mobys/moby_168.glb, its textures beside it under textures/). The mod
 // copies it, with the pictures its .glb names, into its own folder, where prop_create reads.
 namespace fs = std::filesystem;
-constexpr const char* kBlasterModel = "rac1/mobys/moby_168.glb";
 std::string g_model_status = "not tried";
 
 std::vector<char> read_file(const fs::path& p) {
@@ -156,12 +156,21 @@ std::vector<std::string> glb_uris(const std::vector<char>& glb) {
     return uris;
 }
 
-// Copies the model into the mod's folder. Returns its path there, or "" (g_model_status says why).
-std::string prepare_blaster_model(openrac::Mod& mod) {
-    std::string rac1;
-    const int got = mod.game_data_dir("rac1", rac1);
+// Copies a model from an installed game's prepared data (port/<version>/<source>, the first
+// version that has it) into this mod's folder, with the pictures its .glb names, where prop_create
+// reads it: models/<game>/<source>. Returns that path, or "" (g_model_status says why).
+std::string prepare_model(openrac::Mod& mod, const std::string& game, const std::string& source_rel) {
+    const fs::path rel = fs::u8path(source_rel).lexically_normal();
+    if (game.empty() || rel.empty() || rel.is_absolute() || rel.extension() != ".glb" ||
+        rel.u8string().rfind("..", 0) == 0) {
+        g_model_status = "not a .glb under port/<version>/: " + source_rel;
+        return "";
+    }
+    std::string data;
+    const int got = mod.game_data_dir(game.c_str(), data);
     if (got <= 0) {
-        g_model_status = got == 0 ? "RaC1 is not installed or prepared" : "this OpenRAC cannot read RaC1's data";
+        g_model_status = got == 0 ? game + " is not installed or prepared"
+                                  : "this OpenRAC cannot read " + game + "'s data (is it in reads_games?)";
         return "";
     }
     const std::string plugins = mod.plugins_folder();
@@ -172,33 +181,34 @@ std::string prepare_blaster_model(openrac::Mod& mod) {
     }
     std::error_code ec;
     fs::path source;
-    for (const auto& dir : fs::directory_iterator(fs::u8path(rac1) / "port", ec)) {
-        const fs::path glb = dir.path() / "level_00" / "mobys" / "moby_168.glb";
+    for (const auto& dir : fs::directory_iterator(fs::u8path(data) / "port", ec)) {
+        const fs::path glb = dir.path() / rel;
         if (fs::exists(glb, ec)) {
             source = glb;
             break;
         }
     }
     if (source.empty()) {
-        g_model_status = "no port/<version>/level_00/mobys/moby_168.glb in " + rac1;
+        g_model_status = "no port/<version>/" + rel.generic_u8string() + " in " + data;
         return "";
     }
+    const fs::path tree = own / "models" / fs::u8path(game);
+    const fs::path target = tree / rel;
     const std::vector<char> glb = read_file(source);
-    const fs::path target = own / fs::u8path(kBlasterModel);
     if (glb.empty() || !write_file(target, glb)) {
         g_model_status = "cannot copy " + source.u8string() + " to " + target.u8string();
         return "";
     }
     int pictures = 0;
+    const std::string inside = tree.lexically_normal().u8string();
     for (const std::string& uri : glb_uris(glb)) {
-        const fs::path rel = fs::u8path(uri).lexically_normal();
-        const fs::path from = (source.parent_path() / rel).lexically_normal();
-        const fs::path to = (target.parent_path() / rel).lexically_normal();
-        // Only pictures that stay inside the copied tree (level_00/ there, rac1/ here).
-        const std::string inside = (own / "rac1").lexically_normal().u8string();
-        if (rel.is_absolute() || to.u8string().rfind(inside, 0) != 0) continue;
-        const std::vector<char> data = read_file(from);
-        if (data.empty() || !write_file(to, data)) {
+        const fs::path pic = fs::u8path(uri).lexically_normal();
+        const fs::path from = (source.parent_path() / pic).lexically_normal();
+        const fs::path to = (target.parent_path() / pic).lexically_normal();
+        // Only pictures that stay inside the copied tree.
+        if (pic.is_absolute() || to.u8string().rfind(inside, 0) != 0) continue;
+        const std::vector<char> bytes = read_file(from);
+        if (bytes.empty() || !write_file(to, bytes)) {
             g_model_status = "cannot copy the picture " + uri;
             return "";
         }
@@ -206,21 +216,7 @@ std::string prepare_blaster_model(openrac::Mod& mod) {
     }
     g_model_status = "from " + source.u8string() + " (" + std::to_string(glb.size()) + " bytes, " +
                      std::to_string(pictures) + " pictures)";
-    return kBlasterModel;
-}
-
-void apply_model_placement() {
-    if (!g_registry.valid(g_weapon_c)) return;
-    const float offset[3] = {g_mod->setting<float>("blaster_x"), g_mod->setting<float>("blaster_y"),
-                             g_mod->setting<float>("blaster_z")};
-    const float rotation[3] = {g_mod->setting<float>("blaster_rot_x"), g_mod->setting<float>("blaster_rot_y"),
-                               g_mod->setting<float>("blaster_rot_z")};
-    const orw::Result r = g_registry.set_model_placement(g_weapon_c, g_mod->setting<float>("blaster_scale"), offset, rotation);
-    char line[200];
-    std::snprintf(line, sizeof line, "Blaster model placement: scale %.4f, offset %.3f %.3f %.3f, rotation %.0f %.0f %.0f: %s",
-                  g_mod->setting<float>("blaster_scale"), offset[0], offset[1], offset[2], rotation[0], rotation[1],
-                  rotation[2], orw::to_string(r));
-    log(line);
+    return "models/" + game + "/" + rel.generic_u8string();
 }
 
 // Setting "hide_mode": how the held Lancer is hidden under a custom weapon's own model.
@@ -262,25 +258,7 @@ void register_test_weapons() {
     b.level_presentation = {0, 0, ProxyBackend::look(42, ProxyBackend::kMaxVersions)};  // its last row
     b.ammo_price = 100;
 
-    // Phase 4b: the RaC1 Blaster's model on the Lancer's hand pose and fire. Without the model
-    // (no RaC1 data) it is a plain Lancer-look weapon.
-    orw::WeaponDef c;
-    c.id = "openrac-weapons/test-c";
-    c.name = "Test Blaster";
-    c.description = "Phase 4b test: the RaC1 Blaster's model in hand, Lancer pose and fire.";
-    c.presentation = ProxyBackend::look(30);
-    c.max_ammo = 200;
-    c.starting_ammo = 200;
-    c.cooldown_seconds = 0.1f;
-    c.flags = orw::kFlagDryFire;
-    c.ammo_price = 5;
-    c.level_xp = {3000, 9000};          // RaC1 had a Blaster and a Gold Blaster; three levels here
-    c.level_max_ammo = {200, 250, 300};
-    c.model = prepare_blaster_model(*g_mod);
-    c.model_scale = 7.0f / 48.0f;
-    log("Blaster model: " + (c.model.empty() ? std::string("none: ") : c.model + " ") + g_model_status);
-
-    for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}, std::pair{&c, &g_weapon_c}}) {
+    for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}}) {
         if (!ProxyBackend::valid_presentations(*def)) {
             log("register " + def->id + ": a look this backend cannot show");
             continue;
@@ -398,7 +376,7 @@ void on_tick_boundary() {
     const char* hand = !g_verified ? "off on this disc"
                        : active == g_weapon_a ? "Test Rifle"
                        : active == g_weapon_b ? "Test Lobber"
-                       : active == g_weapon_c ? (g_backend->showing_model() ? "Test Blaster (own model)" : "Test Blaster (Lancer look)")
+                       : (active != orw::kNoWeapon && active == g_weapon_c) ? g_registry.def(active)->name.c_str()
                                               : "none";
     g_mod->menu_look(kMenuInfoHand, OPENRAC_DEVELOPER_MENU_INFO, hand);
     g_mod->menu_look(kMenuInfoA, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_a).c_str());
@@ -408,29 +386,30 @@ void on_tick_boundary() {
     g_mod->menu_look(kMenuInfoC, OPENRAC_DEVELOPER_MENU_INFO, ammo_text(g_weapon_c).c_str());
     g_mod->menu_look(kMenuInfoLevelC, OPENRAC_DEVELOPER_MENU_INFO, level_text(g_weapon_c).c_str());
     g_mod->menu_look(kMenuInfoModel, OPENRAC_DEVELOPER_MENU_INFO,
-                     g_registry.valid(g_weapon_c) && !g_registry.def(g_weapon_c)->model.empty() ? "copied" : "missing (see log)");
+                     !g_registry.valid(g_weapon_c) ? "no other mod registered one"
+                     : !g_registry.def(g_weapon_c)->model.empty() ? "copied" : "none (see log)");
 }
 
 void make_menu(openrac::Mod& mod) {
     static const openrac_developer_menu_item items[] = {
         {"Test Rifle (Lancer look)", nullptr, kMenuA, "Put in hand"},
         {"Test Lobber (Gravity Bomb look)", nullptr, kMenuB, "Put in hand"},
-        {"Test Blaster (RaC1 model, Lancer fire)", nullptr, kMenuC, "Put in hand"},
+        {"Another mod's weapon (the RaC1 Blaster mod)", nullptr, kMenuC, "Put in hand"},
         {"Give the hand back (wrench)", nullptr, kMenuRelease, "Put in hand"},
         {"Refill both (free)", nullptr, kMenuRefill, "Ammo"},
         {"Buy Test Rifle ammo (10 bolts a round)", nullptr, kMenuBuyA, "Ammo"},
         {"Buy Test Lobber ammo (100 bolts a round)", nullptr, kMenuBuyB, "Ammo"},
         {"Test Rifle: XP to the next level", nullptr, kMenuXpA, "Experience (testing)"},
         {"Test Lobber: XP to the next level", nullptr, kMenuXpB, "Experience (testing)"},
-        {"Test Blaster: XP to the next level", nullptr, kMenuXpC, "Experience (testing)"},
+        {"Another mod's weapon: XP to the next level", nullptr, kMenuXpC, "Experience (testing)"},
         {"In hand", nullptr, kMenuInfoHand, "State"},
         {"Test Rifle ammo", nullptr, kMenuInfoA, "State"},
         {"Test Lobber ammo", nullptr, kMenuInfoB, "State"},
         {"Test Rifle level", nullptr, kMenuInfoLevelA, "State"},
         {"Test Lobber level", nullptr, kMenuInfoLevelB, "State"},
-        {"Test Blaster ammo", nullptr, kMenuInfoC, "State"},
-        {"Test Blaster level", nullptr, kMenuInfoLevelC, "State"},
-        {"Blaster model", nullptr, kMenuInfoModel, "State"},
+        {"Another mod's weapon: ammo", nullptr, kMenuInfoC, "State"},
+        {"Another mod's weapon: level", nullptr, kMenuInfoLevelC, "State"},
+        {"Another mod's weapon: model", nullptr, kMenuInfoModel, "State"},
         {"Hit the nearest creature (1 damage) as the held weapon", nullptr, kMenuProbeHit, "Hit probe (phase 4c)"},
         {"Kill the nearest creature (1000 damage) as the held weapon", nullptr, kMenuProbeKill, "Hit probe (phase 4c)"},
     };
@@ -549,11 +528,191 @@ void read_menu_requests() {
     }
 }
 
+// ---- the service for other mods (phase 4c, include/openrac-weapons/service.h) ----
+
+bool g_fire_held = false;   // pad 0's fire button, as the pad report had it (before any mask)
+bool g_fire_was_held = false;
+
+struct Client {
+    orw_trigger_fn trigger = nullptr;
+    void* user = nullptr;
+};
+std::vector<Client> g_clients;  // by handle (index handle - 1)
+
+int32_t to_orw(orw::Result r) {
+    switch (r) {
+    case orw::Result::Ok: return ORW_OK;
+    case orw::Result::Closed: return ORW_E_CLOSED;
+    case orw::Result::Taken: return ORW_E_DUPLICATE;
+    case orw::Result::NoAmmo: return ORW_E_NO_AMMO;
+    case orw::Result::Cooldown: return ORW_E_COOLDOWN;
+    case orw::Result::NotOwned:
+    case orw::Result::NotAvailable: return ORW_E_UNAVAILABLE;
+    default: return ORW_E_INVALID;
+    }
+}
+
+int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* user, uint32_t* out) {
+    if (d == nullptr || d->size < sizeof(orw_weapon_desc) || d->owner == nullptr || d->id == nullptr ||
+        d->name == nullptr) {
+        log("service register: a short or empty description");
+        return ORW_E_INVALID;
+    }
+    orw::WeaponDef def;
+    def.id = d->id;
+    def.name = d->name;
+    def.description = d->description ? d->description : "";
+    def.presentation = d->look;
+    def.max_ammo = d->max_ammo;
+    def.starting_ammo = d->starting_ammo;
+    def.cooldown_seconds = d->cooldown_seconds;
+    if (d->flags & ~(ORW_FLAG_STARTS_OWNED | ORW_FLAG_DRY_FIRE | ORW_FIRE_CUSTOM)) {
+        log(std::string("service register ") + d->id + ": unknown flags");
+        return ORW_E_INVALID;
+    }
+    if (d->flags & ORW_FLAG_STARTS_OWNED) def.flags |= orw::kFlagStartsOwned;
+    if (d->flags & ORW_FLAG_DRY_FIRE) def.flags |= orw::kFlagDryFire;
+    if (d->flags & ORW_FIRE_CUSTOM) def.flags |= orw::kFlagCustomFire;
+    if (d->level_count == 1 || d->level_count > ORW_MAX_LEVELS) {
+        log(std::string("service register ") + d->id + ": level_count must be 0 or 2.." + std::to_string(ORW_MAX_LEVELS));
+        return ORW_E_INVALID;
+    }
+    if (d->level_count >= 2) {
+        def.level_xp.assign(d->level_xp, d->level_xp + d->level_count - 1);
+        def.level_max_ammo.assign(d->level_max_ammo, d->level_max_ammo + d->level_count);
+    }
+    def.xp_scale = d->xp_scale > 0.0f ? d->xp_scale : 1.0f;
+    def.ammo_price = d->ammo_price;
+    if (d->model_game && d->model_source && *d->model_game && *d->model_source) {
+        def.model = prepare_model(*g_mod, d->model_game, d->model_source);
+        log(std::string("model of ") + d->id + ": " + (def.model.empty() ? "none: " : def.model + " ") + g_model_status);
+    }
+    def.model_scale = d->model_scale > 0.0f ? d->model_scale : 1.0f;
+    for (int i = 0; i < 3; ++i) {
+        def.model_offset[i] = d->model_offset[i];
+        def.model_rotation[i] = d->model_rotation[i];
+    }
+    if (!r2::ProxyBackend::valid_presentations(def)) {
+        log(std::string("service register ") + d->id + ": a look this backend cannot show");
+        return ORW_E_INVALID;
+    }
+    orw::Handle h = orw::kNoWeapon;
+    const orw::Result r = g_registry.register_weapon(d->owner, def, &h);
+    log(std::string("register ") + d->id + " (from " + d->owner + (def.flags & orw::kFlagCustomFire ? ", own fire" : "") +
+        "): " + orw::to_string(r));
+    if (r != orw::Result::Ok) return to_orw(r);
+    if (g_clients.size() < h) g_clients.resize(h);
+    g_clients[h - 1] = Client{trigger, user};
+    if (g_weapon_c == orw::kNoWeapon) g_weapon_c = h;
+    if (out) *out = h;
+    return ORW_OK;
+}
+
+int32_t svc_shoot(uint32_t weapon) {
+    if (!g_registry.valid(weapon)) return ORW_E_INVALID;
+    if (!g_backend->in_hand(weapon)) return ORW_E_NOT_IN_HAND;
+    return to_orw(g_backend->custom_shot(g_registry, weapon));
+}
+
+int32_t svc_post_hit(uint32_t weapon, int32_t victim, float damage, const float position[3], const float velocity[3]) {
+    if (!g_registry.valid(weapon) || victim < 0 || !(damage >= 0.0f)) return ORW_E_INVALID;
+    if (!g_backend->in_hand(weapon)) return ORW_E_NOT_IN_HAND;
+    // The hit's attacker is the hero's held moby (the hidden look under the model): the game
+    // counts its hits as the item in hand, 33, whose kills go to the bound weapon (docs/13).
+    const std::uint32_t held = g_engine->held_moby();
+    const int attacker = held != 0 ? g_mod->moby_slot_of(held) : -1;
+    if (attacker < 0) return ORW_E_UNAVAILABLE;
+    openrac_hit hit{};
+    hit.victim = victim;
+    hit.attacker = attacker;
+    hit.mask = 0x10001u;
+    hit.damage = damage;
+    for (int i = 0; i < 3; ++i) {
+        hit.position[i] = position ? position[i] : 0.0f;
+        hit.velocity[i] = velocity ? velocity[i] : 0.0f;
+    }
+    return g_mod->moby_hit(hit) ? ORW_OK : ORW_E_UNAVAILABLE;
+}
+
+int32_t svc_model_frame(uint32_t weapon, float out[16]) {
+    if (!g_registry.valid(weapon) || out == nullptr) return ORW_E_INVALID;
+    return g_backend->model_frame(weapon, out) ? ORW_OK : ORW_E_UNAVAILABLE;
+}
+
+int32_t svc_info(uint32_t weapon, orw_weapon_info* out) {
+    if (!g_registry.valid(weapon) || out == nullptr || out->size < sizeof(orw_weapon_info)) return ORW_E_INVALID;
+    const orw::WeaponState* st = g_registry.state(weapon);
+    out->owned = st->owned;
+    out->in_hand = g_backend->in_hand(weapon);
+    out->ammo = st->ammo;
+    out->max_ammo = g_registry.max_ammo(weapon);
+    out->xp = st->xp;
+    out->level = st->level;
+    return ORW_OK;
+}
+
+int32_t svc_grant_and_equip(uint32_t weapon) {
+    if (!g_registry.valid(weapon)) return ORW_E_INVALID;
+    if (!g_verified) return ORW_E_UNAVAILABLE;
+    if (!g_registry.state(weapon)->owned) {
+        const orw::Result g = g_registry.grant(weapon);
+        log("grant " + g_registry.def(weapon)->id + " (asked by its mod): " + orw::to_string(g));
+    }
+    // As the menu's rows: carried out at the next tick.
+    g_menu_want = weapon;
+    g_menu_request = true;
+    return ORW_OK;
+}
+
+int32_t svc_set_model_placement(uint32_t weapon, float scale, const float offset[3], const float rotation[3]) {
+    if (!g_registry.valid(weapon) || offset == nullptr || rotation == nullptr) return ORW_E_INVALID;
+    return to_orw(g_registry.set_model_placement(weapon, scale > 0.0f ? scale : 1.0f, offset, rotation));
+}
+
+orw_service_v1 make_service() {
+    orw_service_v1 s{};
+    s.size = sizeof s;
+    s.register_weapon = svc_register;
+    s.shoot = svc_shoot;
+    s.post_hit = svc_post_hit;
+    s.model_frame = svc_model_frame;
+    s.info = svc_info;
+    s.grant_and_equip = svc_grant_and_equip;
+    s.set_model_placement = svc_set_model_placement;
+    return s;
+}
+
+// Each tick: the fire button to the trigger of a custom-fire weapon in hand.
+void run_triggers() {
+    const bool held = g_fire_held;
+    const bool pressed = held && !g_fire_was_held;
+    g_fire_was_held = held;
+    const orw::Handle h = g_registry.active();
+    if (h == orw::kNoWeapon || h > g_clients.size() || !g_clients[h - 1].trigger) return;
+    if (!(g_registry.def(h)->flags & orw::kFlagCustomFire) || !g_backend->in_hand(h)) return;
+    const orw::WeaponState* st = g_registry.state(h);
+    orw_trigger t{};
+    t.size = sizeof t;
+    t.weapon = h;
+    t.held = held;
+    t.pressed = pressed;
+    t.ammo = st->ammo;
+    t.level = st->level;
+    t.ready = g_registry.can_fire(h) == orw::Result::Ok;
+    t.tick_seconds = g_disc->tick_seconds;
+    g_clients[h - 1].trigger(g_clients[h - 1].user, &t);
+}
+
 void on_tick() {
+    if (!g_registry.closed()) {
+        g_registry.close();
+        log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
+    }
     g_registry.tick(g_disc->tick_seconds);
     if (!g_backend->ready()) return;
     read_menu_requests();
     g_backend->tick(g_registry);
+    run_triggers();
     make_hud_snapshot();
     store_save_data();
 }
@@ -561,6 +720,7 @@ void on_tick() {
 void on_pad(int port, std::uint8_t* report, int size) {
     if (port != 0 || size < 12) return;
     const std::uint16_t buttons = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
+    g_fire_held = !(buttons & kPadCircle);
 
     // Hold fire up while the custom weapon in hand is cooling down or out of ammo.
     if (g_backend->fire_blocked(g_registry)) {
@@ -608,13 +768,11 @@ void load(openrac::Mod& mod) {
 
     g_debug_grant = mod.setting<bool>("debug_grant");
     g_hud = mod.setting<bool>("hud");
-    apply_model_placement();
     apply_hide_mode();
     if (mod.has_settings_set()) {
         mod.on_settings([] {
             g_hud = g_mod->setting<bool>("hud");
             g_debug_grant = g_mod->setting<bool>("debug_grant");
-            apply_model_placement();
             apply_hide_mode();
         });
     }
@@ -695,13 +853,14 @@ void load(openrac::Mod& mod) {
     } else {
         log("this OpenRAC keeps no mod save data: custom weapon state lasts until the game closes");
     }
+    // Other mods register in their on_mods_loaded, which may run after this mod's: registration
+    // closes at the game's first tick instead.
     if (mod.has_services()) {
-        mod.on_mods_loaded([] {
-            g_registry.close();
-            log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
-        });
+        static const orw_service_v1 service = make_service();
+        log(std::string("service ") + ORW_SERVICE_NAME + " v1: " +
+            (mod.provide("registry", ORW_SERVICE_VERSION, service) ? "offered" : "refused"));
     } else {
-        g_registry.close();
+        log("this OpenRAC carries no services between mods: only the test weapons");
     }
 
     if (verified) {
@@ -715,4 +874,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.6.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.7.0", load)

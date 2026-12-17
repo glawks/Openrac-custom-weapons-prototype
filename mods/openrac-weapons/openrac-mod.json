@@ -2,9 +2,9 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": "glawks",
-  "description": "Prototype of the custom weapon framework, Phase 4b: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod, and a test weapon holding the RaC1 Blaster's model (copied at load from your own prepared RaC1 data, never shipped). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts the test weapons in hand.",
+  "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
   "api": "1.42",
   "multiplayer": "solo",
@@ -43,7 +43,7 @@
     {
       "key": "hide_mode",
       "multiplayer": "own",
-      "name": "Hide the held Lancer by",
+      "name": "Hide the held stock weapon by",
       "type": "choice",
       "default": "both",
       "choices": [
@@ -64,8 +64,8 @@
           "name": "Not hidden"
         }
       ],
-      "section": "Test Blaster model (tuning)",
-      "description": "Test setting (0.5.4): how the game's held Lancer is hidden under the Blaster model, to find which one stops kills giving XP."
+      "section": "Models in hand",
+      "description": "How the stock weapon in hand is hidden under a custom weapon's own model. Only both together hide it (phase 4b testing)."
     },
     {
       "key": "log_hits",
@@ -75,90 +75,6 @@
       "default": false,
       "section": "Hit probe (phase 4c)",
       "description": "Logs the first 200 hits the game posts with an attacker (mask, damage, attacker), to see what the Lancer's hits look like. Takes the game's hit callback, which only one mod can have: leave off when another mod needs it. Applies at the next start."
-    },
-    {
-      "key": "blaster_scale",
-      "multiplayer": "own",
-      "name": "Blaster model scale",
-      "type": "float",
-      "default": 0.1458,
-      "min": 0.01,
-      "max": 2.0,
-      "step": 0.005,
-      "section": "Test Blaster model (tuning)",
-      "description": "Size of the RaC1 Blaster model in the hand."
-    },
-    {
-      "key": "blaster_x",
-      "multiplayer": "own",
-      "name": "Blaster model offset x",
-      "type": "float",
-      "default": 0.0,
-      "min": -2.0,
-      "max": 2.0,
-      "step": 0.01,
-      "section": "Test Blaster model (tuning)",
-      "description": "Moves the model along the hand's x axis (game units)."
-    },
-    {
-      "key": "blaster_y",
-      "multiplayer": "own",
-      "name": "Blaster model offset y",
-      "type": "float",
-      "default": 0.0,
-      "min": -2.0,
-      "max": 2.0,
-      "step": 0.01,
-      "section": "Test Blaster model (tuning)",
-      "description": "Moves the model along the hand's y axis (game units)."
-    },
-    {
-      "key": "blaster_z",
-      "multiplayer": "own",
-      "name": "Blaster model offset z",
-      "type": "float",
-      "default": 0.0,
-      "min": -2.0,
-      "max": 2.0,
-      "step": 0.01,
-      "section": "Test Blaster model (tuning)",
-      "description": "Moves the model along the hand's z axis (game units)."
-    },
-    {
-      "key": "blaster_rot_x",
-      "multiplayer": "own",
-      "name": "Blaster model rotation x",
-      "type": "float",
-      "default": 0.0,
-      "min": -180.0,
-      "max": 180.0,
-      "step": 5.0,
-      "section": "Test Blaster model (tuning)",
-      "description": "Turns the model about the hand's x axis (degrees)."
-    },
-    {
-      "key": "blaster_rot_y",
-      "multiplayer": "own",
-      "name": "Blaster model rotation y",
-      "type": "float",
-      "default": 0.0,
-      "min": -180.0,
-      "max": 180.0,
-      "step": 5.0,
-      "section": "Test Blaster model (tuning)",
-      "description": "Turns the model about the hand's y axis (degrees)."
-    },
-    {
-      "key": "blaster_rot_z",
-      "multiplayer": "own",
-      "name": "Blaster model rotation z",
-      "type": "float",
-      "default": 0.0,
-      "min": -180.0,
-      "max": 180.0,
-      "step": 5.0,
-      "section": "Test Blaster model (tuning)",
-      "description": "Turns the model about the hand's z axis (degrees)."
     }
   ],
   "reads_games": [

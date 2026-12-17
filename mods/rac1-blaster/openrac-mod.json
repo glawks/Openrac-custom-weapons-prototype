@@ -1,0 +1,170 @@
+{
+  "format": 2,
+  "id": "rac1-blaster",
+  "name": "RaC1 Blaster (custom weapon test)",
+  "version": "0.1.0",
+  "author": "glawks",
+  "description": "Phase 4c test: the Blaster from the first Ratchet & Clank as a custom weapon of openrac-weapons, with its own model (copied from your own prepared RaC1 data, never shipped), its own shots, auto-aim and damage, and its own ammo, XP and levels. Needs openrac-weapons 0.7.0 or later. Put it in hand from the RaC1 Blaster tab in OpenRAC's menu.",
+  "license": "GPL-3.0-or-later",
+  "api": "1.42",
+  "multiplayer": "solo",
+  "games": {
+    "rac2": [
+      "ntsc",
+      "pal",
+      "ntsc2"
+    ]
+  },
+  "requires": [
+    {
+      "id": "openrac-weapons",
+      "version": ">=0.7.0"
+    }
+  ],
+  "settings": [
+    {
+      "key": "damage",
+      "multiplayer": "own",
+      "name": "Damage a shot",
+      "type": "float",
+      "default": 0.35,
+      "min": 0.01,
+      "max": 20.0,
+      "step": 0.01,
+      "section": "Shots (tuning)",
+      "description": "Damage of one shot at level 1 (level 2 x1.5, level 3 x2). One small Going Commando enemy takes about 1."
+    },
+    {
+      "key": "speed",
+      "multiplayer": "own",
+      "name": "Shot speed",
+      "type": "float",
+      "default": 40.0,
+      "min": 5.0,
+      "max": 200.0,
+      "step": 1.0,
+      "section": "Shots (tuning)",
+      "description": "Game units a second (RaC1's Blaster: 40)."
+    },
+    {
+      "key": "range",
+      "multiplayer": "own",
+      "name": "Shot range",
+      "type": "float",
+      "default": 23.0,
+      "min": 5.0,
+      "max": 100.0,
+      "step": 1.0,
+      "section": "Shots (tuning)",
+      "description": "How far a shot flies, game units (RaC1's: about 23)."
+    },
+    {
+      "key": "aim_range",
+      "multiplayer": "own",
+      "name": "Auto-aim range",
+      "type": "float",
+      "default": 20.0,
+      "min": 0.0,
+      "max": 60.0,
+      "step": 1.0,
+      "section": "Shots (tuning)",
+      "description": "Enemies nearer than this can be aimed at (RaC1's: 20). 0 turns auto-aim off."
+    },
+    {
+      "key": "aim_cone",
+      "multiplayer": "own",
+      "name": "Auto-aim cone",
+      "type": "float",
+      "default": 30.0,
+      "min": 0.0,
+      "max": 90.0,
+      "step": 1.0,
+      "section": "Shots (tuning)",
+      "description": "Degrees either side of where Ratchet faces."
+    },
+    {
+      "key": "model_scale",
+      "multiplayer": "own",
+      "name": "Model scale",
+      "type": "float",
+      "default": 0.1458,
+      "min": 0.01,
+      "max": 2.0,
+      "step": 0.005,
+      "section": "Model in hand (tuning)",
+      "description": "Size of the RaC1 Blaster model in the hand."
+    },
+    {
+      "key": "model_x",
+      "multiplayer": "own",
+      "name": "Model offset x",
+      "type": "float",
+      "default": 0.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.01,
+      "section": "Model in hand (tuning)",
+      "description": "Moves the model along the hand's x axis (game units)."
+    },
+    {
+      "key": "model_y",
+      "multiplayer": "own",
+      "name": "Model offset y",
+      "type": "float",
+      "default": 0.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.01,
+      "section": "Model in hand (tuning)",
+      "description": "Moves the model along the hand's y axis (game units)."
+    },
+    {
+      "key": "model_z",
+      "multiplayer": "own",
+      "name": "Model offset z",
+      "type": "float",
+      "default": 0.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.01,
+      "section": "Model in hand (tuning)",
+      "description": "Moves the model along the hand's z axis (game units)."
+    },
+    {
+      "key": "model_rot_x",
+      "multiplayer": "own",
+      "name": "Model rotation x",
+      "type": "float",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 5.0,
+      "section": "Model in hand (tuning)",
+      "description": "Turns the model about the hand's x axis (degrees)."
+    },
+    {
+      "key": "model_rot_y",
+      "multiplayer": "own",
+      "name": "Model rotation y",
+      "type": "float",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 5.0,
+      "section": "Model in hand (tuning)",
+      "description": "Turns the model about the hand's y axis (degrees)."
+    },
+    {
+      "key": "model_rot_z",
+      "multiplayer": "own",
+      "name": "Model rotation z",
+      "type": "float",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 5.0,
+      "section": "Model in hand (tuning)",
+      "description": "Turns the model about the hand's z axis (degrees)."
+    }
+  ]
+}

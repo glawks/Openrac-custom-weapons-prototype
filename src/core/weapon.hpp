@@ -42,6 +42,7 @@ enum WeaponFlags : std::uint32_t {
     kFlagNone = 0,
     kFlagStartsOwned = 1u << 0,      // owned from a new game, without a grant
     kFlagDryFire = 1u << 1,          // selectable with no ammo left
+    kFlagCustomFire = 1u << 2,       // fires its own shots (its mod's trigger), never the look's
 };
 
 // What a mod registers. Copied by the registry; the mod's strings need not outlive the call.

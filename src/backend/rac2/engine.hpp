@@ -61,6 +61,12 @@ public:
     // Fixes the prop to the hero's hand attach point, times `offset` (4 by 4, column-major).
     virtual bool prop_attach_hand(int prop, const float offset[16]) = 0;
     virtual void prop_hide(int prop, bool hidden) = 0;
+    // Where the prop was drawn last (4 by 4, column-major, model to world); false if not known.
+    virtual bool prop_frame(int prop, float out[16]) const {
+        (void)prop;
+        (void)out;
+        return false;
+    }
     // Hides (or shows again) the game's held moby.
     virtual bool hide_held(bool hidden) = 0;
 

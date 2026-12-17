@@ -196,10 +196,10 @@ struct Fixture {
     ProxyBackend backend{game, true, "test"};
     Handle a = kNoWeapon, b = kNoWeapon;
 
-    Fixture() {
+    explicit Fixture(bool close_now = true) {
         reg.register_weapon("orw-test", def_a(), &a);
         reg.register_weapon("orw-test", def_b(), &b);
-        reg.close();
+        if (close_now) reg.close();
         reg.grant(a);
         reg.grant(b);
     }
@@ -573,6 +573,38 @@ void test_unwatched_kill_is_only_logged() {
     CHECK(f.reg.state(f.a)->xp == 0);
 }
 
+// Phase 4c: a weapon that fires its own shots never lets the look's weapon fire, and its mod's
+// shots take ammo through the registry only while it is in hand.
+void test_custom_fire_weapon() {
+    Fixture f(false);
+    orw::WeaponDef d;
+    d.id = "orw-test/custom";
+    d.name = "Custom";
+    d.presentation = ProxyBackend::look(30);
+    d.max_ammo = 10;
+    d.starting_ammo = 10;
+    d.cooldown_seconds = 0.5f;
+    d.flags = orw::kFlagCustomFire;
+    orw::Handle c = orw::kNoWeapon;
+    CHECK(f.reg.register_weapon("orw-test", d, &c) == orw::Result::Ok);
+    f.reg.close();
+    f.reg.grant(c);
+    f.tick();
+    CHECK(f.backend.custom_shot(f.reg, c) == orw::Result::NotAvailable);  // not in hand
+    f.backend.request_hand(f.reg, c);
+    f.tick();
+    f.tick();
+    CHECK(f.backend.in_hand(c));
+    CHECK(f.backend.fire_blocked(f.reg));  // ammo and no cooldown, still blocked: custom fire
+    CHECK(f.backend.custom_shot(f.reg, c) == orw::Result::Ok);
+    CHECK(f.reg.state(c)->ammo == 9);
+    CHECK(f.game.ammo(kProxy) == 9);
+    CHECK(f.backend.custom_shot(f.reg, c) == orw::Result::Cooldown);
+    float frame[16];
+    CHECK(!f.backend.model_frame(c, frame));  // no model
+    CHECK(!f.backend.in_hand(f.a));
+}
+
 void test_thrown_bomb_credits_its_weapon_after_a_switch() {
     Fixture f;
     f.game.set_xp(42, 500);
@@ -832,6 +864,7 @@ int main() {
     test_release_and_level_up();
     test_lancer_look_kills_credit_the_custom_weapon();
     test_unwatched_kill_is_only_logged();
+    test_custom_fire_weapon();
     test_thrown_bomb_credits_its_weapon_after_a_switch();
     test_real_and_custom_bombs_together();
     test_proxy_xp_with_nothing_bound_is_dropped();

@@ -87,6 +87,13 @@ public:
     void shot_fired(const Registry& registry, int item, std::uint32_t key, bool has_moby);
     void shot_ended(const Registry& registry, std::uint32_t key, int item, int reason);
 
+    // Phase 4c, a weapon with kFlagCustomFire: whether `h` is the one in hand now (bound, the
+    // proxy in hand, no switch running), the shot its mod fires (ammo and cooldown through the
+    // registry, the game's count kept in step), and where its model was drawn last.
+    bool in_hand(Handle h) const;
+    Result custom_shot(Registry& registry, Handle h);
+    bool model_frame(Handle h, float out[16]) const;
+
     // How many shots are being followed (for the test UI and tests).
     std::size_t shots_in_flight() const;
     // on_pad: whether to hold the fire button up (the proxy is in hand and its weapon cannot fire).

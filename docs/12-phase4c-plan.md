@@ -1,6 +1,6 @@
 # Phase 4c plan: the Blaster's own fire
 
-Status: **approved 16 Dec 2026** (start with the probe). Step 4c-1 built as 0.6.0 (docs/13).
+Status: **approved 16 Dec 2026** (start with the probe). Step 4c-1 passed (0.6.0, docs/13). Steps 4c-2 and 4c-3 built: openrac-weapons 0.7.0 and rac1-blaster 0.1.0 (docs/14). Sounds deferred.
 
 Phase 4b passed on NTSC-U (docs/11). The Test Blaster has the RaC1 Blaster model, hides the
 Lancer, and earns its own XP. However, it still fires the Lancer's shots, sound and damage.

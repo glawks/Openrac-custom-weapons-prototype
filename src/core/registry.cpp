@@ -130,7 +130,7 @@ Result Registry::validate(std::string_view caller_mod, const WeaponDef& d) {
     if (!std::isfinite(d.cooldown_seconds) || d.cooldown_seconds < 0.0f || d.cooldown_seconds > kMaxCooldown) {
         return Result::InvalidField;
     }
-    if (d.flags & ~(kFlagStartsOwned | kFlagDryFire)) return Result::InvalidField;
+    if (d.flags & ~(kFlagStartsOwned | kFlagDryFire | kFlagCustomFire)) return Result::InvalidField;
     // Experience.
     const std::size_t levels = d.level_xp.size() + 1;
     if (levels > kMaxLevels) return Result::InvalidField;
