@@ -90,6 +90,8 @@ public:
     int quick_slot(int slot) const override { return m_quick[slot]; }
     void set_quick_slot(int slot, int id) override { m_quick[slot] = id; }
     std::array<int, 8> m_quick{};
+    int wheel_selection() const override { return m_wheel; }
+    int m_wheel = -1;
     std::int32_t xp(int id) const override { return m_xp[id]; }
     void set_xp(int id, std::int32_t x) override { m_xp[id] = x; }
     int equip(int id) override {
@@ -613,23 +615,58 @@ void test_quick_select_slot() {
     f.backend.set_quick_select(true);
     f.game.m_quick = {24, 0, 22, 0, 0, 0, 0, 0};
     f.tick();
-    f.backend.sync_quick_select();
+    f.backend.sync_quick_select(f.reg);
     CHECK(f.backend.quick_slot_of_proxy() == -1);  // nothing bound: never in a slot
     f.backend.request_hand(f.reg, f.a);
     f.tick();
     f.tick();
-    f.backend.sync_quick_select();
+    f.backend.sync_quick_select(f.reg);
     CHECK(f.game.m_quick[1] == kProxy);  // the first empty slot
     CHECK(f.game.m_quick[0] == 24 && f.game.m_quick[2] == 22);
-    f.backend.sync_quick_select();
+    f.backend.sync_quick_select(f.reg);
     CHECK(f.game.m_quick[3] == 0);  // only once
     f.backend.before_game_save(f.reg);
     CHECK(f.game.m_quick[1] == 0);  // out of the save
     f.backend.after_game_save(f.reg);
     CHECK(f.game.m_quick[1] == kProxy);
     f.backend.set_quick_select(false);
-    f.backend.sync_quick_select();
+    f.backend.sync_quick_select(f.reg);
     CHECK(f.backend.quick_slot_of_proxy() == -1);
+}
+
+void test_quick_select_per_slot() {
+    Fixture f;
+    f.backend.set_quick_select(true);
+    f.game.m_quick = {24, 0, 22, 0, 0, 0, 0, 0};
+    f.tick();
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.tick();
+    f.backend.sync_quick_select(f.reg);
+    f.backend.request_hand(f.reg, f.b);
+    for (int i = 0; i < 4; ++i) f.tick();
+    f.backend.sync_quick_select(f.reg);
+    CHECK(f.backend.quick_weapon(1) == f.a);
+    CHECK(f.backend.quick_weapon(3) == f.b);
+    CHECK(f.game.m_quick[3] == kProxy);
+    // The player picks a stock weapon, then A's slot: A is bound before the game equips 33.
+    f.game.m_hand = 24;
+    f.tick();
+    CHECK(f.reg.active() == orw::kNoWeapon);
+    f.game.m_wheel = 1;
+    CHECK(f.backend.on_game_equip(f.reg, kProxy));
+    CHECK(f.backend.bound() == f.a);
+    f.game.m_hand = kProxy;
+    f.tick();
+    CHECK(f.reg.active() == f.a);
+    // From A in hand to B's slot: the backend switches itself.
+    f.game.m_wheel = 3;
+    CHECK(!f.backend.on_game_equip(f.reg, kProxy));
+    // A stock weapon's equip is left alone; the player clearing a slot forgets it.
+    CHECK(f.backend.on_game_equip(f.reg, 22));
+    f.game.m_quick[1] = 0;
+    f.backend.sync_quick_select(f.reg);
+    CHECK(f.backend.quick_weapon(1) == orw::kNoWeapon);
 }
 
 void test_thrown_bomb_credits_its_weapon_after_a_switch() {
@@ -893,6 +930,7 @@ int main() {
     test_unwatched_kill_is_only_logged();
     test_custom_fire_weapon();
     test_quick_select_slot();
+    test_quick_select_per_slot();
     test_thrown_bomb_credits_its_weapon_after_a_switch();
     test_real_and_custom_bombs_together();
     test_proxy_xp_with_nothing_bound_is_dropped();

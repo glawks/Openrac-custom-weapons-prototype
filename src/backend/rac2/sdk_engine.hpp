@@ -70,6 +70,11 @@ public:
     void set_quick_slot(int slot, int id) override {
         mem().write<std::int32_t>(m_disc.quick_select + 4 * u(slot), id);
     }
+    // kWheelClosedSelection (EQS, USA v1.01 only so far): the slot the wheel closed on.
+    int wheel_selection() const override {
+        if (std::string(m_disc.version) != "ntsc") return -1;
+        return mem().read<std::int32_t>(0x001B1900u);
+    }
     int equip_slot(int slot) const override {
         return mem().read<std::int32_t>(m_disc.equip_slots + 4 * u(slot));
     }

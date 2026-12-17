@@ -413,6 +413,8 @@ void ProxyBackend::reset() {
     m_phase = Phase::Idle;
     m_level = -100;
     m_shots.clear();
+    m_quick_weapon.fill(kNoWeapon);
+    m_quick_given.clear();
     drop_model();
     logf("reset for a new game or a loaded save");
 }
@@ -627,25 +629,65 @@ int ProxyBackend::quick_slot_of_proxy() const {
     return -1;
 }
 
-void ProxyBackend::sync_quick_select() {
+void ProxyBackend::sync_quick_select(const Registry& registry) {
     if (!m_enabled || m_in_save) return;
     if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
-    const bool want = m_quick_on && m_bound != kNoWeapon && m_engine.owned(kProxyId);
-    const int at = quick_slot_of_proxy();
-    if (want && at < 0) {
-        for (int i = 0; i < Engine::kQuickSlots; ++i) {
-            if (m_engine.quick_slot(i) == 0) {
-                m_engine.set_quick_slot(i, kProxyId);
-                logf("quick select: %d put in slot %d", kProxyId, i);
-                return;
-            }
+    bool bound_has_slot = false;
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        const Handle h = m_quick_weapon[i];
+        const int id = m_engine.quick_slot(i);
+        if (h == kNoWeapon) {
+            // A proxy slot nobody assigned (or a weapon switched off): it may not stay.
+            if (id == kProxyId && m_bound == kNoWeapon) m_engine.set_quick_slot(i, 0);
+            continue;
         }
-    } else if (!want && at >= 0) {
-        for (int i = 0; i < Engine::kQuickSlots; ++i) {
-            if (m_engine.quick_slot(i) == kProxyId) m_engine.set_quick_slot(i, 0);
+        if (id != kProxyId || !m_quick_on || !registry.valid(h) || !registry.state(h)->owned) {
+            // The player put something else there, or the weapon is gone.
+            if (id == kProxyId) m_engine.set_quick_slot(i, 0);
+            logf("quick select: slot %d forgets %s", i, registry.valid(h) ? registry.def(h)->id.c_str() : "?");
+            m_quick_weapon[i] = kNoWeapon;
+            continue;
         }
-        logf("quick select: %d taken out of slot %d", kProxyId, at);
+        if (h == m_bound) bound_has_slot = true;
     }
+    // A weapon gets a slot by itself once (a save load starts again), so a slot the player
+    // clears stays clear.
+    if (m_bound != kNoWeapon && m_quick_given.size() <= m_bound) m_quick_given.resize(m_bound + 1, 0);
+    if (bound_has_slot) m_quick_given[m_bound] = 1;
+    if (!m_quick_on || m_bound == kNoWeapon || m_quick_given[m_bound] || !m_engine.owned(kProxyId)) return;
+    m_quick_given[m_bound] = 1;
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        if (m_engine.quick_slot(i) == 0) {
+            m_engine.set_quick_slot(i, kProxyId);
+            m_quick_weapon[i] = m_bound;
+            logf("quick select: %s put in slot %d", registry.def(m_bound)->id.c_str(), i);
+            return;
+        }
+    }
+}
+
+bool ProxyBackend::on_game_equip(Registry& registry, int id) {
+    if (!m_enabled || id != kProxyId) return true;
+    const int sel = m_engine.wheel_selection();
+    Handle h = kNoWeapon;
+    if (sel >= 0 && sel < Engine::kQuickSlots && m_engine.quick_slot(sel) == kProxyId) h = m_quick_weapon[sel];
+    if (h == kNoWeapon) h = m_bound;
+    logf("game equips %d (wheel slot %d): %s", kProxyId, sel, h != kNoWeapon ? registry.def(h)->id.c_str() : "nothing bound");
+    if (h == kNoWeapon || !registry.state(h)->owned || !registry.state(h)->available) {
+        logf("game equip of %d refused: no custom weapon to show", kProxyId);
+        return false;
+    }
+    if (m_engine.hand() == kProxyId) {
+        if (h == m_bound && m_bound_look == registry.presentation(h)) return true;
+        request_hand(registry, h);  // another custom weapon: through the wrench
+        return false;
+    }
+    if (h != m_bound || m_bound_look != registry.presentation(h)) prepare_row(registry, h);
+    registry.set_active(kNoWeapon);  // the tick sees the proxy enter and makes h active
+    m_want = kNoWeapon;
+    m_restore = kNoWeapon;
+    m_phase = Phase::Idle;
+    return true;
 }
 
 void ProxyBackend::after_game_save(Registry& registry) {

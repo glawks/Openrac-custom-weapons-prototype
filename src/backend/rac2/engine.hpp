@@ -80,6 +80,8 @@ public:
         return 0;
     }
     virtual void set_quick_slot(int slot, int id) { (void)slot, (void)id; }
+    // The quick select slot the wheel last closed on (0..7), -1 when not known on this disc.
+    virtual int wheel_selection() const { return -1; }
     // Hides (or shows again) the game's held moby.
     virtual bool hide_held(bool hidden) = 0;
 

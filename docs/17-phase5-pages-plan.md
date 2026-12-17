@@ -1,6 +1,6 @@
 # 17. Phase 5 plan: custom weapon pages in quick select (draft)
 
-Status: step 1 built 17 Dec 2026 (openrac-weapons 0.9.0). Later steps need approval.
+Status: step 1 passed; step 2a built 17 Dec 2026 (openrac-weapons 0.10.0). Later steps need approval.
 
 Idea (user): do what Expanded Quick Select does, but for custom weapons. The
 framework copies EQS's technique; it never depends on EQS or changes it.
@@ -56,3 +56,22 @@ borrowed id, the slot shows and equips whichever custom weapon was put in hand
 last: after putting the Test Rifle (Lancer look) in hand from the menu, the slot
 turned into the Lancer icon and brought out the Test Rifle. Step 2 fixes this:
 each slot remembers its own weapon and the framework binds that one on commit.
+
+## Step 2a (0.10.0): each slot remembers its weapon
+
+- Each custom weapon put in hand from the menu takes the first empty slot,
+  once. That slot keeps meaning that weapon (`m_quick_weapon`).
+- The framework now hooks the game's own `Item_Equip`. When the game equips 33,
+  it reads the slot the wheel closed on (0x1B1900, EQS's kWheelClosedSelection,
+  NTSC-U v1.01 only) and binds that slot's weapon first. From one custom weapon
+  to another it switches through the wrench itself.
+- If nothing can be bound, the game's equip of 33 is refused (33's own row is a
+  cut weapon with no code).
+- A slot the player clears or overwrites is forgotten. Slots are still emptied
+  around saves and lost on reload (saving them is step 2b, with the pages).
+- Icons: every 33 slot still shows the last bound weapon's look (step 4).
+
+Test: put the Blaster in hand from the menu, then the Test Rifle. Two slots now
+hold 33. Pick a stock weapon, then each slot: each brings its own weapon. Also
+go straight from the Blaster's slot to the Test Rifle's. Log lines:
+`quick select: <id> put in slot N`, `game equips 33 (wheel slot N): <id>`.

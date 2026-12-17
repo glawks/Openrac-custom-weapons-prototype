@@ -718,7 +718,7 @@ void on_tick() {
     if (!g_backend->ready()) return;
     read_menu_requests();
     g_backend->tick(g_registry);
-    g_backend->sync_quick_select();
+    g_backend->sync_quick_select(g_registry);
     run_triggers();
     make_hud_snapshot();
     store_save_data();
@@ -788,7 +788,12 @@ void load(openrac::Mod& mod) {
 
     namespace h = openrac::rac2;
     // Taken for its original: the backend equips through it (SdkEngine::equip).
-    mod.hook<h::Item_Equip>([](auto original, std::int32_t id) { return original(id); });
+    // The game's own equips (the backend's go straight to the original): phase 5 binds the weapon
+    // of the quick select slot first.
+    mod.hook<h::Item_Equip>([](auto original, std::int32_t id) {
+        if (g_backend && g_backend->ready() && !g_backend->on_game_equip(g_registry, id)) return 0;
+        return original(id);
+    });
     mod.hook<h::Weapon_TakeAmmo>([](auto original, std::int32_t item, std::int32_t amount) {
         g_backend->before_take_ammo(g_registry, item);
         const std::int32_t result = original(item, amount);
@@ -883,4 +888,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.9.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.10.0", load)
