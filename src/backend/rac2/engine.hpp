@@ -82,6 +82,10 @@ public:
     virtual void set_quick_slot(int slot, int id) { (void)slot, (void)id; }
     // The quick select slot the wheel last closed on (0..7), -1 when not known on this disc.
     virtual int wheel_selection() const { return -1; }
+    // The item held before the one in hand (D_001A7A04, saved; RACRL's session.h swaps it too),
+    // -1 when not known on this disc.
+    virtual int last_held() const { return -1; }
+    virtual void set_last_held(int id) { (void)id; }
     // Hides (or shows again) the game's held moby.
     virtual bool hide_held(bool hidden) = 0;
 

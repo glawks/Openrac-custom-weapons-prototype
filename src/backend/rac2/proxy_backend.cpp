@@ -609,6 +609,10 @@ void ProxyBackend::before_game_save(Registry&) {
     // weapon with no code: in-game run 2 logged a call to a missing function right then).
     m_saved_hand_slot = m_engine.equip_slot(0);
     if (m_saved_hand_slot == kProxyId) m_engine.set_equip_slot(0, kWrenchId);
+    // And the item held before it (0.10.1: a save loaded with 33 there put 33 in hand at the level
+    // start, class 2076, the missing-function error).
+    m_saved_last_held = m_engine.last_held() == kProxyId;
+    if (m_saved_last_held) m_engine.set_last_held(kWrenchId);
     // The quick select too: a save loads before anything is bound.
     m_saved_quick = 0;
     for (int i = 0; i < Engine::kQuickSlots; ++i) {
@@ -629,7 +633,7 @@ int ProxyBackend::quick_slot_of_proxy() const {
     return -1;
 }
 
-void ProxyBackend::sync_quick_select(const Registry& registry) {
+void ProxyBackend::sync_quick_select(Registry& registry) {
     if (!m_enabled || m_in_save) return;
     if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
     bool bound_has_slot = false;
@@ -649,6 +653,27 @@ void ProxyBackend::sync_quick_select(const Registry& registry) {
             continue;
         }
         if (h == m_bound) bound_has_slot = true;
+    }
+    // 0.10.1: the game's wheel does not call Item_Equip (NTSC-U run, 0.10.0), so follow the slot
+    // the wheel closed on. When it changes to a slot of a custom weapon: bind that weapon before
+    // the game makes the held moby, or, if the game has put the proxy in hand already with
+    // another weapon's row, switch to it through the wrench.
+    const int sel = m_engine.wheel_selection();
+    if (sel != m_wheel_last) {
+        if (m_wheel_last != -2) logf("wheel selection %d -> %d", m_wheel_last, sel);
+        m_wheel_last = sel;
+        const Handle h = quick_weapon(sel);
+        if (m_quick_on && h != kNoWeapon && m_engine.quick_slot(sel) == kProxyId && m_phase == Phase::Idle &&
+            registry.state(h)->owned && registry.state(h)->available &&
+            (h != m_bound || m_bound_look != registry.presentation(h))) {
+            if (m_engine.hand() == kProxyId) {
+                logf("wheel slot %d is %s: switching to it", sel, registry.def(h)->id.c_str());
+                request_hand(registry, h);
+            } else {
+                logf("wheel slot %d is %s: bound before the game equips it", sel, registry.def(h)->id.c_str());
+                prepare_row(registry, h);
+            }
+        }
     }
     // A weapon gets a slot by itself once (a save load starts again), so a slot the player
     // clears stays clear.
@@ -700,6 +725,8 @@ void ProxyBackend::after_game_save(Registry& registry) {
         if (m_saved_quick & (1u << i)) m_engine.set_quick_slot(i, kProxyId);
     }
     m_saved_quick = 0;
+    if (m_saved_last_held) m_engine.set_last_held(kProxyId);
+    m_saved_last_held = false;
     sync_ammo(registry);
 }
 

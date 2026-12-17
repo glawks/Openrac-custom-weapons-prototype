@@ -122,7 +122,7 @@ public:
     // Step 2: each slot holding the proxy remembers its own weapon (m_quick_weapon). A weapon put
     // in hand that has no slot yet takes the first empty one.
     void set_quick_select(bool on) { m_quick_on = on; }
-    void sync_quick_select(const Registry& registry);
+    void sync_quick_select(Registry& registry);
     // The game's Item_Equip, called by the game itself (quick select, the weapons menu), before the
     // original: for the proxy, binds the weapon of the slot the wheel closed on first. Returns
     // false when the original must not run (the backend switches itself, or nothing can be bound:
@@ -209,10 +209,12 @@ private:
     bool m_saved_owned = false;
     std::int32_t m_saved_ammo = 0;
     int m_saved_hand_slot = 0;
+    bool m_saved_last_held = false;
     unsigned m_saved_quick = 0;      // bit per quick select slot the save hook emptied
 
     bool m_quick_on = false;
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
+    int m_wheel_last = -2;                    // the wheel selection seen last tick
     std::vector<char> m_quick_given;          // by handle: given a slot by itself already
     bool m_in_save = false;
 };

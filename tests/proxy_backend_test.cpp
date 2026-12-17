@@ -654,7 +654,7 @@ void test_quick_select_per_slot() {
     f.tick();
     CHECK(f.reg.active() == orw::kNoWeapon);
     f.game.m_wheel = 1;
-    CHECK(f.backend.on_game_equip(f.reg, kProxy));
+    f.backend.sync_quick_select(f.reg);
     CHECK(f.backend.bound() == f.a);
     f.game.m_hand = kProxy;
     f.tick();

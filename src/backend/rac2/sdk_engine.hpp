@@ -75,6 +75,13 @@ public:
         if (std::string(m_disc.version) != "ntsc") return -1;
         return mem().read<std::int32_t>(0x001B1900u);
     }
+    int last_held() const override {
+        if (std::string(m_disc.version) != "ntsc") return -1;
+        return mem().read<std::int32_t>(0x001A7A04u);
+    }
+    void set_last_held(int id) override {
+        if (std::string(m_disc.version) == "ntsc") mem().write<std::int32_t>(0x001A7A04u, id);
+    }
     int equip_slot(int slot) const override {
         return mem().read<std::int32_t>(m_disc.equip_slots + 4 * u(slot));
     }

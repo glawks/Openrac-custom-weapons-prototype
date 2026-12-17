@@ -75,3 +75,18 @@ Test: put the Blaster in hand from the menu, then the Test Rifle. Two slots now
 hold 33. Pick a stock weapon, then each slot: each brings its own weapon. Also
 go straight from the Blaster's slot to the Test Rifle's. Log lines:
 `quick select: <id> put in slot N`, `game equips 33 (wheel slot N): <id>`.
+
+### Step 2a run 1 (0.10.0, NTSC-U): slots made, but each brings the last weapon
+
+Three slots were made correctly (3, 4, 5), but every one brought back the last
+custom weapon. The log has no `game equips 33` line: the wheel does not call
+`Item_Equip`, so the hook never saw it. 0.10.1 follows the wheel's closed
+selection (0x1B1900) each tick instead: a change to a custom slot binds that
+weapon before the game equips 33, or switches through the wrench when a custom
+weapon is already in hand. It logs `wheel selection A -> B` to check the address.
+
+The same run loaded a save at level 6 and the game put 33 in hand with class
+2076 (missing-function error). Likely cause: the save's "last held" item
+(0x1A7A04, which RACRL's session.h also swapped) was 33. 0.10.1's save hook puts
+the wrench there and restores it after (NTSC-U only). Existing saves with 33
+there will do it once more; re-save after loading.
