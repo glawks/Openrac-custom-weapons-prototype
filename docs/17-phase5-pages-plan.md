@@ -105,3 +105,14 @@ The 2076 error at load came again from the old save (made before 0.10.1).
 one custom slot to another (through the wrench). Known gap: every 33 slot shows
 the icon of the weapon bound now (step 4). The first load of the old save still
 gave the 2076 error; the reload after saving with 0.10.2 did not.
+
+## Step 2b (0.11.0): slots survive save and reload
+
+The slots' weapon ids are written after the registry's bytes in the mod's save
+data as a trailer (`[8 x (u8 len, id)] "OQS1" [u32 trailer length]`), read from
+the end so older saves still load. After a save loads, each saved slot gets 33
+back if the slot is still empty and the weapon is owned (log: `quick select:
+<id> back in slot N from the save`).
+
+Test: give the three weapons slots, save, quit to the title (or restart), load:
+the slots are there and each brings its own weapon. Icons are still step 4.

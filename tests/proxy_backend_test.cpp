@@ -662,6 +662,21 @@ void test_quick_select_per_slot() {
     // From A in hand to B's slot: the backend switches itself.
     f.game.m_wheel = 3;
     CHECK(!f.backend.on_game_equip(f.reg, kProxy));
+    // Step 2b: the ids go to the save data and come back into empty slots after a load.
+    const auto ids = f.backend.quick_ids(f.reg);
+    CHECK(ids[1] == f.reg.def(f.a)->id && ids[3] == f.reg.def(f.b)->id && ids[0].empty());
+    {
+        Fixture g;
+        g.backend.set_quick_select(true);
+        g.reg.grant(g.a);
+        g.game.m_quick = {24, 0, 22, 0, 0, 0, 0, 0};
+        g.backend.reset();
+        g.backend.restore_quick(ids);
+        g.tick();
+        g.backend.sync_quick_select(g.reg);
+        CHECK(g.game.m_quick[1] == kProxy && g.backend.quick_weapon(1) == g.a);
+        CHECK(g.game.m_quick[3] == (g.reg.state(g.b)->owned ? kProxy : 0));
+    }
     // A stock weapon's equip is left alone; the player clearing a slot forgets it.
     CHECK(f.backend.on_game_equip(f.reg, 22));
     f.game.m_quick[1] = 0;

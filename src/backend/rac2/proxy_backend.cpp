@@ -415,6 +415,7 @@ void ProxyBackend::reset() {
     m_shots.clear();
     m_quick_weapon.fill(kNoWeapon);
     m_quick_given.clear();
+    ++m_quick_rev;
     drop_model();
     logf("reset for a new game or a loaded save");
 }
@@ -626,6 +627,19 @@ void ProxyBackend::before_game_save(Registry&) {
     m_engine.set_xp(kProxyId, 0);
 }
 
+std::array<std::string, 8> ProxyBackend::quick_ids(const Registry& registry) const {
+    std::array<std::string, 8> out;
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        if (registry.valid(m_quick_weapon[i])) out[i] = registry.def(m_quick_weapon[i])->id;
+    }
+    return out;
+}
+
+void ProxyBackend::restore_quick(const std::array<std::string, 8>& ids) {
+    m_quick_restore_ids = ids;
+    m_quick_restore = true;
+}
+
 int ProxyBackend::quick_slot_of_proxy() const {
     for (int i = 0; i < Engine::kQuickSlots; ++i) {
         if (m_engine.quick_slot(i) == kProxyId) return i;
@@ -636,6 +650,18 @@ int ProxyBackend::quick_slot_of_proxy() const {
 void ProxyBackend::sync_quick_select(Registry& registry) {
     if (!m_enabled || m_in_save) return;
     if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
+    if (m_quick_restore) {
+        m_quick_restore = false;
+        for (int i = 0; i < Engine::kQuickSlots; ++i) {
+            const Handle h = registry.find(m_quick_restore_ids[i]);
+            if (h == kNoWeapon || !m_quick_on || !registry.state(h)->owned || m_engine.quick_slot(i) != 0) continue;
+            m_engine.set_quick_slot(i, kProxyId);
+            m_quick_weapon[i] = h;
+            if (m_quick_given.size() <= h) m_quick_given.resize(h + 1, 0);
+            m_quick_given[h] = 1;
+            logf("quick select: %s back in slot %d from the save", registry.def(h)->id.c_str(), i);
+        }
+    }
     bool bound_has_slot = false;
     for (int i = 0; i < Engine::kQuickSlots; ++i) {
         const Handle h = m_quick_weapon[i];
@@ -650,6 +676,7 @@ void ProxyBackend::sync_quick_select(Registry& registry) {
             if (id == kProxyId) m_engine.set_quick_slot(i, 0);
             logf("quick select: slot %d forgets %s", i, registry.valid(h) ? registry.def(h)->id.c_str() : "?");
             m_quick_weapon[i] = kNoWeapon;
+            ++m_quick_rev;
             continue;
         }
         if (h == m_bound) bound_has_slot = true;
@@ -685,6 +712,7 @@ void ProxyBackend::sync_quick_select(Registry& registry) {
         if (m_engine.quick_slot(i) == 0) {
             m_engine.set_quick_slot(i, kProxyId);
             m_quick_weapon[i] = m_bound;
+            ++m_quick_rev;
             logf("quick select: %s put in slot %d", registry.def(m_bound)->id.c_str(), i);
             return;
         }

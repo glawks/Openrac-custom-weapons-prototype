@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -269,10 +270,45 @@ void register_test_weapons() {
 }
 
 // Saves the registry into the mod's save sidecar when anything in it changed.
+// Phase 5 step 2b: the quick select slots' weapons follow the registry's bytes as a trailer,
+// [ids: 8 x (u8 length, bytes)] "OQS1" [u32 trailer length], read from the end, so a save of an
+// older version (no trailer) still loads, and the registry's own reader stops before it.
+constexpr char kQuickTag[4] = {'O', 'Q', 'S', '1'};
+std::uint32_t g_saved_quick_revision = 0xFFFFFFFFu;
+
 void store_save_data() {
-    if (g_registry.revision() == g_saved_revision) return;
+    if (g_registry.revision() == g_saved_revision && g_backend->quick_revision() == g_saved_quick_revision) return;
     g_saved_revision = g_registry.revision();
-    if (!g_mod->save_data_set(g_registry.save())) log("save_data_set refused");
+    g_saved_quick_revision = g_backend->quick_revision();
+    std::vector<std::uint8_t> data = g_registry.save();
+    const std::size_t start = data.size();
+    for (const std::string& id : g_backend->quick_ids(g_registry)) {
+        const std::size_t n = std::min<std::size_t>(id.size(), 255);
+        data.push_back(static_cast<std::uint8_t>(n));
+        data.insert(data.end(), id.begin(), id.begin() + static_cast<std::ptrdiff_t>(n));
+    }
+    data.insert(data.end(), kQuickTag, kQuickTag + 4);
+    const auto len = static_cast<std::uint32_t>(data.size() - start + 4);
+    for (int i = 0; i < 4; ++i) data.push_back(static_cast<std::uint8_t>(len >> (8 * i)));
+    if (!g_mod->save_data_set(data)) log("save_data_set refused");
+}
+
+// The quick select trailer of a save's data, if it has one.
+bool read_quick_trailer(const std::vector<std::uint8_t>& data, std::array<std::string, 8>& ids) {
+    if (data.size() < 8 || std::memcmp(data.data() + data.size() - 8, kQuickTag, 4) != 0) return false;
+    std::uint32_t len = 0;
+    for (int i = 0; i < 4; ++i) len |= static_cast<std::uint32_t>(data[data.size() - 4 + i]) << (8 * i);
+    if (len < 8 || len > data.size()) return false;
+    std::size_t at = data.size() - len;
+    const std::size_t end = data.size() - 8;
+    for (std::string& id : ids) {
+        if (at >= end) return false;
+        const std::size_t n = data[at++];
+        if (n > end - at) return false;
+        id.assign(reinterpret_cast<const char*>(data.data() + at), n);
+        at += n;
+    }
+    return at == end;
 }
 
 void bind(orw::Handle h) {
@@ -752,6 +788,12 @@ void on_game_changed() {
     }
     g_saved_revision = g_registry.revision();
     g_backend->reset();
+    std::array<std::string, 8> ids;
+    if (!data.empty() && read_quick_trailer(data, ids)) {
+        g_backend->restore_quick(ids);
+        log("quick select slots read from the save");
+    }
+    g_saved_quick_revision = g_backend->quick_revision();
 }
 
 void load(openrac::Mod& mod) {
@@ -888,4 +930,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.10.2", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.11.0", load)

@@ -128,6 +128,12 @@ public:
     // false when the original must not run (the backend switches itself, or nothing can be bound:
     // the proxy's own row is a cut weapon with no code).
     bool on_game_equip(Registry& registry, int id);
+    // Step 2b: the slots' weapons by id ("" none), for the mod's save data, and putting them back
+    // after a save loads (applied at the first tick in a level; only into empty slots, for owned
+    // weapons). quick_revision() changes whenever an assignment does.
+    std::array<std::string, 8> quick_ids(const Registry& registry) const;
+    void restore_quick(const std::array<std::string, 8>& ids);
+    std::uint32_t quick_revision() const { return m_quick_rev; }
     Handle quick_weapon(int slot) const { return slot >= 0 && slot < 8 ? m_quick_weapon[slot] : kNoWeapon; }
     // The slot holding the proxy, or -1.
     int quick_slot_of_proxy() const;
@@ -214,6 +220,9 @@ private:
 
     bool m_quick_on = false;
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
+    std::uint32_t m_quick_rev = 0;
+    bool m_quick_restore = false;
+    std::array<std::string, 8> m_quick_restore_ids{};
     int m_wheel_last = -2;                    // the wheel selection seen last tick
     std::vector<char> m_quick_given;          // by handle: given a slot by itself already
     bool m_in_save = false;
