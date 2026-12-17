@@ -90,3 +90,10 @@ The same run loaded a save at level 6 and the game put 33 in hand with class
 (0x1A7A04, which RACRL's session.h also swapped) was 33. 0.10.1's save hook puts
 the wrench there and restores it after (NTSC-U only). Existing saves with 33
 there will do it once more; re-save after loading.
+
+### Run 2 (0.10.1): still the last weapon
+
+No `wheel selection` line at all: the value never changed. 0x1B1900 is a level
+program global (RACRL's EQS-based grid.h reads its neighbours 0x1B18D0..0x1B18F8
+through `relocate_data`), and 0.10.1 read the raw address. 0.10.2 relocates it.
+The 2076 error at load came again from the old save (made before 0.10.1).

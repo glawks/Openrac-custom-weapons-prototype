@@ -73,7 +73,10 @@ public:
     // kWheelClosedSelection (EQS, USA v1.01 only so far): the slot the wheel closed on.
     int wheel_selection() const override {
         if (std::string(m_disc.version) != "ntsc") return -1;
-        return mem().read<std::int32_t>(0x001B1900u);
+        // A level program global: ask where it is now (0.10.1 read the unrelocated address, which
+        // never changed).
+        const openrac::gaddr at = m_mod.relocate(0x001B1900u);
+        return at == 0 ? -1 : mem().read<std::int32_t>(at);
     }
     int last_held() const override {
         if (std::string(m_disc.version) != "ntsc") return -1;
