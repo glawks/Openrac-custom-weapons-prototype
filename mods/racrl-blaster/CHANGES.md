@@ -31,6 +31,10 @@ LICENSE, `notices/` and SPDX headers are kept. Below is every change.
   (`binding_for`, `primary`, `ITEM` = 33, `registry`), the trigger callback
   that gives the fire button state, and the framework's ammo, XP and level.
 - `CMakeLists.txt`, `CHANGES.md`.
+- `src/local_files.h` and `tools/embed_local.py` (0.1.2): `local/falloff.glb`
+  and `.png` as bytes, written into the mod folder at load, because the SDK
+  packager leaves `local/` out of the archive (0.1.0 and 0.1.1 drew no bolts).
+- `LICENSE-THIRD-PARTY.txt` (0.1.2): `notices/` joined, so the archive has it.
 
 ## Changed
 

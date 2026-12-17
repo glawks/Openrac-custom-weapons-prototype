@@ -1,12 +1,12 @@
 # 16. RACRL Blaster on the framework: test steps
 
-Build: `racrl-blaster` 0.1.1 with `openrac-weapons` 0.8.0 (unchanged). Plan in
+Build: `racrl-blaster` 0.1.2 with `openrac-weapons` 0.8.0 (unchanged). Plan in
 [15-racrl-port-plan.md](15-racrl-port-plan.md); every change to RACRL's code is
 in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
 
 ## Setup (NTSC-U, Windows)
 
-1. Pull, run `build.cmd`. `dist\` now has `racrl-blaster-0.1.1-windows-x86_64.zip`
+1. Pull, run `build.cmd`. `dist\` now has `racrl-blaster-0.1.2-windows-x86_64.zip`
    (our own `rac1-blaster` is no longer packaged).
 2. In the launcher: add the racrl-blaster zip. Enable `openrac-weapons` and
    `racrl-blaster`. **Disable** `rac1-blaster` (ours) and RACRL's original
@@ -45,3 +45,10 @@ in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
 - 0.1.0, NTSC-U: not loaded, "Cannot create or verify model cache". 0.1.1 takes
   its folder from the port's `plugins_folder` instead of the DLL's path, makes
   `local/` if needed and logs the Windows error for a cache file.
+- 0.1.1, NTSC-U (Oozla): loads, registers (handle 3, id 33, look 42), in hand
+  with class 3299, fires ("First Blaster shot. Item 33"), hits land, but the
+  bolts and sparks are invisible. Cause: the SDK packager only takes the
+  manifest, library and README/LICENSE files, so `local/falloff.glb` was not in
+  the archive and every billboard prop failed. 0.1.2 writes it out at load.
+  The 7 `death:` lines in that run all say record item 0 with no XP: to check
+  whether they were crates or enemies.

@@ -10,10 +10,6 @@ if(MSVC)
   # Its C is written for clang: keep MSVC's level-1 warnings only.
   target_compile_options(racrl_blaster PRIVATE /W1)
 endif()
-get_target_property(racrl_package racrl_blaster OPENRAC_MOD_PACKAGE_DIR)
-# The falloff billboard and the third-party notices go in the archive beside the manifest.
-add_custom_command(TARGET racrl_blaster POST_BUILD
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/local" "${racrl_package}/local"
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/notices" "${racrl_package}/notices"
-  COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/CHANGES.md" "${racrl_package}/CHANGES.md"
-  VERBATIM)
+# The packager takes only the manifest, the library and README*/LICENSE* files: the falloff
+# billboard is written out by the mod itself (src/local_files.h) and RACRL's notices travel in
+# LICENSE-THIRD-PARTY.txt.

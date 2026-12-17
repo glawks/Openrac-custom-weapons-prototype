@@ -136,7 +136,7 @@ static void frame(void *unused) {
         selected = pointing;
         b.frames = 0;
         INFO("Blaster selected=%d, ammo=%d, XP=%u, level=%u", selected, b.ammo, orw_state.xp,
-         orw_state.level + 1);
+         orw_state.level);
     }
     for (int j = 0; j < COUNT; j++)
         if (shots[j].life)
@@ -171,7 +171,7 @@ static void overlay(void *user, const openrac_overlay *o) {
         return;
     feedback(o);
 }
-OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.1")
+OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.2")
 OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api *a, openrac_mod *m) {
     self = m;
     api = a;

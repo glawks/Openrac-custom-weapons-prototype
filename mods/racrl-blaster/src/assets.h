@@ -24,6 +24,7 @@ static Wide game_root[PATH_LIMIT], plugin_root[PATH_LIMIT], path_buf[PATH_LIMIT]
 static uint8_t hud_icon[2048];
 static V barrel[30];
 #include "barrel.h"
+#include "local_files.h"
 
 static int roots(void) {
     static char src[4096];
@@ -279,6 +280,12 @@ static int prepare_assets(void) {
             fail("Cannot create or verify model cache. Check mod folder permissions or reinstall.");
             return 0;
         }
+    }
+    // Port: the billboard the bolts and sparks are drawn with (see local_files.h).
+    if (!cache_file("local/falloff.png", falloff_png, sizeof falloff_png) ||
+        !cache_file("local/falloff.glb", falloff_glb, sizeof falloff_glb)) {
+        fail("Cannot write the bolt billboard into the mod folder.");
+        return 0;
     }
     if (!prepared("iso_data/rac1/lumps/global/hud_banks/001.bin", 0, sizeof buf,
                   0xc3cf1ed584631a49ULL, buf) ||
