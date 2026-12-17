@@ -125,3 +125,14 @@ the slots looked empty until a weapon was put in hand from the menu. Cause: the
 wheel draws a slot whose item is not owned as empty, and 33 is only owned while
 something is bound; after a load nothing is. 0.11.1 binds the first slot's
 weapon (row only, nothing equipped) whenever slots hold 33 and nothing is bound.
+
+### 0.11.1: saving blocked with the Blaster in hand
+
+The save screen's Yes did nothing, only with the Blaster (a custom-fire weapon)
+in hand; with all mods off, or other weapons, saving worked. The framework held
+Circle up whenever a custom-fire weapon was in hand, menus included. 0.11.2 only
+does that (and only reports the fire button) while the game is in play.
+
+The same run's load gave no `back in slot` lines: the save's slots seem to have
+held 33 already, so the "empty slots only" restore skipped them and the sweep then
+cleared them. 0.11.2 restores over a slot that holds 33 too.

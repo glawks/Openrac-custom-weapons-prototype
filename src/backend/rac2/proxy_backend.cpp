@@ -654,7 +654,9 @@ void ProxyBackend::sync_quick_select(Registry& registry) {
         m_quick_restore = false;
         for (int i = 0; i < Engine::kQuickSlots; ++i) {
             const Handle h = registry.find(m_quick_restore_ids[i]);
-            if (h == kNoWeapon || !m_quick_on || !registry.state(h)->owned || m_engine.quick_slot(i) != 0) continue;
+            if (h == kNoWeapon || !m_quick_on || !registry.state(h)->owned) continue;
+            // Empty, or 33 already (a save that kept it): anything else is the player's.
+            if (m_engine.quick_slot(i) != 0 && m_engine.quick_slot(i) != kProxyId) continue;
             m_engine.set_quick_slot(i, kProxyId);
             m_quick_weapon[i] = h;
             if (m_quick_given.size() <= h) m_quick_given.resize(h + 1, 0);

@@ -763,10 +763,13 @@ void on_tick() {
 void on_pad(int port, std::uint8_t* report, int size) {
     if (port != 0 || size < 12) return;
     const std::uint16_t buttons = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
-    g_fire_held = !(buttons & kPadCircle);
+    // 0.11.2: only in play. In a menu Circle is the game's (the save screen's answer: 0.11.1 held
+    // it up there whenever a custom-fire weapon was in hand, and saving could not be confirmed).
+    const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
+    g_fire_held = playing && !(buttons & kPadCircle);
 
     // Hold fire up while the custom weapon in hand is cooling down or out of ammo.
-    if (g_backend->fire_blocked(g_registry)) {
+    if (playing && g_backend->fire_blocked(g_registry)) {
         const std::uint16_t released = buttons | kPadCircle;
         report[0] = static_cast<std::uint8_t>(released & 0xFF);
         report[1] = static_cast<std::uint8_t>(released >> 8);
@@ -930,4 +933,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.11.1", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.11.2", load)
