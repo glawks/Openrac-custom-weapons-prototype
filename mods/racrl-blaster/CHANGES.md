@@ -49,6 +49,9 @@ LICENSE, `notices/` and SPDX headers are kept. Below is every change.
     menu text functions; no `Save_Serialize`, `Item_Colors`,
     `Vendor_BuildList` or `Weapon_TakeAmmo` hooks. `Moby_GetHitMessage` and
     `Moby_RecordDeath` stay (kill credit). Mod id `racrl-blaster`, 0.1.0.
+- `src/assets.h` (0.1.1): finds its own folder from the port's `plugins_folder`
+  (plus `racrl-blaster`) before falling back to the DLL's path, makes
+  `local/` if missing, and logs why a cache file could not be written.
 - `src/equipment.h`: the `Weapon_TakeAmmo` guard and `isolate_button` are
   gone (the framework blocks the native spend and masks the button).
   `isolate_hand`/`release_hand` stay.

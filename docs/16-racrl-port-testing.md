@@ -1,12 +1,12 @@
 # 16. RACRL Blaster on the framework: test steps
 
-Build: `racrl-blaster` 0.1.0 with `openrac-weapons` 0.8.0 (unchanged). Plan in
+Build: `racrl-blaster` 0.1.1 with `openrac-weapons` 0.8.0 (unchanged). Plan in
 [15-racrl-port-plan.md](15-racrl-port-plan.md); every change to RACRL's code is
 in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
 
 ## Setup (NTSC-U, Windows)
 
-1. Pull, run `build.cmd`. `dist\` now has `racrl-blaster-0.1.0-windows-x86_64.zip`
+1. Pull, run `build.cmd`. `dist\` now has `racrl-blaster-0.1.1-windows-x86_64.zip`
    (our own `rac1-blaster` is no longer packaged).
 2. In the launcher: add the racrl-blaster zip. Enable `openrac-weapons` and
    `racrl-blaster`. **Disable** `rac1-blaster` (ours) and RACRL's original
@@ -41,3 +41,7 @@ in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
 ## Results
 
 (none yet)
+
+- 0.1.0, NTSC-U: not loaded, "Cannot create or verify model cache". 0.1.1 takes
+  its folder from the port's `plugins_folder` instead of the DLL's path, makes
+  `local/` if needed and logs the Windows error for a cache file.

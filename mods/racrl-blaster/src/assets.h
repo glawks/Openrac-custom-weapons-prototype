@@ -14,6 +14,7 @@ extern int WriteFile(Handle, const void *, unsigned, unsigned *, void *);
 extern unsigned GetFileSize(Handle, unsigned *);
 extern unsigned SetFilePointer(Handle, int, int *, unsigned);
 extern int CloseHandle(Handle);
+extern unsigned GetLastError(void); // Port: says why a cache file failed
 extern double strtod(const char *, char **), acos(double);
 extern void *memcpy(void *, const void *, size_t);
 #define BAD_FILE ((Handle)(intptr_t)-1)
@@ -29,6 +30,14 @@ static int roots(void) {
     if (api->game_data_dir(self, "rac1", src, sizeof src) <= 0 ||
         !MultiByteToWideChar(65001, 8, src, -1, game_root, PATH_LIMIT))
         return 0;
+    // Port: ask the port for its plugins folder first. The DLL's own path is only the
+    // fallback, since the port may load the library from somewhere else.
+    static char own[1024];
+    if (api->plugins_folder && api->plugins_folder(own, sizeof own - 32) > 0) {
+        sprintf(own + strlen(own), "\\racrl-blaster");
+        INFO("plugin folder: %s", own);
+        return MultiByteToWideChar(65001, 8, own, -1, plugin_root, PATH_LIMIT) > 0;
+    }
     // lib/windows-x86_64/blaster.dll is specified in openrac-mod.json.
     unsigned len = GetModuleFileNameW(&__ImageBase, plugin_root, PATH_LIMIT);
     if (!len || len >= PATH_LIMIT)
@@ -88,15 +97,22 @@ static int cache_file(const char *name, const uint8_t *data, unsigned size) {
         return 0;
     Handle file = CreateFileW(path_buf, 0x40000000, 0, NULL, 1, 0, NULL); // CREATE_NEW
     if (file == BAD_FILE) {
-        if (!read_part(0, size, existing, 1))
+        unsigned why = GetLastError();
+        if (!read_part(0, size, existing, 1)) {
+            INFO("cache %s: cannot create (error %u) or read it back", name, why);
             return 0;
+        }
         for (unsigned i = 0; i < size; i++)
-            if (data[i] != existing[i])
+            if (data[i] != existing[i]) {
+                INFO("cache %s: a different file is there already; delete it", name);
                 return 0;
+            }
         return 1;
     }
     unsigned written = 0;
     int ok = WriteFile(file, data, size, &written, NULL) && written == size;
+    if (!ok)
+        INFO("cache %s: write failed (error %u)", name, GetLastError());
     return CloseHandle(file) && ok;
 }
 
@@ -238,8 +254,8 @@ static int prepare_assets(void) {
         fail("Prepare RAC1 US in the same OpenRAC installation as GC.");
         return 0;
     }
-    const char *folders[] = {"local/mobys", "local/textures"};
-    for (int i = 0; i < 2; i++) {
+    const char *folders[] = {"local", "local/mobys", "local/textures"};
+    for (int i = 0; i < 3; i++) {
         if (!path_for(plugin_root, folders[i]))
             return 0;
         CreateDirectoryW(path_buf, NULL); // may exist, cache_file verifies each file

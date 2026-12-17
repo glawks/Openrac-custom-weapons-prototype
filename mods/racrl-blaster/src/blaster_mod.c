@@ -4,6 +4,7 @@
 // The local headers intentionally share private state. Maintain include order.
 #include <openrac/games/rac2.h>
 extern int strcmp(const char *, const char *);
+extern size_t strlen(const char *); // Port: assets.h
 extern int sprintf(char *, const char *, ...);
 #ifndef _MSC_VER
 int _fltused = 0; // Port: the MSVC runtime defines it when the mod is built with CMake.
@@ -170,7 +171,7 @@ static void overlay(void *user, const openrac_overlay *o) {
         return;
     feedback(o);
 }
-OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.0")
+OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.1")
 OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api *a, openrac_mod *m) {
     self = m;
     api = a;
