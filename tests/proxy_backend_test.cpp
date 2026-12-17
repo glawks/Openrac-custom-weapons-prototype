@@ -87,6 +87,9 @@ public:
     int equip_slot(int slot) const override { return slot == 0 ? m_hand : m_slots[slot]; }
     void set_equip_slot(int slot, int id) override { (slot == 0 ? m_hand : m_slots[slot]) = id; }
     std::array<int, 7> m_slots{};
+    int quick_slot(int slot) const override { return m_quick[slot]; }
+    void set_quick_slot(int slot, int id) override { m_quick[slot] = id; }
+    std::array<int, 8> m_quick{};
     std::int32_t xp(int id) const override { return m_xp[id]; }
     void set_xp(int id, std::int32_t x) override { m_xp[id] = x; }
     int equip(int id) override {
@@ -605,6 +608,30 @@ void test_custom_fire_weapon() {
     CHECK(!f.backend.in_hand(f.a));
 }
 
+void test_quick_select_slot() {
+    Fixture f;
+    f.backend.set_quick_select(true);
+    f.game.m_quick = {24, 0, 22, 0, 0, 0, 0, 0};
+    f.tick();
+    f.backend.sync_quick_select();
+    CHECK(f.backend.quick_slot_of_proxy() == -1);  // nothing bound: never in a slot
+    f.backend.request_hand(f.reg, f.a);
+    f.tick();
+    f.tick();
+    f.backend.sync_quick_select();
+    CHECK(f.game.m_quick[1] == kProxy);  // the first empty slot
+    CHECK(f.game.m_quick[0] == 24 && f.game.m_quick[2] == 22);
+    f.backend.sync_quick_select();
+    CHECK(f.game.m_quick[3] == 0);  // only once
+    f.backend.before_game_save(f.reg);
+    CHECK(f.game.m_quick[1] == 0);  // out of the save
+    f.backend.after_game_save(f.reg);
+    CHECK(f.game.m_quick[1] == kProxy);
+    f.backend.set_quick_select(false);
+    f.backend.sync_quick_select();
+    CHECK(f.backend.quick_slot_of_proxy() == -1);
+}
+
 void test_thrown_bomb_credits_its_weapon_after_a_switch() {
     Fixture f;
     f.game.set_xp(42, 500);
@@ -865,6 +892,7 @@ int main() {
     test_lancer_look_kills_credit_the_custom_weapon();
     test_unwatched_kill_is_only_logged();
     test_custom_fire_weapon();
+    test_quick_select_slot();
     test_thrown_bomb_credits_its_weapon_after_a_switch();
     test_real_and_custom_bombs_together();
     test_proxy_xp_with_nothing_bound_is_dropped();

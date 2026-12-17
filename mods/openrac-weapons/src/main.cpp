@@ -718,6 +718,7 @@ void on_tick() {
     if (!g_backend->ready()) return;
     read_menu_requests();
     g_backend->tick(g_registry);
+    g_backend->sync_quick_select();
     run_triggers();
     make_hud_snapshot();
     store_save_data();
@@ -775,11 +776,13 @@ void load(openrac::Mod& mod) {
     g_debug_grant = mod.setting<bool>("debug_grant");
     g_hud = mod.setting<bool>("hud");
     apply_hide_mode();
+    g_backend->set_quick_select(mod.setting<bool>("quick_select"));
     if (mod.has_settings_set()) {
         mod.on_settings([] {
             g_hud = g_mod->setting<bool>("hud");
             g_debug_grant = g_mod->setting<bool>("debug_grant");
             apply_hide_mode();
+            g_backend->set_quick_select(g_mod->setting<bool>("quick_select"));
         });
     }
 
@@ -880,4 +883,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.8.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.9.0", load)

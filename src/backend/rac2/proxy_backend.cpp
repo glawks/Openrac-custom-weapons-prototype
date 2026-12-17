@@ -607,9 +607,45 @@ void ProxyBackend::before_game_save(Registry&) {
     // weapon with no code: in-game run 2 logged a call to a missing function right then).
     m_saved_hand_slot = m_engine.equip_slot(0);
     if (m_saved_hand_slot == kProxyId) m_engine.set_equip_slot(0, kWrenchId);
+    // The quick select too: a save loads before anything is bound.
+    m_saved_quick = 0;
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        if (m_engine.quick_slot(i) == kProxyId) {
+            m_saved_quick |= 1u << i;
+            m_engine.set_quick_slot(i, 0);
+        }
+    }
     m_engine.set_owned(kProxyId, false);
     m_engine.set_ammo(kProxyId, 0);
     m_engine.set_xp(kProxyId, 0);
+}
+
+int ProxyBackend::quick_slot_of_proxy() const {
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        if (m_engine.quick_slot(i) == kProxyId) return i;
+    }
+    return -1;
+}
+
+void ProxyBackend::sync_quick_select() {
+    if (!m_enabled || m_in_save) return;
+    if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
+    const bool want = m_quick_on && m_bound != kNoWeapon && m_engine.owned(kProxyId);
+    const int at = quick_slot_of_proxy();
+    if (want && at < 0) {
+        for (int i = 0; i < Engine::kQuickSlots; ++i) {
+            if (m_engine.quick_slot(i) == 0) {
+                m_engine.set_quick_slot(i, kProxyId);
+                logf("quick select: %d put in slot %d", kProxyId, i);
+                return;
+            }
+        }
+    } else if (!want && at >= 0) {
+        for (int i = 0; i < Engine::kQuickSlots; ++i) {
+            if (m_engine.quick_slot(i) == kProxyId) m_engine.set_quick_slot(i, 0);
+        }
+        logf("quick select: %d taken out of slot %d", kProxyId, at);
+    }
 }
 
 void ProxyBackend::after_game_save(Registry& registry) {
@@ -618,6 +654,10 @@ void ProxyBackend::after_game_save(Registry& registry) {
     m_engine.set_owned(kProxyId, m_saved_owned);
     m_engine.set_ammo(kProxyId, m_saved_ammo);
     if (m_saved_hand_slot == kProxyId) m_engine.set_equip_slot(0, kProxyId);
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        if (m_saved_quick & (1u << i)) m_engine.set_quick_slot(i, kProxyId);
+    }
+    m_saved_quick = 0;
     sync_ammo(registry);
 }
 

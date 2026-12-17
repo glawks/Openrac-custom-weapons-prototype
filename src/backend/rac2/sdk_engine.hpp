@@ -64,6 +64,12 @@ public:
         if (rec != 0) mem().write<std::uint16_t>(rec + offset, value);
     }
 
+    int quick_slot(int slot) const override {
+        return mem().read<std::int32_t>(m_disc.quick_select + 4 * u(slot));
+    }
+    void set_quick_slot(int slot, int id) override {
+        mem().write<std::int32_t>(m_disc.quick_select + 4 * u(slot), id);
+    }
     int equip_slot(int slot) const override {
         return mem().read<std::int32_t>(m_disc.equip_slots + 4 * u(slot));
     }

@@ -115,6 +115,15 @@ public:
     static void model_matrix(const WeaponDef& def, float out[16]);
     bool switching() const { return m_phase != Phase::Idle; }
 
+    // Phase 5, step 1: while a custom weapon is bound (and the setting is on), the proxy id sits in
+    // one quick select slot (the first empty one), so the wheel puts the bound weapon in hand. It
+    // is taken out whenever nothing is bound (the proxy's own row is a cut weapon with no code)
+    // and around every save. Called each tick after tick().
+    void set_quick_select(bool on) { m_quick_on = on; }
+    void sync_quick_select();
+    // The slot holding the proxy, or -1.
+    int quick_slot_of_proxy() const;
+
 private:
     enum class Phase { Idle, Unholster, Equip };
 
@@ -192,6 +201,9 @@ private:
     bool m_saved_owned = false;
     std::int32_t m_saved_ammo = 0;
     int m_saved_hand_slot = 0;
+    unsigned m_saved_quick = 0;      // bit per quick select slot the save hook emptied
+
+    bool m_quick_on = false;
     bool m_in_save = false;
 };
 

@@ -72,6 +72,14 @@ public:
         (void)prop, (void)clip, (void)seconds, (void)loop;
         return false;
     }
+    // ---- quick select (phase 5) ----
+    // The quick select's 8 slots (save chunk 13): item ids, 0 empty.
+    static constexpr int kQuickSlots = 8;
+    virtual int quick_slot(int slot) const {
+        (void)slot;
+        return 0;
+    }
+    virtual void set_quick_slot(int slot, int id) { (void)slot, (void)id; }
     // Hides (or shows again) the game's held moby.
     virtual bool hide_held(bool hidden) = 0;
 

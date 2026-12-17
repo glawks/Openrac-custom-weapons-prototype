@@ -1,6 +1,6 @@
 # 17. Phase 5 plan: custom weapon pages in quick select (draft)
 
-Status: draft, 17 Dec 2026. Needs approval before each step is built.
+Status: step 1 built 17 Dec 2026 (openrac-weapons 0.9.0). Later steps need approval.
 
 Idea (user): do what Expanded Quick Select does, but for custom weapons. The
 framework copies EQS's technique; it never depends on EQS or changes it.
@@ -18,12 +18,19 @@ framework copies EQS's technique; it never depends on EQS or changes it.
 
 1. **One slot.** Put 33 in one empty quick select slot for the first custom
    weapon. Picking it equips that weapon. Proves slot read + bind on commit.
-2. **A full page.** A button (to choose; not L3+R3 or F-keys, which are taken)
+   *Built as:* while a custom weapon is bound, the framework keeps 33 in the
+   first empty slot (setting `quick_select`), and takes it out when nothing
+   is bound and around saves. The game's own wheel then equips it.
+2. **Assigning from the Weapons page** (user, 17 Dec): custom weapons get their
+   own page(s) in Start > Weapons, so they can be placed in quick select slots
+   like stock weapons, as RACRL's and EQS's pages do. Each placed slot holds 33
+   and the framework remembers which weapon that slot means, binding it on commit.
+3. **A full page.** A button (to choose; not L3+R3 or F-keys, which are taken)
    switches between the stock slots and a page of up to 8 custom weapons;
    leaving the wheel or the level puts the stock slots back.
-3. **Icons.** Each slot shows its own weapon's icon (HUD cache per slot, or a
+4. **Icons.** Each slot shows its own weapon's icon (HUD cache per slot, or a
    small overlay over the wheel if the cache can't hold different icons for one id).
-4. **More pages** when there are more than 8 custom weapons.
+5. **More pages** when there are more than 8 custom weapons.
 
 ## Risks
 
@@ -32,3 +39,12 @@ framework copies EQS's technique; it never depends on EQS or changes it.
 - With EQS on, both mods would write the same slots: Phase 5 runs with EQS off;
   sharing is Phase 6.
 - Addresses are v1.01; PAL and v2.00 need EQS's offsets for them.
+
+## Step 1 test (0.9.0)
+
+1. Put a custom weapon in hand from the Custom weapons tab.
+2. Open quick select: one empty slot now shows the weapon (with the look's icon).
+3. Switch to a stock weapon from the wheel, then pick that slot: the custom
+   weapon comes back. Log: `quick select: 33 put in slot N` and
+   `the game put 33 back in hand`.
+4. Save, reload: the slot is empty until you put the weapon in hand again.

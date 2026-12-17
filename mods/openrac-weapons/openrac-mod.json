@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -66,6 +66,15 @@
       ],
       "section": "Models in hand",
       "description": "How the stock weapon in hand is hidden under a custom weapon's own model. Only both together hide it (phase 4b testing)."
+    },
+    {
+      "key": "quick_select",
+      "multiplayer": "own",
+      "name": "Custom weapon in quick select (phase 5)",
+      "type": "bool",
+      "default": true,
+      "section": "Quick select (phase 5)",
+      "description": "While a custom weapon is the one you last put in hand, it takes the first empty quick select slot, so you can switch back to it from the wheel. Taken out around saves and when nothing is bound. Turn off with Expanded Quick Select on."
     },
     {
       "key": "log_hits",
