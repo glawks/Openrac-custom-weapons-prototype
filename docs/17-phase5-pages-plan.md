@@ -116,3 +116,12 @@ back if the slot is still empty and the weapon is owned (log: `quick select:
 
 Test: give the three weapons slots, save, quit to the title (or restart), load:
 the slots are there and each brings its own weapon. Icons are still step 4.
+
+### Step 2b run 1 (0.11.0): slots restored but drawn empty
+
+The log shows all three slots put back right after the load (`back in slot
+3/4/5 from the save`), and picking slot 5 bound and equipped the Blaster. But
+the slots looked empty until a weapon was put in hand from the menu. Cause: the
+wheel draws a slot whose item is not owned as empty, and 33 is only owned while
+something is bound; after a load nothing is. 0.11.1 binds the first slot's
+weapon (row only, nothing equipped) whenever slots hold 33 and nothing is bound.

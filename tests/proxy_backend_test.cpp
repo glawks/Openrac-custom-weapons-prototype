@@ -675,6 +675,7 @@ void test_quick_select_per_slot() {
         g.tick();
         g.backend.sync_quick_select(g.reg);
         CHECK(g.game.m_quick[1] == kProxy && g.backend.quick_weapon(1) == g.a);
+        CHECK(g.backend.bound() == g.a && g.game.owned(kProxy));  // so the wheel draws the slots
         CHECK(g.game.m_quick[3] == (g.reg.state(g.b)->owned ? kProxy : 0));
     }
     // A stock weapon's equip is left alone; the player clearing a slot forgets it.

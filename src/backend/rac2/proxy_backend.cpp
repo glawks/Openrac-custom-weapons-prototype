@@ -702,6 +702,21 @@ void ProxyBackend::sync_quick_select(Registry& registry) {
             }
         }
     }
+    // 0.11.1: the wheel draws a slot of an item that is not owned as empty, and 33 is only owned
+    // while something is bound. After a load nothing is, so the restored slots looked empty until
+    // a weapon was put in hand from the menu. Bind the first slot's weapon (row only, nothing is
+    // equipped) so they show at once.
+    if (m_bound == kNoWeapon && m_quick_on && m_phase == Phase::Idle && m_engine.hand() != kProxyId) {
+        for (int i = 0; i < Engine::kQuickSlots; ++i) {
+            const Handle h = m_quick_weapon[i];
+            if (h != kNoWeapon && m_engine.quick_slot(i) == kProxyId && registry.state(h)->owned &&
+                registry.state(h)->available) {
+                logf("quick select: %s bound so its slots show", registry.def(h)->id.c_str());
+                prepare_row(registry, h);
+                break;
+            }
+        }
+    }
     // A weapon gets a slot by itself once (a save load starts again), so a slot the player
     // clears stays clear.
     if (m_bound != kNoWeapon && m_quick_given.size() <= m_bound) m_quick_given.resize(m_bound + 1, 0);
