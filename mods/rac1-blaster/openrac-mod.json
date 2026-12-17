@@ -2,7 +2,7 @@
   "format": 2,
   "id": "rac1-blaster",
   "name": "RaC1 Blaster (custom weapon test)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "glawks",
   "description": "Phase 4c test: the Blaster from the first Ratchet & Clank as a custom weapon of openrac-weapons, with its own model (copied from your own prepared RaC1 data, never shipped), its own shots, auto-aim and damage, and its own ammo, XP and levels. Needs openrac-weapons 0.7.0 or later. Put it in hand from the RaC1 Blaster tab in OpenRAC's menu.",
   "license": "GPL-3.0-or-later",

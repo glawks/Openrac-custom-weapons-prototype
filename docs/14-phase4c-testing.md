@@ -69,3 +69,22 @@ launcher orders them by the `requires` field.
   id>/<name> ... are needed`. The port wants the whole name, "openrac-weapons/registry", not the
   part after the mod's id (as mod.hpp's comment suggests). So the Blaster found no service and
   stayed off. **0.7.1** offers it under the whole name.
+
+### Run 2: NTSC-U, openrac-weapons 0.7.1 + rac1-blaster 0.1.0 (17 Dec 2026)
+
+- **Pass:** the service was offered, the Blaster registered, its model was copied (now under
+  `models/rac1/...`), and it was put in hand from the RaC1 Blaster tab with its model and no
+  Lancer. Circle fired: `first shot: from the model (...), straight ahead, damage 0.52`.
+- **Fail: nothing could be seen or hit.** `particles refused (-1)` and `collision_line
+  refused`. Going Commando's port does not offer either to mods; both are RaC1-only so far
+  (port/game/rac2/host/play.c lists no `collision_line` and no `particle_spawn_ex`).
+- Damage 0.52 at level 1 was a bug: the registry counts levels from 1, so level 1 got the
+  level 2 multiplier.
+- **rac1-blaster 0.2.0:**
+  - Each bolt is a **prop**: a small glowing double cone the mod writes as `bolt.glb` into its
+    own folder at load, drawn additive and yellow. Muzzle and impact flashes use the same mesh.
+  - What a bolt meets is worked out by the mod: the **collision triangles** near each step
+    (`collision_triangles`: the level's and the mobys' with collision), plus each live
+    creature as a sphere (radius 0.8, centred 0.7 up). Auto-aim's line-of-sight check uses
+    the same trace.
+  - Level 1 damage is 0.35 again.

@@ -13,7 +13,8 @@ The Blaster from the first Ratchet & Clank as a custom weapon in Going Commando,
   (include/openrac-weapons/service.h). openrac-weapons shows it in hand (Lancer pose, RaC1
   model), keeps its ammo, XP and levels, and blocks the Lancer's fire. This mod fires bolts at
   RaC1's rate, with RaC1's auto-aim, and moves them itself. It asks the game's collision what
-  they hit and posts hits to enemies as the weapon in hand, so kills give the Blaster XP. The
-  bolts are drawn with the game's own particles. No sounds yet.
+  they hit (the collision triangles near each step, and creatures as spheres) and posts hits to
+  enemies as the weapon in hand, so kills give the Blaster XP. Each bolt is a prop of a small
+  glowing mesh the mod writes itself (bolt.glb). No sounds yet.
 - **Use:** OpenRAC's menu, tab "RaC1 Blaster", "Put the Blaster in hand". Tune damage, speed,
   range, auto-aim and the model's placement in its settings.
