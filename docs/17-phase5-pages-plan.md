@@ -97,3 +97,11 @@ No `wheel selection` line at all: the value never changed. 0x1B1900 is a level
 program global (RACRL's EQS-based grid.h reads its neighbours 0x1B18D0..0x1B18F8
 through `relocate_data`), and 0.10.1 read the raw address. 0.10.2 relocates it.
 The 2076 error at load came again from the old save (made before 0.10.1).
+
+### Run 3 (0.10.2, NTSC-U): PASS for switching
+
+`wheel selection` now follows the wheel (-1 closed, 0..7 the slot). Three slots
+(3 test-a, 4 test-b, 5 Blaster) each bring their own weapon, also straight from
+one custom slot to another (through the wrench). Known gap: every 33 slot shows
+the icon of the weapon bound now (step 4). The first load of the old save still
+gave the 2076 error; the reload after saving with 0.10.2 did not.
