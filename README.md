@@ -61,6 +61,8 @@ python3 -I tools/id-scan/scan_switch.py rac2-decomp /tmp/sw.txt     # switches, 
 python3 -I tools/id-scan/scan_funcs.py rac2-decomp /tmp/funcs.tsv 1 11 33 35 40   # every literal in item-related functions
 ```
 
+Mod authors: see [docs/MODDING-GUIDE.md](docs/MODDING-GUIDE.md) to make your own custom weapon.
+
 ## Licenses
 
 Everything here is MIT except [mods/rac1-blaster](mods/rac1-blaster) and
