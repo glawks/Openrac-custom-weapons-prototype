@@ -48,3 +48,11 @@ framework copies EQS's technique; it never depends on EQS or changes it.
    weapon comes back. Log: `quick select: 33 put in slot N` and
    `the game put 33 back in hand`.
 4. Save, reload: the slot is empty until you put the weapon in hand again.
+
+### Step 1 result (NTSC-U, 17 Dec 2026): PASS
+
+The slot is selectable and brings the Blaster out. As expected with one
+borrowed id, the slot shows and equips whichever custom weapon was put in hand
+last: after putting the Test Rifle (Lancer look) in hand from the menu, the slot
+turned into the Lancer icon and brought out the Test Rifle. Step 2 fixes this:
+each slot remembers its own weapon and the framework binds that one on commit.
