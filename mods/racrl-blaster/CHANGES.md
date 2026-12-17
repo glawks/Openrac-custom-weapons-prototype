@@ -69,4 +69,6 @@ LICENSE, `notices/` and SPDX headers are kept. Below is every change.
 - Kill credit: `gc_damage.h` still writes the item into the dying moby's
   credit byte before the game's `Moby_RecordDeath`; that item is now 33, and
   openrac-weapons moves the XP the game gives id 33 to the Blaster's own XP.
-- Still NTSC-U only and active only on Oozla (level 1) and Barlow (level 4).
+- Still NTSC-U only. Since 0.1.3 it works on every planet (`blaster_mod.c` and
+  `presentation.h` no longer check for levels 1 and 4). Where the hidden hit
+  sender (class 0x4a8) cannot spawn, hits are skipped, as in RACRL's code.

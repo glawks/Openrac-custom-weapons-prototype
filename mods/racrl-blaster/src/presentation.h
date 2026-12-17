@@ -9,7 +9,8 @@ static void presentation_load(unsigned load, int level, int phase) {
         prop = -1;
         hidden = 0;
     }
-    if (prop >= 0 || (level != 1 && level != 4) ||
+    if (prop >= 0 || // Port 0.1.3: on every planet
+
         (phase != OPENRAC_PLAY_PLAYING && phase != OPENRAC_PLAY_SCENE &&
          phase != OPENRAC_PLAY_MENU))
         return;

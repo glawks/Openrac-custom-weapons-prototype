@@ -74,7 +74,7 @@ static void isolate_hand(unsigned);
 static void frame(void *unused) {
     openrac_play_status st = {.size = sizeof st};
     api->play_status(&st);
-    active = st.phase == OPENRAC_PLAY_PLAYING && (st.level == 1 || st.level == 4);
+    active = st.phase == OPENRAC_PLAY_PLAYING; // Port 0.1.3: every planet, not only 1 and 4
     static unsigned loads;
 
     presentation_load(st.loads, st.level, st.phase);
@@ -171,7 +171,7 @@ static void overlay(void *user, const openrac_overlay *o) {
         return;
     feedback(o);
 }
-OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.2")
+OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.3")
 OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api *a, openrac_mod *m) {
     self = m;
     api = a;

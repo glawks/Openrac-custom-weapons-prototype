@@ -55,3 +55,4 @@ in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
 - 0.1.2, NTSC-U (Oozla), 17 Dec 2026: **PASS.** Bolts and sparks visible, and
   enemy kills give the Blaster its own XP through the framework. The earlier
   no-XP deaths were crates (crates never give XP).
+- 0.1.3: the level 1/4 limit removed; to test on another planet.
