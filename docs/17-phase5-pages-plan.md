@@ -136,3 +136,11 @@ does that (and only reports the fire button) while the game is in play.
 The same run's load gave no `back in slot` lines: the save's slots seem to have
 held 33 already, so the "empty slots only" restore skipped them and the sweep then
 cleared them. 0.11.2 restores over a slot that holds 33 too.
+
+### Step 2b run (0.11.2, NTSC-U): PASS
+
+Saving works with the Blaster in hand, and after reloading all three slots come
+back (`back in slot 3/4/5 from the save`), are drawn, and each brings its own
+weapon. The Blaster, in hand at the save, is put back in hand after the level
+start. Remaining Phase 5 work: per-slot icons (step 4) and Weapons-menu pages
+copied from EQS (step 3, later).
