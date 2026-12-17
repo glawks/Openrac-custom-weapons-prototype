@@ -21,6 +21,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [14-phase4c-testing.md](14-phase4c-testing.md): Phase 4c, the RaC1 Blaster's own fire (openrac-weapons 0.7.0 + rac1-blaster 0.1.0) test steps
 - [15-racrl-port-plan.md](15-racrl-port-plan.md): plan to port the RACRL Blaster as given onto the framework (approved)
 - [16-racrl-port-testing.md](16-racrl-port-testing.md): test steps for racrl-blaster 0.1.0 on the framework
+- [17-phase5-pages-plan.md](17-phase5-pages-plan.md): Phase 5 draft plan, custom weapon pages in quick select
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
 | [research/project-notes.md](research/project-notes.md) | Quick-reference notes: addresses, key facts, conventions |
