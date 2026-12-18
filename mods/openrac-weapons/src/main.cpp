@@ -24,6 +24,7 @@
 #include <cstring>
 #include <array>
 
+#include "menu_pages.hpp"
 #include "menu_probe.hpp"
 #include <filesystem>
 #include <fstream>
@@ -47,6 +48,7 @@ constexpr std::uint16_t kPadCircle = 0x2000;  // fire in Going Commando's defaul
 constexpr int kCirclePressure = 11;
 
 openrac::Mod* g_mod = nullptr;
+std::unique_ptr<menu_pages::Pages> g_pages;  // NTSC-U v1.01 only
 const r2::Disc* g_disc = nullptr;
 orw::Registry g_registry;
 std::unique_ptr<r2::SdkEngine> g_engine;
@@ -796,7 +798,11 @@ void on_tick() {
 void on_pad(int port, std::uint8_t* report, int size) {
     if (port != 0 || size < 12) return;
     const std::uint16_t buttons = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
-    menu_probe::pad(buttons);
+    if (g_pages) {
+        const std::uint16_t given = g_pages->pad(*g_mod, buttons);
+        report[0] = static_cast<std::uint8_t>(given & 0xFF);
+        report[1] = static_cast<std::uint8_t>(given >> 8);
+    }
     // 0.11.2: only in play. In a menu Circle is the game's (the save screen's answer: 0.11.1 held
     // it up there whenever a custom-fire weapon was in hand, and saving could not be confirmed).
     const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
@@ -842,6 +848,10 @@ void load(openrac::Mod& mod) {
     g_disc = r2::find_disc(mod.version());
     if (g_disc == nullptr) throw openrac::Error("unknown Going Commando disc: " + std::string(mod.version()));
     g_mod = &mod;
+    if (std::string(g_disc->version) == "ntsc") {
+        g_pages = std::make_unique<menu_pages::Pages>();
+        g_pages->log = [](const std::string& l) { log(l); };
+    }
 
     const bool verified = disc_verified(g_disc->version);
     g_verified = verified;
@@ -921,9 +931,10 @@ void load(openrac::Mod& mod) {
     });
 
     mod.on_frame([] {
-        // Phase 5 step 5a (0.14.0): the read-only pause menu probe, NTSC-U v1.01 only.
-        if (std::string(g_disc->version) == "ntsc") menu_probe::tick(*g_mod, [](const std::string& l) { log(l); });
         on_tick();
+        // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only. (The 5a probe,
+        // menu_probe.hpp, is kept for 5c but no longer called.)
+        if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
     });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
     make_menu(mod);
@@ -975,4 +986,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.14.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.15.0", load)

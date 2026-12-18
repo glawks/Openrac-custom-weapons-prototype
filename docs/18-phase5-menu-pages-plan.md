@@ -32,3 +32,18 @@ Test, with the three custom weapons owned:
 1. Pause, open **Weapons**. Move the cursor over a few cells, including the Lancer / custom weapon cell. Press R2, then L2. Press Cross on a stock weapon, then pause again.
 2. Open the **Quick Select** editor. Move over the grid, press R2 and L2, assign a stock weapon to a slot with Cross, and clear one with Square.
 3. Leave the menu and send the log.
+
+## 5a probe results (NTSC-U, 18 Dec)
+
+- The Weapons and editor grid is at relocated 0x259F58 (0x28CB38 in this run). It holds 24 cells of 10 bytes, followed by 0xFFFF at +246. **Each cell carries its own icon**: u32 at +0 (0xEA64 = 60004, the Lancer icon), with the item id as u16 at +6. The 24 ids are fixed, in the order of `kStock`. Item 33 is not among them, so custom weapons never show. Risk 1 is solved: page 2 can give each id-33 cell its own icon.
+- The grid is 4 columns by 6 rows, so the index is x + 4·y. The Weapons cursor is at inv +0x4FC (x) and +0x500 (y). The editor cursor is at ed +0x814 (x) and +0x818 (y), ed +0x820 is the item under it, and ed +0x7CC is the ring slot (L1/R1 move it, Cross assigns and moves on).
+- L2 and R2 do nothing on either screen natively. The editor's changes reach the quick select slots only when the editor closes. A Cross equip on the Weapons screen changes nothing until play resumes.
+- The screen's pause page is 0x28C920 (Weapons) and 0x28CC38 (editor), which are the relocated 0x259D40 and 0x25A058.
+
+## 5b (openrac-weapons 0.15.0)
+
+`src/menu_pages.hpp`, written anew. On the Weapons screen, R2 writes page 2, but only over the stock grid exactly as the probe saw it. Page 2 has one cell per owned custom weapon, each id 33 with `icon_of` the weapon. L2, or leaving the screen, writes the 24 stock cells back byte for byte. Cross on a custom cell is kept from the game. That weapon goes in hand through `request_hand` as soon as play resumes.
+
+Test: Pause, Weapons, R2. You should see three cells with the Lancer, Gravity Bomb and Blaster icons. Move over them, Cross the Blaster, and resume: the Blaster comes out. Then check that L2 brings the stock page back, and that leaving the screen on page 2 does too. Look for `weapons page 2: ...`, `... picked` and `weapons page 2 pick: ... ok`.
+
+Open for 5b: the name and description shown for a custom cell are the bound weapon's row's text. The editor (5c) is not changed yet.
