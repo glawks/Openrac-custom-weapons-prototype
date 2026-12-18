@@ -115,8 +115,42 @@ struct Vendor {
             std::to_string(now) + " (" + orw::to_string(r) + ")");
         shown_ammo = now;
     }
+    // ---- 0.28.0: the weapon's own model in the preview ----
+    int preview_class = -1;       // the class whose menu pictures we draw with our model, -1 none
+    orw::Handle preview_for = orw::kNoWeapon;
+    float preview_tune = 1.0f;    // setting vendor_model_scale
+    void preview(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
+        orw::Handle want = weapon_at_cursor(mod);
+        if (want != orw::kNoWeapon && registry.def(want)->menu_model.empty()) want = orw::kNoWeapon;
+        if (want == preview_for) return;
+        if (preview_class >= 0) mod.moby_model_class(preview_class, OPENRAC_MODEL_MENU, -1);
+        preview_class = -1;
+        preview_for = want;
+        if (want == orw::kNoWeapon) return;
+        const orw::WeaponDef* d = registry.def(want);
+        const int cls = backend.look_class(registry, want);
+        const int model = mod.model_create(d->menu_model);
+        if (cls <= 0 || model < 0) {
+            log("vendor: no preview model for " + d->id + (model < 0 ? " (model_create refused " + d->menu_model + ")" : " (no class)"));
+            return;
+        }
+        orw::WeaponDef m;
+        m.model_scale = d->menu_model_scale * preview_tune;
+        for (int i = 0; i < 3; ++i) {
+            m.model_offset[i] = d->menu_model_offset[i];
+            m.model_rotation[i] = d->menu_model_rotation[i];
+        }
+        float matrix[16];
+        orw::rac2::ProxyBackend::model_matrix(m, matrix);
+        const int r = mod.moby_model_class(cls, OPENRAC_MODEL_MENU, model, matrix);
+        if (r == OPENRAC_HOOK_OK) preview_class = cls;
+        log("vendor: preview of " + d->id + " drawn with " + d->menu_model + " on class " + std::to_string(cls) +
+            (r == OPENRAC_HOOK_OK ? "" : r == OPENRAC_HOOK_TAKEN ? ": taken by another mod" : ": refused"));
+    }
+
     // Once a tick and before each draw: row 33 shows the ammo of the entry under the cursor.
     void update(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        preview(mod, registry, backend);
         std::int32_t kind = -1;
         orw::Handle want = at_cursor(mod, &kind);
         if (kind != 1 || (want != orw::kNoWeapon && !sells_ammo(registry, want))) want = orw::kNoWeapon;

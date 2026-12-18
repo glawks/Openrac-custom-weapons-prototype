@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.27.1",
+  "version": "0.28.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -90,6 +90,18 @@
       "default": true,
       "section": "Vendor",
       "description": "Adds each custom weapon that has a price and is not owned yet to the vendor's own list (NTSC-U). Applies at the next start."
+    },
+    {
+      "key": "vendor_model_scale",
+      "multiplayer": "own",
+      "name": "Vendor preview model size",
+      "type": "float",
+      "default": 1.0,
+      "min": 0.05,
+      "max": 20.0,
+      "step": 0.05,
+      "section": "Vendor",
+      "description": "Scales a custom weapon's own model in the vendor's preview (times the weapon mod's own scale), for tuning."
     },
     {
       "key": "log_hits",

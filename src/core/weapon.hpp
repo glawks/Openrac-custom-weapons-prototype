@@ -93,6 +93,12 @@ struct WeaponDef {
     float model_scale = 1.0f;
     float model_offset[3] = {0.0f, 0.0f, 0.0f};
     float model_rotation[3] = {0.0f, 0.0f, 0.0f};
+
+    // ---- 0.28.0: a model for menus only (the vendor's preview); "" uses `model` ----
+    std::string menu_model;
+    float menu_model_scale = 1.0f;
+    float menu_model_offset[3] = {0.0f, 0.0f, 0.0f};
+    float menu_model_rotation[3] = {0.0f, 0.0f, 0.0f};
 };
 
 // A weapon's state, kept by the registry per weapon. Nothing here is shared between weapons, so

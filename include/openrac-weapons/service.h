@@ -87,6 +87,16 @@ typedef struct orw_weapon_desc {
     /* ---- since openrac-weapons 0.24.0 (older mods pass a smaller `size`) ---- */
     int32_t reserved0;        /* 0: the first release's padding (its sizeof included it) */
     int32_t price;            /* bolts at the vendor's custom page; 0 not sold there */
+    /* ---- since openrac-weapons 0.28.0 ---- */
+    /* A model for menus only (optional; the vendor's preview): a .glb in an installed game's
+     * prepared data, as model_game/model_source, copied into openrac-weapons' folder at
+     * registration. For a weapon that draws its own hand model and so passes no model_*. Without
+     * it, menus use model_* if given, else the look's own model. */
+    const char* menu_model_game;
+    const char* menu_model_source;
+    float menu_model_scale;       /* 0 means 1 */
+    float menu_model_offset[3];
+    float menu_model_rotation[3]; /* degrees, x then y then z */
 } orw_weapon_desc;
 
 /* What the trigger callback is told each tick the weapon is in hand. */

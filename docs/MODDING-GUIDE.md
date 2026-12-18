@@ -122,7 +122,9 @@ if (orw->size >= offsetof(orw_service_v1, add_ammo) + sizeof orw->add_ammo) { /*
 
 ## 7. Selling it at the vendor
 
-Since 0.24.0, `orw_weapon_desc` has a `price` field (bolts). Set it, with `size = sizeof(orw_weapon_desc)`, and the weapon appears on the vendor's custom page (R2 at any vendor, NTSC-U for now). A price of 0 means not sold. Once a player owns it, the page sells its ammo at `ammo_price` instead. Mods built against an older `service.h` pass a smaller size, and their weapons are simply not sold.
+Since 0.24.0, `orw_weapon_desc` has a `price` field (bolts). Set it, with `size = sizeof(orw_weapon_desc)`, and the weapon appears in the vendor's own list (NTSC-U for now; since 0.26.0 as a native entry). A price of 0 means not sold. Once a player owns it, the vendor sells its ammo at `ammo_price` (since 0.27.0). Mods built against an older `service.h` pass a smaller size, and their weapons are simply not sold.
+
+Since 0.28.0 the vendor's preview can show the weapon's own model. It uses `menu_model_game`/`menu_model_source` (a .glb in an installed game's prepared data, with `menu_model_scale`, `_offset`, `_rotation`), else `model_game`/`model_source`, else the look's model. A weapon that draws its own hand model (as the Blaster example does) passes only the `menu_model_*` fields. The setting `vendor_model_scale` scales it for tuning.
 
 ## Service stability
 

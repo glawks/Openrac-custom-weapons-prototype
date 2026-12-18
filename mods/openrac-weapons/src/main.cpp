@@ -681,6 +681,24 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
         def.model_offset[i] = d->model_offset[i];
         def.model_rotation[i] = d->model_rotation[i];
     }
+    // 0.28.0: a model for menus only, from a description that has it.
+    if (d->size >= offsetof(orw_weapon_desc, menu_model_rotation) + sizeof d->menu_model_rotation) {
+        if (d->menu_model_game && d->menu_model_source && *d->menu_model_game && *d->menu_model_source) {
+            def.menu_model = prepare_model(*g_mod, d->menu_model_game, d->menu_model_source);
+            log(std::string("menu model of ") + d->id + ": " +
+                (def.menu_model.empty() ? "none: " : def.menu_model + " ") + g_model_status);
+        }
+        def.menu_model_scale = d->menu_model_scale > 0.0f ? d->menu_model_scale : 1.0f;
+        for (int i = 0; i < 3; ++i) {
+            def.menu_model_offset[i] = d->menu_model_offset[i];
+            def.menu_model_rotation[i] = d->menu_model_rotation[i];
+        }
+    }
+    if (!def.model.empty() && def.menu_model.empty()) {
+        def.menu_model = def.model;
+        def.menu_model_scale = def.model_scale;
+        for (int i = 0; i < 3; ++i) def.menu_model_rotation[i] = def.model_rotation[i];
+    }
     if (!r2::ProxyBackend::valid_presentations(def)) {
         log(std::string("service register ") + d->id + ": a look this backend cannot show");
         return ORW_E_INVALID;
@@ -992,6 +1010,7 @@ void play_menu_sound(int sound) {
 }
 
 void on_tick() {
+    if (g_vendor_hooked) s_vendor.preview_tune = static_cast<float>(g_mod->setting<double>("vendor_model_scale"));
     // 0.27.0: row 33 shows the ammo of a custom ammo entry under the vendor's cursor, else its own.
     if (g_vendor_hooked && g_vendor_on && g_backend && g_backend->ready()) s_vendor.update(*g_mod, g_registry, *g_backend);
     if (!g_registry.closed()) {

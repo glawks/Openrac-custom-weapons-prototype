@@ -165,3 +165,11 @@ The Blaster is listed at 2,500 and can be bought, and so can its ammo. Its previ
 - The framework would set that override on the look's class only while one of our entries is under the cursor, and take it off when the cursor leaves or the vendor closes, so stock entries keep their own models.
 - The model: a weapon's `model_game`/`model_source` is already copied into the framework's folder (phase 4b), but the framework then also draws it in the hand. The Blaster draws its own hand model, so it passes none. Proposal: append `menu_model_game` and `menu_model_source` to `orw_weapon_desc` (service v1 stays compatible), used only for menus. Blaster 0.3.1 would pass RaC1's `level_00/mobys/moby_168.glb`.
 - Risks: the mesh's scale and turn in the preview are unknown (the matrix in `openrac_moby_model` corrects them; tuning settings first). Another mod's override of the same class and scope answers TAKEN, in which case we keep the look's model.
+
+### Built: 0.28.0 (approved 18 Dec) + Blaster 0.3.1 (blaster-example PR 3)
+
+- `orw_weapon_desc` gains `menu_model_game`, `menu_model_source`, `menu_model_scale`, `menu_model_offset[3]` and `menu_model_rotation[3]` after `price` (read only when `size` covers them). A weapon with `model_*` and no `menu_model_*` uses its hand model.
+- `Vendor::preview` (each tick and before each list draw): while a weapon entry of ours with a menu model is under the cursor, `moby_model_class(look class, OPENRAC_MODEL_MENU, model_create(menu_model), matrix)`; the override is taken off (model -1) when the cursor leaves or the vendor closes. Log: `vendor: preview of <id> drawn with <glb> on class <n>`.
+- Setting `vendor_model_scale` (1.0) multiplies the scale; it applies the next time the cursor reaches the entry.
+
+Test: install both, open a vendor with the Blaster not owned, move to it. The preview should be RaC1's Blaster. If it is too big, too small or turned, say how and tune `vendor_model_scale`.
