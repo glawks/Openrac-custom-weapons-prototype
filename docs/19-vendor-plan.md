@@ -102,3 +102,10 @@ Unknowns the test answers: does the vendor show and sell an entry whose row 33 i
 2. Open a vendor. Scroll to the end: Test Rifle (and Test Lobber and the Blaster 0.3.0 if not owned) should be there with their own icons, the Lancer or Gravity Bomb model, their name, description and price.
 3. Buy Test Rifle. Bolts go down, it leaves the list, and it is owned (put it in hand).
 4. Send the log and a screenshot of one of our entries.
+
+### Run 1 (0.26.0, 18 Dec): entries, names, prices and models show
+
+Test Rifle and Test Lobber appear at the end of the list with their names, prices and look models. Two faults:
+- Both showed the bound weapon's icon. `DrawVendorItemSelectList` (decomp 002F9C80.c) reads an entry's icon before it asks its colour, so 0.26.0 set each icon one entry too late. 0.26.1 sets the first entry's icon before the draw and the next entry's at each colour call.
+- The description bar was empty. The preview's text is the record's `text` at +0x46 (decomp PreviewInfo), not +0x42. Fixed in 0.26.1.
+Buying needs more bolts than the save has; not tested yet.

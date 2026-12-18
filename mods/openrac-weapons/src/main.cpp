@@ -1213,7 +1213,7 @@ void load(openrac::Mod& mod) {
             return r;
         });
         mod.hook<h::Vendor_DrawList>([ok](auto original) {
-            if (ok()) s_vendor.draw_begin(*g_mod);
+            if (ok()) s_vendor.draw_begin(*g_mod, g_registry, *g_backend);
             original();
             if (g_backend) s_vendor.draw_end(*g_backend);
         });

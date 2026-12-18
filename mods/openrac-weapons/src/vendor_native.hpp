@@ -135,9 +135,9 @@ struct Vendor {
         const orw::Handle h = at_cursor(mod);
         if (h == orw::kNoWeapon) return got;
         const std::uint32_t names = backend.proxy_row_u32(0x48 & ~3u);
-        const std::uint32_t texts = backend.proxy_row_u32(0x40);
+        const std::uint32_t texts = backend.proxy_row_u32(0x44);
         const auto name_id = static_cast<std::int16_t>(names & 0xFFFF);  // +0x48
-        const auto text_id = static_cast<std::int16_t>(texts >> 16);     // +0x42
+        const auto text_id = static_cast<std::int16_t>(texts >> 16);     // +0x46 (decomp PreviewInfo.text)
         const orw::WeaponDef* d = registry.def(h);
         if (id == name_id) return slot_text(mod, 0, d->name);
         if (id == text_id) {
@@ -147,8 +147,11 @@ struct Vendor {
         return got;
     }
 
-    // Vendor_DrawList around the original.
-    void draw_begin(openrac::Mod& mod) {
+    // Vendor_DrawList around the original. 0.26.1: DrawVendorItemSelectList reads an entry's icon
+    // (GetIconFrame of its row's +0x3C) BEFORE it asks its colour, so row 33's icon is set for the
+    // first entry here and, at each colour call, for the entry drawn next (0.26.0 set it for the
+    // entry just asked, one too late: every custom entry showed the bound weapon's icon).
+    void draw_begin(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         const std::uint32_t v = state(mod);
         drawing = valid(v);
         if (!drawing) return;
@@ -156,27 +159,35 @@ struct Vendor {
         draw_first = c > 5 ? c - 5 : 0;
         draw_index = draw_first;
         icon_changed = false;
+        show_icon_of(mod, registry, backend, draw_first);
     }
     void draw_end(orw::rac2::ProxyBackend& backend) {
         if (icon_changed) backend.set_proxy_row_u32(0x3C, icon_saved);
         icon_changed = false;
         drawing = false;
     }
-    // Item_VersionColor during the draw: the entry whose icon comes next shows its own icon.
-    void colour_asked(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
-        if (!drawing) return;
-        const int i = draw_index++;
+    // Row 33's icon for entry i: its weapon's when it is ours, else the row's own.
+    void show_icon_of(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend, int i) {
         if (i < 0 || i >= 64) return;
         const std::uint32_t v = state(mod);
         const bool ours = mod.memory().read<std::int32_t>(v + 0x140u + 0x18u * static_cast<std::uint32_t>(i)) == kProxy &&
                           entry[i] != orw::kNoWeapon;
-        if (!ours) return;
+        if (!ours) {
+            if (icon_changed) backend.set_proxy_row_u32(0x3C, icon_saved);
+            return;
+        }
         if (!icon_changed) {
             icon_saved = backend.proxy_row_u32(0x3C);
             icon_changed = true;
         }
         // The icon is the u16 at +0x3C (the word's low half); +0x3E is kept.
         backend.set_proxy_row_u32(0x3C, (icon_saved & 0xFFFF0000u) | (backend.icon_of(registry, entry[i]) & 0xFFFFu));
+    }
+    // Item_VersionColor during the draw: entry draw_index has been read; set up the next one.
+    void colour_asked(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        if (!drawing) return;
+        ++draw_index;
+        show_icon_of(mod, registry, backend, draw_index);
     }
 
     // Item_Give(33) while ours is under the cursor: the purchase. Returns true when handled.
