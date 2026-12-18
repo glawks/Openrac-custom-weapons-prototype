@@ -42,6 +42,7 @@ struct Snapshot {
     bool page2 = false;
     bool have_custom = false;  // page 2 has something
     float px = 0, py = 0;      // the panel's position (menu +0x498)
+    float base_x = 0, base_y = 0;  // the first cell's icon from the panel (measured)
     std::array<int, kCells> image{};  // page 2: each cell's overlay picture, 0 none
     std::string name;          // the highlighted custom weapon
 };
@@ -49,7 +50,12 @@ struct Snapshot {
 struct Pages {
     std::mutex lock;
     Snapshot snap;
-    float off_x = 40.0f, off_y = 72.0f, size = 34.0f;  // settings page_icon_x/y/size
+    float off_x = 16.0f, off_y = 16.0f, size = 32.0f;  // settings page_icon_x/y/size: a nudge
+    // 0.16.1: the cell icon's offset from the panel, measured: item_grid_menu_draw leaves the icon
+    // widget (menu +0x378, its first field) where it drew the last owned cell, at panel + base +
+    // (53.5 col, 47 row), so base = widget - panel - that. Taken while page 1 is drawn.
+    bool measured = false;
+    float base_x = 0, base_y = 0;
     std::map<std::uint32_t, int> images;                // icon key -> overlay picture (-1 failed)
     bool dumped = false;
     std::function<void(const std::string&)> log;
@@ -110,6 +116,7 @@ struct Pages {
                 log("weapons page 2 refused: cell " + std::to_string(j) + " is not the stock grid's");
                 return false;
             }
+        measure(mod);
         std::vector<orw::Handle> list;
         for (orw::Handle h = 1; h <= registry.size(); ++h)
             if (registry.state(h)->owned && registry.state(h)->available) list.push_back(h);
@@ -131,6 +138,27 @@ struct Pages {
         on = true;
         log("weapons page 2: " + names);
         return true;
+    }
+
+    void measure(openrac::Mod& mod) {
+        const auto mem = mod.memory();
+        std::uint32_t inv = 0;
+        if (weapons_grid(mod, &inv) == 0) return;
+        const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498), widget = mem.read<std::uint32_t>(inv + 0x378);
+        if (!valid(pos) || !valid(widget)) return;
+        int last = -1;
+        for (int j = 0; j < kCells; ++j)
+            if (mem.read<std::uint8_t>(0x001A7AF8u + kStock[j]) != 0) last = j;
+        if (last < 0) return;
+        const float px = mem.read<float>(pos), py = mem.read<float>(pos + 4);
+        const float wx = mem.read<float>(widget), wy = mem.read<float>(widget + 4);
+        base_x = wx - px - 53.5f * static_cast<float>(last % kColumns);
+        base_y = wy - py - 47.0f * static_cast<float>(last / kColumns);
+        char b[160];
+        std::snprintf(b, sizeof b, "weapons grid measured: panel %.1f %.1f, icon widget %.1f %.1f at cell %d: base %.1f %.1f",
+                      px, py, wx, wy, last, base_x, base_y);
+        if (!measured) log(b);
+        measured = true;
     }
 
     // An icon key's picture from the game's icon tables, made once into an overlay picture.
@@ -200,6 +228,8 @@ struct Pages {
             const auto mem = mod.memory();
             s.weapons = true;
             s.page2 = on;
+            s.base_x = base_x;
+            s.base_y = base_y;
             const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498);
             if (valid(pos)) {
                 s.px = mem.read<float>(pos);
@@ -253,8 +283,8 @@ struct Pages {
         const bool images_ok = openrac::overlay_has_images(o);
         for (int j = 0; j < kCells; ++j) {
             if (s.image[j] <= 0 || !images_ok) continue;
-            const float x = s.px + off_x + 53.5f * static_cast<float>(j % kColumns);
-            const float y = s.py + off_y + 47.0f * static_cast<float>(j / kColumns);
+            const float x = s.px + s.base_x + off_x + 53.5f * static_cast<float>(j % kColumns);
+            const float y = s.py + s.base_y + off_y + 47.0f * static_cast<float>(j / kColumns);
             o->image(o->context, s.image[j], x, y, size, size, 0.0f, 0xFFFFFFFFu);
         }
         if (!s.name.empty()) {

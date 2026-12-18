@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -859,10 +860,6 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->log = [](const std::string& l) { log(l); };
-        // 0.16.0: page 2's icons, hint and name over the pause menu.
-        if (!mod.on_overlay_phases([](void*, const openrac_overlay* o) { if (g_pages) g_pages->draw(o); }, nullptr,
-                                   OPENRAC_OVERLAY_MENU))
-            log("weapons pages: no overlay over menus on this port (page 2 shows no icons)");
     }
 
     const bool verified = disc_verified(g_disc->version);
@@ -935,7 +932,19 @@ void load(openrac::Mod& mod) {
         g_backend->shot_ended(g_registry, end->serial, end->item, end->reason);
     });
     if (!shots) log("this OpenRAC tells no shots: a bomb that lands after a switch counts for the real weapon");
-    if (!mod.on_overlay([](void*, const openrac_overlay* o) { draw_hud(o); })) {
+    // 0.16.1: one overlay callback a mod (on_overlay_phases replaces on_overlay, and 0.16.0's
+    // second registration was itself replaced): the HUD in play, page 2's icons over the menus.
+    const auto overlay = [](void*, const openrac_overlay* o) {
+        if (o != nullptr && o->size >= offsetof(openrac_overlay, phase) + sizeof o->phase &&
+            o->phase == OPENRAC_OVERLAY_MENU) {
+            if (g_pages) g_pages->draw(o);
+        } else {
+            draw_hud(o);
+        }
+    };
+    const bool phased = mod.on_overlay_phases(overlay, nullptr, OPENRAC_OVERLAY_PLAYING | OPENRAC_OVERLAY_MENU);
+    if (!phased) log("this OpenRAC draws no overlay over menus: page 2 of the Weapons screen shows no icons");
+    if (!phased && !mod.on_overlay(overlay)) {
         log("this OpenRAC has no overlay: the HUD is off (the menu shows ammo and XP)");
     }
     mod.hook<h::Level_Load>([](auto original, std::int32_t a, std::int32_t b) {
@@ -1000,4 +1009,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.16.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.16.1", load)
