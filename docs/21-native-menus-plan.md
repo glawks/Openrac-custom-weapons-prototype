@@ -46,3 +46,26 @@ The overlay code for icons, XP bars, names and ammo text on these pages is then 
   set would store it; the editor has no save option, and leaving restores it.
 - **Cross on a 33 cell**: still kept from the game by the page code (unchanged).
 - PAL and v2.00 need their own addresses later.
+
+## Step 1 built: 0.35.0 (setting `native_pages`, on)
+
+Weapons screen page 2 cells hold 33; the `Item_Colors` hook (`menu_pages.hpp` `native_colors`)
+finds the cell from the icon widget's place (panel + measured base + 53.5 col, 47 row, within
+0.05 of a cell) and sets that cell's icon (widget value), colours (the game's own Item_Colors run
+again with row 33's version byte set to the weapon's look version), XP bar (meter max +0x40 =
+the level's span, value through `meter_set_value` func_00336B98), row 33 +0x6C = span (0 at the
+top level, so the game fills the bar as for a maxed weapon) and ammo[33] = the weapon's ammo
+(empty-ammo backdrop). The first call pauses the ammo sync and saves row 33 +0x6C and ammo[33];
+leaving page 2 (L2 or the screen) puts them back. The overlay still draws the outline of the
+weapon in hand, the name and the ammo text; it no longer draws page 2's icons and XP bars there.
+The editor is unchanged (overlay).
+
+Test (NTSC-U): two or more custom weapons owned, at different levels if possible.
+1. Weapons screen, R2: each custom cell should show its own icon, its own XP bar and its icon in
+   its level's colour, drawn by the game (no doubled icons).
+2. Hold a custom weapon, reopen page 2: does the game's own highlight mark every custom cell, or
+   only the right one? (Expected: every one; the overlay outline marks the right one.)
+3. The game's own name/ammo text for the cursor will show the **bound** weapon's under ours:
+   expected until step 2.
+4. L2 and leave the menu: play on, check the held weapon's ammo in the HUD is right.
+Log: `weapons page 2: ... (drawn by the game)`, `meter_set_value found`, `row 33 and its ammo put back`.

@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.34.1",
+  "version": "0.35.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -82,6 +82,15 @@
       "default": true,
       "section": "Quick select (phase 5)",
       "description": "Each custom weapon you put in hand from the menu takes the first empty quick select slot (once), and that slot keeps meaning that weapon. Clear a slot in the game's quick select to take it out. The slots are kept in the mod's save data and come back when the save loads. NTSC-U v1.01 tells slots apart; on PAL and v2.00 a slot brings back the last custom weapon. Turn off with Expanded Quick Select on."
+    },
+    {
+      "key": "native_pages",
+      "multiplayer": "own",
+      "name": "Weapons page 2 drawn by the game",
+      "type": "bool",
+      "default": true,
+      "section": "Weapons menu pages (phase 5)",
+      "description": "Page 2 of the Weapons screen is drawn by the game itself: each custom weapon's own icon, colours and XP bar in its cell. Off: the framework draws them over empty cells (the earlier way). Applies the next time page 2 is opened."
     },
     {
       "key": "colors_probe",

@@ -945,6 +945,7 @@ void read_page_settings() {
     g_pages->editor_x = static_cast<float>(g_mod->setting<double>("editor_page_x"));
     g_pages->editor_y = static_cast<float>(g_mod->setting<double>("editor_page_y"));
     g_pages->probe_cells33 = g_mod->setting<bool>("colors_probe_cells33");  // 0.33.0 probe
+    g_pages->native = g_mod->setting<bool>("native_pages");                // 0.35.0
     g_wheel_name_x = static_cast<float>(g_mod->setting<double>("wheel_name_x"));
     g_wheel_name_y = static_cast<float>(g_mod->setting<double>("wheel_name_y"));
 }
@@ -1354,15 +1355,19 @@ void load(openrac::Mod& mod) {
             if (ok()) s_vendor.colour_asked(*g_mod, g_registry, *g_backend);
             return original(kind);
         });
-        // 0.32.0: read-only Item_Colors probe (colors_probe.hpp, docs/20). Remove with the include.
-        if (g_mod->setting<bool>("colors_probe")) {
+        // 0.35.0: Item_Colors: page 2 of the Weapons screen drawn by the game (menu_pages.hpp
+        // native_colors, docs/21), and the read-only probe (colors_probe.hpp, setting colors_probe).
+        {
             static colors_probe::Probe s_colors;
+            static bool s_probe = g_mod->setting<bool>("colors_probe");
             s_colors.log = [](const std::string& l) { log(l); };
             mod.hook<h::Item_Colors>([](auto original, std::int32_t item, std::uint32_t a, std::uint32_t b, std::uint32_t c) {
                 original(item, a, b, c);
-                s_colors.seen(*g_mod, item, c);
+                if (item == 33 && g_pages && g_backend && g_backend->ready())
+                    g_pages->native_colors(*g_mod, g_registry, *g_backend, [&] { original(item, a, b, c); });
+                if (s_probe) s_colors.seen(*g_mod, item, c);
             });
-            log("colors probe: on");
+            if (s_probe) log("colors probe: on");
         }
         mod.hook<h::Text_ById>([ok](auto original, std::int32_t id) {
             const std::int32_t r = original(id);

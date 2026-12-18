@@ -59,6 +59,7 @@ struct Snapshot {
     std::array<int, kCells> level{}, top{};  // page 2: each cell's level (1 up) and its last level
     int active = -1;           // page 2: the cell of the weapon in hand (or just picked)
     int highlight = 0;         // the highlighted cell's bright outline (overlay picture)
+    bool native = false;       // 0.35.0: the game draws page 2's icons and XP bars itself
 };
 
 struct Pages {
@@ -174,6 +175,10 @@ struct Pages {
             exists_marked = false;
             if (probe_exists) probe_exists(false);
         }
+        if (native_live) {
+            native_live = false;
+            if (native_undo) native_undo();
+        }
         shown_on = kNone;
         if (valid(grid)) {
             const auto mem = mod.memory();
@@ -186,6 +191,17 @@ struct Pages {
     // page 2's weapon cells hold id 33 instead of 0, so the game draws them (row 33's look, under
     // the overlay) and calls Item_Colors for each; colors_probe.hpp logs where. Remove with it.
     bool probe_cells33 = false;
+    // 0.35.0 (docs/21 step 1, setting native_pages): on the Weapons screen page 2's cells hold 33
+    // and the game draws them; Item_Colors (native_colors below) gives each cell its own weapon's
+    // icon, colours and XP bar before the game draws it. The overlay then draws only the outline
+    // of the weapon in hand, the name and the ammo text there. The editor keeps the overlay.
+    bool native = true;
+    bool native_live = false;                // row 33 / ammo sync changed for the page (undo below)
+    std::uint32_t saved_6c = 0;              // row 33's XP-to-next-level word
+    std::function<void()> native_undo;       // set by native_colors: puts row 33 and the ammo sync back
+    using MeterSet = void (*)(std::int32_t, std::int32_t);
+    MeterSet meter_set = nullptr;
+    bool meter_tried = false;
     // 0.34.0 probe: in the editor the grid (DrawItemGrid) calls Item_Colors only for a row that
     // exists (+0x00), so with the probe on, row 33 is marked existing while the editor shows page 2
     // and put back when page 2 closes. Set by main.cpp (true: mark, false: put back).
@@ -215,7 +231,7 @@ struct Pages {
             const orw::Handle h = j < static_cast<int>(list.size()) ? list[j] : orw::kNoWeapon;
             cell[j] = h;
             mem.write<std::uint32_t>(at, 0u);
-            const bool probe33 = probe_cells33 && h != orw::kNoWeapon;
+            const bool probe33 = (probe_cells33 || (native && screen == kWeapons)) && h != orw::kNoWeapon;
             mem.write<std::uint16_t>(at + 6, probe33 ? 33 : 0);  // 0: drawn empty, the overlay draws the weapon
             if (h) names += (names.empty() ? "" : ", ") + registry.def(h)->id;
         }
@@ -224,9 +240,72 @@ struct Pages {
             probe_exists(true);
             exists_marked = true;
         }
-        log("weapons page 2: " + names +
+        log("weapons page 2: " + names + (native && screen == kWeapons ? " (drawn by the game)" : "") +
             (probe_cells33 ? std::string(" (probe: cells hold 33") + (exists_marked ? ", row 33 marked existing)" : ")") : ""));
         return true;
+    }
+
+    // 0.35.0: the game's Item_Colors for item 33 on the Weapons screen (item_grid_menu_draw,
+    // func_003478F0). The game has just put row 33's icon in the icon widget (inv +0x378) and
+    // placed it on the cell, and set the XP bar (inv +0x1C8) from row 33; nothing of the cell is
+    // drawn yet (docs/20). The widget's place gives the cell; that cell's weapon then gets its own
+    // icon (the widget's value), XP bar (max +0x40 and the game's meter_set_value), colours (the
+    // game's own Item_Colors again with row 33's version byte set to the weapon's) and, for the
+    // checks the game makes after this call, row 33's XP-to-next word (0 at the top level: the
+    // game fills the bar) and ammo[33] (the empty-ammo backdrop). `recolour` calls the game's
+    // Item_Colors for 33 with the same three out-addresses.
+    void native_colors(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend,
+                       const std::function<void()>& recolour) {
+        if (!native || !on || shown_on != kWeapons || !measured) return;
+        Screen screen = kNone;
+        std::uint32_t inv = 0;
+        if (find_grid(mod, &screen, &inv) != grid || screen != kWeapons) return;
+        const auto mem = mod.memory();
+        const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498);
+        const std::uint32_t icon_w = inv + 0x378, meter_w = inv + 0x1C8;
+        const std::uint32_t first = mem.read<std::uint32_t>(icon_w), value = mem.read<std::uint32_t>(icon_w + 0x34);
+        if (!valid(pos) || !valid(first) || !valid(value)) return;
+        const float fx = (mem.read<float>(first) - mem.read<float>(pos) - base_x) / 53.5f;
+        const float fy = (mem.read<float>(first + 4) - mem.read<float>(pos + 4) - base_y) / 47.0f;
+        const int col = static_cast<int>(std::lround(fx)), row = static_cast<int>(std::lround(fy));
+        if (col < 0 || col >= kColumns || row < 0 || std::fabs(fx - col) > 0.05f || std::fabs(fy - row) > 0.05f) return;
+        const int j = row * kColumns + col;
+        if (j >= kCells || cell[j] == orw::kNoWeapon) return;
+        const orw::Handle h = cell[j];
+        if (!native_live) {
+            native_live = true;
+            saved_6c = backend.proxy_row_u32(0x6C);
+            const std::int32_t saved_ammo = backend.proxy_ammo();
+            backend.pause_ammo_sync(true);
+            native_undo = [&backend, this, saved_ammo] {
+                backend.set_proxy_row_u32(0x6C, saved_6c);
+                backend.set_proxy_ammo(saved_ammo);
+                backend.pause_ammo_sync(false);
+                log("weapons page 2: row 33 and its ammo put back");
+            };
+        }
+        // Icon (a float in the widget's value pair).
+        mem.write<float>(value, static_cast<float>(backend.icon_of(registry, h)));
+        // Colours: the game's own, for the weapon's version.
+        const std::uint32_t word4 = backend.proxy_row_u32(0x04);
+        backend.set_proxy_row_u32(0x04, (word4 & 0xFFFFFF00u) | static_cast<std::uint32_t>(backend.look_version(registry, h) & 0xFF));
+        recolour();
+        backend.set_proxy_row_u32(0x04, word4);
+        // XP bar: progress to the next level; at the top level the game fills it (row +0x6C = 0).
+        std::uint32_t into = 0, span = 0;
+        registry.level_progress(h, &into, &span);
+        backend.set_proxy_row_u32(0x6C, span);
+        if (!meter_tried) {
+            meter_tried = true;
+            meter_set = mod.function<MeterSet>("func_00336B98");
+            log(meter_set ? "weapons page 2: meter_set_value found" : "weapons page 2: meter_set_value not found");
+        }
+        if (span > 0 && meter_set) {
+            mem.write<std::int32_t>(meter_w + 0x40, static_cast<std::int32_t>(span));
+            meter_set(static_cast<std::int32_t>(meter_w), static_cast<std::int32_t>(std::min(into, span)));
+        }
+        // Ammo, for the empty-ammo backdrop the game checks next.
+        backend.set_proxy_ammo(registry.state(h)->ammo);
     }
 
     void measure(openrac::Mod& mod) {
@@ -405,6 +484,7 @@ struct Pages {
             }
         }
         if (s.weapons && on) s.highlight = highlight_image(mod);
+        s.native = native && on && shown_on == kWeapons && screen == kWeapons;
         std::lock_guard<std::mutex> g(lock);
         snap = s;
     }
@@ -441,6 +521,7 @@ struct Pages {
             // and 4 down from the icon (0.16.3 screenshot).
             if (j == s.active && s.highlight > 0 && images_ok)
                 o->image(o->context, s.highlight, cx + 1.0f, cy + 4.0f, 57.6f, 46.7f, 0.0f, 0xFFFFFFFFu);
+            if (s.native) continue;  // 0.35.0: the game draws the icon and the XP bar
             // 0.16.8: the equipped weapon's icon is lit as well (the game tints its icon teal).
             if (images_ok)
                 o->image(o->context, s.image[j], cx, cy, size, size, 0.0f, j == s.active ? 0xB4FFF0FFu : 0xFFFFFFFFu);
