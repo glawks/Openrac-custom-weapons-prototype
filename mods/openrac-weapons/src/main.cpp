@@ -783,6 +783,45 @@ void read_page_settings() {
     g_pages->off_x = static_cast<float>(g_mod->setting<double>("page_icon_x"));
     g_pages->off_y = static_cast<float>(g_mod->setting<double>("page_icon_y"));
     g_pages->size = static_cast<float>(g_mod->setting<double>("page_icon_size"));
+    g_pages->text_x = static_cast<float>(g_mod->setting<double>("page_text_x"));
+    g_pages->text_y = static_cast<float>(g_mod->setting<double>("page_text_y"));
+}
+
+// 0.16.3: a short menu blip for a pick on page 2. The SDK's ui_sound only plays on a mod's own
+// pages, and no call plays the game's menu sounds on its Weapons screen, so the framework writes
+// a small .wav into its folder (sounds/pick.wav) the first time and plays that.
+int g_pick_sound = -2;  // -2 not tried yet, -1 failed
+void play_pick_sound() {
+    if (g_pick_sound == -2) {
+        g_pick_sound = -1;
+        const std::string folder = g_mod->plugins_folder();
+        if (!folder.empty()) {
+            const std::string dir = folder + "/openrac-weapons/sounds", path = dir + "/pick.wav";
+            std::error_code ec;
+            std::filesystem::create_directories(dir, ec);
+            if (!std::filesystem::exists(path, ec)) {
+                // 16-bit mono 22050 Hz: two quick rising tones with a soft fade.
+                const int rate = 22050, n = rate * 9 / 100;
+                std::vector<std::int16_t> pcm(n);
+                for (int i = 0; i < n; ++i) {
+                    const double t = static_cast<double>(i) / rate;
+                    const double f = i < n / 2 ? 1320.0 : 1760.0;
+                    const double env = std::min(1.0, i / 60.0) * (1.0 - static_cast<double>(i) / n);
+                    pcm[i] = static_cast<std::int16_t>(9000.0 * env * std::sin(2.0 * 3.14159265358979 * f * t));
+                }
+                std::ofstream out(path, std::ios::binary);
+                auto u32 = [&](std::uint32_t v) { out.write(reinterpret_cast<const char*>(&v), 4); };
+                auto u16 = [&](std::uint16_t v) { out.write(reinterpret_cast<const char*>(&v), 2); };
+                out.write("RIFF", 4); u32(36 + 2 * n); out.write("WAVEfmt ", 8);
+                u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16);
+                out.write("data", 4); u32(2 * n);
+                out.write(reinterpret_cast<const char*>(pcm.data()), 2 * n);
+            }
+            g_pick_sound = g_mod->sound_load("sounds/pick.wav");
+        }
+        log(g_pick_sound >= 0 ? "pick sound loaded" : "pick sound not loaded (no sound output or folder)");
+    }
+    if (g_pick_sound >= 0) g_mod->sound_play(g_pick_sound, 0.6f);
 }
 
 void on_tick() {
@@ -860,6 +899,7 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->log = [](const std::string& l) { log(l); };
+        g_pages->beep = [] { play_pick_sound(); };
     }
 
     const bool verified = disc_verified(g_disc->version);

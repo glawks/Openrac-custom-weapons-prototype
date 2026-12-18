@@ -71,3 +71,19 @@ Open for 5b: the name and description shown for a custom cell are the bound weap
 - The overlay draws now: the hint, the name and all three icons. But the icons were in a row near the middle right of the screen. The "measure" read the icon widget's position as (254, 223) at every open, which is a stale value and not the cell's.
 - From the screenshot (2560×1440): the overlay is 5 px a unit across and 3.21 px down. The icons came out exactly 53.5 units apart, so the overlay maths is right. The cells themselves, though, are 40 units apart across and 50.7 down on screen, and the first cell's centre is at about (101.4, 79.3). That is panel (250, 207) + (−148.6, −127.7).
 - **0.16.2** uses those numbers. The nudge settings now default to 0, and the size to 28.
+
+### 0.16.3 (18 Dec): page 2 polish
+
+User feedback on 0.16.2: icons line up, but no glow on the selected cell, no sound on select, no ammo,
+and the name sat lower than the game's own weapon names.
+
+- Glow: the highlighted cell gets three faint warm layers behind it that breathe, and its icon grows
+  a little; the other icons are drawn slightly dimmer.
+- Ammo: a bar under each cell (cell centre + (-11.6, +20), 23.2 x 3.5, cyan fill by ammo/max) and
+  "Ammo: a/b" for the highlighted weapon at panel + (84, 151), measured from the screenshots.
+- Name: moved from the bottom box to where the game writes its weapon's name, panel + (48, 188),
+  no box. Settings page_text_x / page_text_y nudge name and ammo together.
+- Sound: the SDK's ui_sound plays only on a mod's own pages, and nothing plays the game's menu sounds
+  on its Weapons screen. The framework writes a short blip (plugins/openrac-weapons/sounds/pick.wav)
+  the first time and plays it with sound_play on a page-2 Cross pick. Cursor moves keep the game's
+  own sound (the native cursor still moves).

@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <functional>
@@ -45,12 +46,18 @@ struct Snapshot {
     float base_x = 0, base_y = 0;  // the first cell's icon from the panel (measured)
     std::array<int, kCells> image{};  // page 2: each cell's overlay picture, 0 none
     std::string name;          // the highlighted custom weapon
+    int cursor = -1;           // page 2: the highlighted cell
+    std::array<int, kCells> ammo{}, max_ammo{};  // page 2: each cell's (max 0: endless or none)
+    std::uint32_t frame = 0;   // for the highlight's pulse
 };
 
 struct Pages {
     std::mutex lock;
     Snapshot snap;
     float off_x = 0.0f, off_y = 0.0f, size = 28.0f;  // settings page_icon_x/y/size: a nudge
+    float text_x = 0.0f, text_y = 0.0f;              // settings page_text_x/y: name and ammo nudge
+    std::function<void()> beep;                      // 0.16.3: a pick's sound (main.cpp)
+    std::uint32_t frames = 0;
     // 0.16.1: the cell icon's offset from the panel, measured: item_grid_menu_draw leaves the icon
     // widget (menu +0x378, its first field) where it drew the last owned cell, at panel + base +
     // (53.5 col, 47 row), so base = widget - panel - that. Taken while page 1 is drawn.
@@ -242,6 +249,12 @@ struct Pages {
                     const orw::Handle h = cell[j];
                     s.image[j] = h ? std::max(0, image_for(mod, backend.icon_of(registry, h))) : 0;
                 }
+                for (int j = 0; j < kCells; ++j)
+                    if (cell[j]) {
+                        s.ammo[j] = registry.state(cell[j])->ammo;
+                        s.max_ammo[j] = registry.max_ammo(cell[j]);
+                    }
+                s.cursor = last_cursor;
                 if (last_cursor >= 0 && last_cursor < kCells && cell[last_cursor]) s.name = registry.def(cell[last_cursor])->name;
             }
             // Once a run: where the panel and the icon widget are, to place the overlay (5b run 2).
@@ -263,6 +276,7 @@ struct Pages {
                 log(std::string("weapons screen: panel at ") + p + ", icon widget" + w + f);
             }
         }
+        s.frame = ++frames;
         std::lock_guard<std::mutex> g(lock);
         snap = s;
     }
@@ -281,19 +295,57 @@ struct Pages {
         o->text(o->context, 256.0f - tw / 2.0f, 21.0f, th, 0xFFFFFFFFu, hint);
         if (!s.page2) return;
         const bool images_ok = openrac::overlay_has_images(o);
+        // 0.16.3: the highlighted cell pulses as the game's own do; the others are a little dimmer.
+        const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(s.frame) * 0.12f);
         for (int j = 0; j < kCells; ++j) {
-            if (s.image[j] <= 0 || !images_ok) continue;
+            if (s.image[j] <= 0) continue;
             // 0.16.2: placed from the 0.16.1 screenshot (2560x1440: 5 px a unit across, 3.21 down).
             // The cells' centres are 40 units apart across and 50.7 down, the first at panel
             // (250, 207) + (-148.6, -127.7). The widget measure (0.16.1) read a stale position.
             const float x = s.px - 148.6f + off_x + 40.0f * static_cast<float>(j % kColumns);
             const float y = s.py - 127.7f + off_y + 50.7f * static_cast<float>(j / kColumns);
-            o->image(o->context, s.image[j], x, y, size, size, 0.0f, 0xFFFFFFFFu);
+            const float cx = x + size / 2.0f, cy = y + size / 2.0f;
+            const bool lit = j == s.cursor;
+            if (lit) {
+                // A soft glow: layers of faint warm light behind the icon, breathing.
+                for (int k = 3; k >= 1; --k) {
+                    const float r = size / 2.0f + 2.0f + 2.5f * static_cast<float>(k) * (0.7f + 0.3f * pulse);
+                    const auto a = static_cast<std::uint32_t>((22.0f + 26.0f * pulse) / static_cast<float>(k));
+                    o->rect(o->context, cx - r, cy - r, 2.0f * r, 2.0f * r, 0xFFE08200u | a);
+                }
+            }
+            if (images_ok) {
+                const float grow = lit ? 1.0f + 0.08f * pulse : 1.0f;
+                const float w = size * grow;
+                o->image(o->context, s.image[j], cx - w / 2.0f, cy - w / 2.0f, w, w, 0.0f,
+                         lit ? 0xFFFFFFFFu : 0xB8B8B8FFu);
+            }
+            // The ammo bar under the cell, where the game draws its own.
+            if (s.max_ammo[j] > 0) {
+                const float bx = cx - 11.6f, by = cy + 20.0f, bw = 23.2f, bh = 3.5f;
+                const float f = std::min(1.0f, std::max(0.0f, static_cast<float>(s.ammo[j]) / static_cast<float>(s.max_ammo[j])));
+                o->rect(o->context, bx - 0.5f, by - 0.5f, bw + 1.0f, bh + 1.0f, 0x000000B0u);
+                if (f > 0.0f) o->rect(o->context, bx, by, bw * f, bh, 0x4FC3F7FFu);
+            }
         }
         if (!s.name.empty()) {
-            const float nw = o->text_width(o->context, 14.0f, s.name.c_str());
-            o->rect(o->context, 256.0f - nw / 2.0f - 8.0f, 400.0f, nw + 16.0f, 22.0f, 0x101820C0u);
-            o->text(o->context, 256.0f - nw / 2.0f, 404.0f, 14.0f, 0xFFE082FFu, s.name.c_str());
+            // 0.16.3: the name and ammo where the game writes its own weapon's (measured from the
+            // 18 Dec screenshots, from the panel: name centred at +48 +188, ammo at +84 +151).
+            const float nh = 14.0f, nw = o->text_width(o->context, nh, s.name.c_str());
+            const float nx = s.px + 48.0f + text_x - nw / 2.0f, ny = s.py + 188.0f + text_y - nh / 2.0f;
+            o->text(o->context, nx + 1.0f, ny + 1.0f, nh, 0x000000C0u, s.name.c_str());
+            o->text(o->context, nx, ny, nh, 0xFFE082FFu, s.name.c_str());
+            if (s.cursor >= 0 && s.cursor < kCells) {
+                char a[48];
+                if (s.max_ammo[s.cursor] > 0)
+                    std::snprintf(a, sizeof a, "Ammo: %d/%d", s.ammo[s.cursor], s.max_ammo[s.cursor]);
+                else
+                    std::snprintf(a, sizeof a, "Ammo: -");
+                const float ah = 12.0f, aw = o->text_width(o->context, ah, a);
+                const float ax = s.px + 84.0f + text_x - aw / 2.0f, ay = s.py + 151.0f + text_y - ah / 2.0f;
+                o->text(o->context, ax + 1.0f, ay + 1.0f, ah, 0x000000C0u, a);
+                o->text(o->context, ax, ay, ah, 0xFFFFFFFFu, a);
+            }
         }
     }
 
@@ -331,6 +383,7 @@ struct Pages {
         }
         if ((p & kCross) && h) {
             pick = h;
+            if (beep) beep();
             log("weapons page 2: " + registry.def(h)->id + " picked (in hand when play resumes)");
         }
     }
