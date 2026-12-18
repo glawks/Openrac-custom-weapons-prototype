@@ -69,3 +69,4 @@ should give their own. Test pictures from the user (the Blaster's lives in blast
   the Blaster (letterboxed, see-through sides) the next weapon took the Blaster's mask (22460),
   because the mask was read from a buffer that already held our picture. 0.39.2 reads the mask only
   from a buffer still holding the game's picture and keeps it per stock picture index.
+- 0.39.2 PASSED (user, 18 Dec): own pictures with the frame's corners, in any order. 0.39.3 turns the picture probe off by default.

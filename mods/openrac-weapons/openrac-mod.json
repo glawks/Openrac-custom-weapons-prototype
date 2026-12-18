@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.39.2",
+  "version": "0.39.3",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -98,7 +98,7 @@
       "multiplayer": "own",
       "name": "Weapon picture probe (log only)",
       "type": "bool",
-      "default": true,
+      "default": false,
       "section": "Weapons menu pages (phase 5)",
       "description": "Logs where the pause menus' weapon picture is streamed from, and saves each picture it sees to the mod's data folder (picture-probe). Reads only; changes nothing. Applies at the next start."
     },
