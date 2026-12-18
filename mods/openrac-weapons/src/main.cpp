@@ -741,6 +741,58 @@ int32_t svc_set_icon(uint32_t weapon, uint32_t icon) {
     return ORW_OK;
 }
 
+// 0.22.0: the catalog and the last calls before v1 was declared stable.
+uint32_t svc_count() { return static_cast<uint32_t>(g_registry.size()); }
+
+int32_t svc_describe(uint32_t weapon, orw_catalog_entry* out) {
+    if (!g_registry.valid(weapon) || out == nullptr || out->size < sizeof(orw_catalog_entry)) return ORW_E_INVALID;
+    const orw::WeaponDef* d = g_registry.def(weapon);
+    const orw::WeaponState* st = g_registry.state(weapon);
+    out->weapon = weapon;
+    out->id = d->id.c_str();
+    out->name = d->name.c_str();
+    out->description = d->description.c_str();
+    out->icon = g_backend ? g_backend->icon_of(g_registry, weapon) : 0;
+    out->item = orw::rac2::ProxyBackend::kProxyId;
+    out->owned = st->owned ? 1 : 0;
+    out->available = st->owned && st->available ? 1 : 0;
+    out->in_hand = g_backend && g_backend->in_hand(weapon) ? 1 : 0;
+    return ORW_OK;
+}
+
+int32_t svc_find(const char* id, uint32_t* out) {
+    if (id == nullptr || out == nullptr) return ORW_E_INVALID;
+    const orw::Handle h = g_registry.find(id);
+    if (h == orw::kNoWeapon) return ORW_E_INVALID;
+    *out = h;
+    return ORW_OK;
+}
+
+int32_t svc_equip(uint32_t weapon) {
+    if (!g_registry.valid(weapon)) return ORW_E_INVALID;
+    if (!g_verified || !g_registry.state(weapon)->owned || !g_registry.state(weapon)->available) return ORW_E_UNAVAILABLE;
+    g_menu_want = weapon;  // as the menu's rows: carried out at the next tick
+    g_menu_request = true;
+    return ORW_OK;
+}
+
+int32_t svc_grant(uint32_t weapon) {
+    if (!g_registry.valid(weapon)) return ORW_E_INVALID;
+    if (!g_verified) return ORW_E_UNAVAILABLE;
+    if (g_registry.state(weapon)->owned) return ORW_OK;
+    const orw::Result g = g_registry.grant(weapon);
+    log("grant " + g_registry.def(weapon)->id + " (asked by a mod): " + orw::to_string(g));
+    return to_orw(g);
+}
+
+int32_t svc_add_ammo(uint32_t weapon, int32_t amount, int32_t* leftover) {
+    if (!g_registry.valid(weapon)) return ORW_E_INVALID;
+    std::int32_t left = 0;
+    const int32_t r = to_orw(g_registry.add_ammo(weapon, amount, &left));
+    if (leftover) *leftover = left;
+    return r;
+}
+
 orw_service_v1 make_service() {
     orw_service_v1 s{};
     s.size = sizeof s;
@@ -753,6 +805,12 @@ orw_service_v1 make_service() {
     s.set_model_placement = svc_set_model_placement;
     s.model_animate = svc_model_animate;
     s.set_icon = svc_set_icon;
+    s.count = svc_count;
+    s.describe = svc_describe;
+    s.find = svc_find;
+    s.equip = svc_equip;
+    s.grant = svc_grant;
+    s.add_ammo = svc_add_ammo;
     return s;
 }
 
@@ -909,6 +967,15 @@ void on_tick() {
     if (!g_registry.closed()) {
         g_registry.close();
         log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
+        // 0.22.0: the catalog, read back through the service's own calls (a check for testers).
+        for (uint32_t h = 1; h <= svc_count(); ++h) {
+            orw_catalog_entry e{};
+            e.size = sizeof e;
+            uint32_t found = 0;
+            if (svc_describe(h, &e) == ORW_OK && svc_find(e.id, &found) == ORW_OK)
+                log("catalog " + std::to_string(h) + ": " + e.id + " \"" + e.name + "\" item " + std::to_string(e.item) +
+                    (found == h ? "" : " (find disagrees)"));
+        }
     }
     g_registry.tick(g_disc->tick_seconds);
     if (!g_backend->ready()) return;

@@ -106,9 +106,28 @@ Either way the framework moves the XP to your weapon. Crates never give XP.
   unsafe. The framework only uses ids the probe cleared.
 - `on_moby_hit` can only be taken by one mod.
 
+## 6. Other calls and the catalog
+
+Since openrac-weapons 0.22.0 the service table has six more calls. Check `orw->size` before you use them, so your mod still loads on an older framework:
+
+```c
+if (orw->size >= offsetof(orw_service_v1, add_ammo) + sizeof orw->add_ammo) { /* 0.22.0 calls */ }
+```
+
+- `grant(weapon)` gives the weapon without putting it in hand. Use it for a pickup or a shop.
+- `add_ammo(weapon, amount, &leftover)` adds rounds, clamped to the cap. Use it for ammo pickups.
+- `equip(weapon)` puts an owned weapon in hand.
+- `find(id, &handle)` looks a weapon up by its id string.
+- `count()` and `describe(weapon, &entry)` list every registered weapon (id, name, icon, owned, in hand, and the game item it shows as). These are for mods that show weapons rather than add them, such as a weapon wheel. Remember that every custom weapon shows as the same game item (33), so a wheel must not treat that item as a stock weapon.
+
+## Service stability
+
+Version 1 of the service is stable since 0.22.0. Calls and fields already in `service.h` keep their meaning, type and place. New ones are only added at the end of a table or struct, marked with the version that added them. A change that can't be made that way becomes version 2, offered beside version 1. The framework itself is still 0.x and changes inside freely.
+
 ## Limits today
 
 - One borrowed id: only one custom weapon can be in hand at a time.
-- Equipping is from OpenRAC's menu until Phase 5 adds quick select pages.
+- Equip from the quick select wheel, the pause menu's Weapons page 2, or OpenRAC's menu. The wheel has 8 slots; more pages come from EQS (Phase 6).
+- Menu pages and the wheel names are NTSC-U only for now.
 - The framework runs on NTSC-U, PAL and v2.00. Your weapon's own hard-coded
   addresses decide which discs it supports.

@@ -1,4 +1,4 @@
-/* openrac-weapons' service for other mods (phase 4c, EXPERIMENTAL until phase 7).
+/* openrac-weapons' service for other mods. Version 1 is STABLE since openrac-weapons 0.22.0.
  *
  * SPDX-License-Identifier: MIT
  *
@@ -15,6 +15,18 @@
  *
  * Every call is from the game thread (a mod's tick or the trigger callback). Handles are 1 up;
  * 0 is none. Calls return ORW_OK (0) or a negative ORW_E_* value.
+ *
+ * Stability (v1): nothing in this file changes meaning, type or place. New calls and new struct
+ * fields are only ever added at the END, so check a table's or struct's `size` before using a
+ * field added after the first release (each says "Since openrac-weapons x.y.z"). A change that
+ * cannot be made that way becomes version 2, offered beside version 1.
+ *
+ * RaC2 only: `look` and `post_hit`'s victim are RaC2's item ids and moby slots.
+ *
+ * Catalog (since 0.22.0): a mod that shows weapons rather than adds them (a weapon wheel such as
+ * EQS) lists them with `count` and `describe`, finds one with `find`, and equips one with `equip`.
+ * Every registered weapon shows in the game as the borrowed item `item` (one item for all of
+ * them), so a mod that puts items in quick select slots must not treat that item as a stock one.
  */
 #ifndef OPENRAC_WEAPONS_SERVICE_H
 #define OPENRAC_WEAPONS_SERVICE_H
@@ -79,7 +91,7 @@ typedef struct orw_trigger {
     int32_t held;             /* the fire button is down */
     int32_t pressed;          /* it went down this tick */
     int32_t ammo;
-    uint32_t level;           /* 0 the first */
+    uint32_t level;           /* 1 the first (as orw_weapon_info; the comment said 0 until 0.22.0) */
     int32_t ready;            /* shoot would succeed now (ammo and cooldown) */
     float tick_seconds;       /* this disc's tick (1/60 NTSC, 1/50 PAL) */
 } orw_trigger;
@@ -94,6 +106,20 @@ typedef struct orw_weapon_info {
     uint32_t xp;
     uint32_t level;
 } orw_weapon_info;
+
+/* A weapon as the catalog describes it (since 0.22.0). Strings stay valid for the whole run. */
+typedef struct orw_catalog_entry {
+    uint32_t size;            /* set to sizeof(orw_catalog_entry) before the call */
+    uint32_t weapon;          /* the handle */
+    const char* id;           /* "<owner>/<name>" */
+    const char* name;
+    const char* description;
+    uint32_t icon;            /* the game icon it is shown with now (see set_icon) */
+    int32_t item;             /* the borrowed game item it shows as (33 on RaC2) */
+    int32_t owned;
+    int32_t available;        /* owned and not switched off: it can be equipped */
+    int32_t in_hand;
+} orw_catalog_entry;
 
 typedef struct orw_service_v1 {
     uint32_t size; /* sizeof(orw_service_v1) */
@@ -125,6 +151,22 @@ typedef struct orw_service_v1 {
      * it after each level load and calls this again; the framework forgets it at the next load.
      * 0 goes back to the look's icon. */
     int32_t (*set_icon)(uint32_t weapon, uint32_t icon);
+    /* ---- since openrac-weapons 0.22.0 (check `size` first) ---- */
+    /* How many weapons are registered: their handles are 1 to count. Final once registration
+     * closes (the game's first tick). */
+    uint32_t (*count)(void);
+    /* Fills *out (set out->size first) for a weapon. */
+    int32_t (*describe)(uint32_t weapon, orw_catalog_entry* out);
+    /* The handle of the weapon with this id, into *out. ORW_E_INVALID when there is none. */
+    int32_t (*find)(const char* id, uint32_t* out);
+    /* Puts an owned weapon in hand (at the next tick, through the wrench as the menus do).
+     * ORW_E_UNAVAILABLE when it is not owned or is switched off. */
+    int32_t (*equip)(uint32_t weapon);
+    /* Gives the weapon (with its starting ammo the first time) without putting it in hand. */
+    int32_t (*grant)(uint32_t weapon);
+    /* Adds `amount` rounds (negative takes), clamped to 0..its cap. *leftover (may be null) gets
+     * what did not fit. */
+    int32_t (*add_ammo)(uint32_t weapon, int32_t amount, int32_t* leftover);
 } orw_service_v1;
 
 #ifdef __cplusplus
