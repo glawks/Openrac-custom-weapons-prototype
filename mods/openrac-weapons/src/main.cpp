@@ -29,6 +29,7 @@
 #include "menu_pages.hpp"
 #include "vendor_native.hpp"
 #include "colors_probe.hpp"  // 0.32.0: read-only, remove with its hook below
+#include "picture_probe.hpp"  // 0.38.0: read-only, remove with its call in on_frame
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -1447,6 +1448,13 @@ void load(openrac::Mod& mod) {
         on_tick();
         // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only.
         if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
+        // 0.38.0 read-only probe: the pause menus' weapon picture (docs/22).
+        static bool s_pic = g_mod->setting<bool>("picture_probe") && std::string(g_disc->version) == "ntsc";
+        static picture_probe::Probe s_pictures;
+        if (s_pic) {
+            if (!s_pictures.log) s_pictures.log = [](const std::string& l) { log(l); };
+            s_pictures.tick(*g_mod);
+        }
     });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
     make_menu(mod);
