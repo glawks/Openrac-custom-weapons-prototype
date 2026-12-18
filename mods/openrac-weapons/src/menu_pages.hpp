@@ -59,7 +59,7 @@ struct Pages {
     Snapshot snap;
     float off_x = 0.0f, off_y = 0.0f, size = 28.0f;  // settings page_icon_x/y/size: a nudge
     float text_x = 0.0f, text_y = 0.0f;              // settings page_text_x/y: name and ammo nudge
-    std::function<void()> beep;                      // 0.16.3: a pick's sound (main.cpp)
+    std::function<void(int)> beep;  // the game's menu sound (main.cpp): 4 chosen, 5 refused
     int highlight = 0;  // 0 not made yet, -1 failed
     // 0.16.1: the cell icon's offset from the panel, measured: item_grid_menu_draw leaves the icon
     // widget (menu +0x378, its first field) where it drew the last owned cell, at panel + base +
@@ -419,9 +419,10 @@ struct Pages {
             last_cursor = index;
             if (h) log("weapons page 2 cursor on " + registry.def(h)->id);
         }
+        if ((p & kCross) && !h && beep) beep(5);  // an empty cell: the game's refusal
         if ((p & kCross) && h) {
             pick = h;
-            if (beep) beep();
+            if (beep) beep(4);
             log("weapons page 2: " + registry.def(h)->id + " picked (in hand when play resumes)");
         }
     }

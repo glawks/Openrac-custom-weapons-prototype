@@ -787,41 +787,19 @@ void read_page_settings() {
     g_pages->text_y = static_cast<float>(g_mod->setting<double>("page_text_y"));
 }
 
-// 0.16.3: a short menu blip for a pick on page 2. The SDK's ui_sound only plays on a mod's own
-// pages, and no call plays the game's menu sounds on its Weapons screen, so the framework writes
-// a small .wav into its folder (sounds/pick.wav) the first time and plays that.
-int g_pick_sound = -2;  // -2 not tried yet, -1 failed
-void play_pick_sound() {
-    if (g_pick_sound == -2) {
-        g_pick_sound = -1;
-        const std::string folder = g_mod->plugins_folder();
-        if (!folder.empty()) {
-            const std::string dir = folder + "/openrac-weapons/sounds", path = dir + "/pick.wav";
-            std::error_code ec;
-            std::filesystem::create_directories(dir, ec);
-            if (!std::filesystem::exists(path, ec)) {
-                // 16-bit mono 22050 Hz: two quick rising tones with a soft fade.
-                const int rate = 22050, n = rate * 9 / 100;
-                std::vector<std::int16_t> pcm(n);
-                for (int i = 0; i < n; ++i) {
-                    const double t = static_cast<double>(i) / rate;
-                    const double f = i < n / 2 ? 1320.0 : 1760.0;
-                    const double env = std::min(1.0, i / 60.0) * (1.0 - static_cast<double>(i) / n);
-                    pcm[i] = static_cast<std::int16_t>(9000.0 * env * std::sin(2.0 * 3.14159265358979 * f * t));
-                }
-                std::ofstream out(path, std::ios::binary);
-                auto u32 = [&](std::uint32_t v) { out.write(reinterpret_cast<const char*>(&v), 4); };
-                auto u16 = [&](std::uint16_t v) { out.write(reinterpret_cast<const char*>(&v), 2); };
-                out.write("RIFF", 4); u32(36 + 2 * n); out.write("WAVEfmt ", 8);
-                u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16);
-                out.write("data", 4); u32(2 * n);
-                out.write(reinterpret_cast<const char*>(pcm.data()), 2 * n);
-            }
-            g_pick_sound = g_mod->sound_load("sounds/pick.wav");
-        }
-        log(g_pick_sound >= 0 ? "pick sound loaded" : "pick sound not loaded (no sound output or folder)");
+// 0.16.10: the game's own menu sounds, as the Weapons screen plays them (decomp 00345358-pad-g8.c:
+// snd_play_from_global_bank(3 cursor, 4 chosen, 5 refused, 0, 0)); func_002E5E58 on NTSC-U v1.01.
+// The way glawks/Vendor-Buy-All plays the vendor's sound: a game function by its name.
+using MenuSound = int (*)(int, int, int);
+MenuSound g_menu_sound = nullptr;
+bool g_menu_sound_tried = false;
+void play_menu_sound(int sound) {
+    if (!g_menu_sound_tried) {
+        g_menu_sound_tried = true;
+        g_menu_sound = g_mod->function<MenuSound>("func_002E5E58");
+        log(g_menu_sound ? "menu sound found" : "menu sound not found on this disc");
     }
-    if (g_pick_sound >= 0) g_mod->sound_play(g_pick_sound, 0.6f);
+    if (g_menu_sound) g_menu_sound(sound, 0, 0);
 }
 
 void on_tick() {
@@ -899,7 +877,7 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->log = [](const std::string& l) { log(l); };
-        g_pages->beep = [] { play_pick_sound(); };
+        g_pages->beep = [](int sound) { play_menu_sound(sound); };
     }
 
     const bool verified = disc_verified(g_disc->version);
