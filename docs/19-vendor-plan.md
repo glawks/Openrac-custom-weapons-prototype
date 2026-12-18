@@ -36,3 +36,15 @@ The vendor draws each entry from its item's row, and every custom weapon shows a
 2. Walk to a vendor and open it.
 3. Move the cursor a few rows, then press each of L1, R1, L2, R2 once, and open and cancel one purchase.
 4. Leave the vendor, take a screenshot of the vendor screen if you can, and send the log.
+
+## Probe results (0.23.0, NTSC-U, 18 Dec, Oozla vendor)
+
+- The vendor is a carousel along the bottom: 8 entries here, 2 ammo (kind 1: items 30 and 42) then 6 weapons (kind 0). Entry +8 is a moby class (0x5D2...), +12 is 0xCDB for all.
+- The cursor (+0x80) moves with the d-pad: Right is pad bit 0x0020, Left 0x0080. +0x70 follows the cursor once its slide ends, +0x90/+0x94/+0x98/+0x6C animate the slide, +0x04 and +0x64 count frames.
+- **L1, R1, L2 and R2 do nothing at the vendor**: no state word changed when they were pressed. Triangle (0x1000) leaves. Risk 1 is cleared, so R2/L2 can switch to the custom page as on the Weapons screen.
+- No purchase dialog was opened in this run, so +0x84 stayed 0.
+- Layout from the 2560x1440 screenshot, in 512x448 units: the selected carousel icon is centred at about (256.6, 379.6), with icons 41 apart; the name panel at (256.6, 303); the description bar at y 78; the "Cost:" line at y 234, under the weapon's 3D model in the middle panel. The bolts counter is top right.
+
+## Next (needs approval)
+
+Vendor page step: `price` at the end of `orw_weapon_desc`; R2 shows the custom page and L2 goes back. While it is shown, Left/Right and Cross are kept from the game. The overlay covers the native name, cost, description and carousel with its own, and shows the weapon's icon large in place of the 3D model. Cross buys it (or its ammo when owned), with the vendor's own purchase and refusal sounds.
