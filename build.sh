@@ -18,6 +18,5 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 python3 "$SDK/tools/package_mod.py" build/package/orw_weapons -o dist
 python3 "$SDK/tools/package_mod.py" build/package/orw_id_probe -o dist
-# racrl-blaster is Windows only (build.cmd packages it).
 echo
 echo "Done: the archives are in dist/. In the OpenRAC launcher: Mods, Add a mod, and choose it."

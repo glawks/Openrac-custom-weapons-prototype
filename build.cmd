@@ -1,9 +1,8 @@
 @echo off
 rem Builds, tests and packages the custom weapons prototype on Windows.
-rem It makes three installable mods:
+rem It makes two installable mods:
 rem   dist\openrac-weapons-<version>-windows-x86_64.zip           the framework
 rem   dist\openrac-weapons-id-probe-<version>-windows-x86_64.zip  the borrowed-id probe
-rem   dist\racrl-blaster-<version>-windows-x86_64.zip             RACRL's Blaster on the framework
 rem Needs Python 3, CMake 3.20+ and Visual Studio 2019+ (or its Build Tools) with C++.
 rem Ninja is used when found; otherwise the Visual Studio generator.
 rem   build.cmd            build, test, package
@@ -47,7 +46,6 @@ ctest --test-dir build -C Release --output-on-failure || exit /b 1
 
 python "%SDK%\tools\package_mod.py" build\package\orw_weapons -o dist || exit /b 1
 python "%SDK%\tools\package_mod.py" build\package\orw_id_probe -o dist || exit /b 1
-python "%SDK%\tools\package_mod.py" build\package\racrl_blaster -o dist || exit /b 1
 echo.
 echo Done: the archive is in dist\. In the OpenRAC launcher: Mods, Add a mod, and choose it.
 exit /b 0

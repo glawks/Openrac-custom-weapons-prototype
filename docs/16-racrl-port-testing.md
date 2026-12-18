@@ -2,7 +2,7 @@
 
 Build: `racrl-blaster` 0.1.2 with `openrac-weapons` 0.8.0 (unchanged). Plan in
 [15-racrl-port-plan.md](15-racrl-port-plan.md); every change to RACRL's code is
-in [mods/racrl-blaster/CHANGES.md](../mods/racrl-blaster/CHANGES.md).
+in CHANGES.md, now in [glawks/blaster-example](https://github.com/glawks/blaster-example/blob/main/CHANGES.md).
 
 ## Setup (NTSC-U, Windows)
 

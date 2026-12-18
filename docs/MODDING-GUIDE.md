@@ -1,8 +1,8 @@
 # Making a custom weapon for openrac-weapons
 
 For mod authors. The framework is experimental (service v1, Going Commando,
-SDK 1.42). Two working examples: `mods/racrl-blaster` (C, a port of an existing
-weapon mod) and `mods/rac1-blaster` (C++, written for the framework).
+SDK 1.42). Working example: [glawks/blaster-example](https://github.com/glawks/blaster-example)
+(C, RACRL's RaC1 Blaster ported onto the framework; GPL-3.0, in its own repo).
 
 ## What the framework does for you
 
@@ -79,7 +79,7 @@ Either:
 - call `post_hit(weapon, victim_slot, damage, pos, vel)`. The game counts the
   hit, and the kill, for your weapon; or
 - send your own `moby_hit` and set the dying moby's credit byte to 33 before
-  `Moby_RecordDeath` (what racrl-blaster does).
+  `Moby_RecordDeath` (what the Blaster example does).
 
 Either way the framework moves the XP to your weapon. Crates never give XP.
 

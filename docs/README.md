@@ -13,6 +13,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [06-phase3-testing.md](06-phase3-testing.md): what Phase 3 built and the in-game test steps
 - [07-phase4-plan.md](07-phase4-plan.md): Phase 4 plan (own XP and levels per weapon, shot tracking, menu ammo, overlay HUD), approved and built
 - [08-phase4-testing.md](08-phase4-testing.md): what 0.4.0 adds and the Phase 4 in-game test steps
+- 18 Dec 2026: `mods/racrl-blaster` moved to [glawks/blaster-example](https://github.com/glawks/blaster-example) and `mods/rac1-blaster` was removed; docs 09-16 name them as they were.
 - [09-racrl-blaster-review.md](09-racrl-blaster-review.md): read-only review of RACRL's RaC1 Blaster port (GPL; uses item 15) and what hosting it would need
 - [10-phase4b-plan.md](10-phase4b-plan.md): Phase 4b plan, a custom weapon holding the RaC1 Blaster model (prop presentation), approved and built (0.5.0)
 - [11-phase4b-testing.md](11-phase4b-testing.md): the Phase 4b test steps and runs (passes on NTSC-U at 0.5.4)

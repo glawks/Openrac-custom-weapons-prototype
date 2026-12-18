@@ -65,9 +65,10 @@ Mod authors: see [docs/MODDING-GUIDE.md](docs/MODDING-GUIDE.md) to make your own
 
 ## Licenses
 
-Everything here is MIT except [mods/rac1-blaster](mods/rac1-blaster) and
-[mods/racrl-blaster](mods/racrl-blaster), which are GPL-3.0-or-later (their own LICENSE):
-rac1-blaster follows the RaC1 decomp's GPL Blaster code, and racrl-blaster is RACRL's GPL
-Blaster Dev 0.5.5 ported to the framework (its CHANGES.md lists every change). The framework never
-depends on it: it only talks to openrac-weapons through the service in
-[include/openrac-weapons/service.h](include/openrac-weapons/service.h).
+MIT (see [LICENSE](LICENSE)). This repo holds only the framework: example weapons live in their own
+repos and talk to openrac-weapons only through the service in
+[include/openrac-weapons/service.h](include/openrac-weapons/service.h). The Blaster example (RACRL's
+GPL-3.0 RaC1 Blaster on the framework) is [glawks/blaster-example](https://github.com/glawks/blaster-example);
+it moved there from `mods/racrl-blaster` on 18 Dec 2026, and our earlier rewrite (`mods/rac1-blaster`,
+GPL-3.0 because it followed the RaC1 decomp's Blaster) was removed. The phase docs below still name
+those folders as they were then.

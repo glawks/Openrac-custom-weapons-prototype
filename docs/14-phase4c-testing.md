@@ -21,7 +21,7 @@ is in [13-phase4c-probe-testing.md](13-phase4c-probe-testing.md).
     the sidecar unused. The Blaster model settings moved to the Blaster mod. "Hide the held
     stock weapon by" stays here.
 - **rac1-blaster 0.1.0 (GPL-3.0-or-later)**, a new separate mod that requires openrac-weapons
-  0.7.0. See its [README](../mods/rac1-blaster/README.md).
+  0.7.0. (rac1-blaster was removed on 18 Dec 2026.)
   - Fires a bolt every 0.1 s while Circle is held (RaC1: every 6 frames).
   - Bolt speed 40 units/s, range 23 units, both from RaC1's code.
   - Auto-aims at the nearest enemy in sight within 20 units and 30° of Ratchet's facing.

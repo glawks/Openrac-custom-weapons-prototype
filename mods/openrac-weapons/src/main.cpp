@@ -26,7 +26,6 @@
 #include <array>
 
 #include "menu_pages.hpp"
-#include "menu_probe.hpp"
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -121,7 +120,7 @@ bool disc_verified(const char* version) {
     return false;
 }
 
-// ---- the RaC1 Blaster's model (phase 4b) ----
+// ---- a weapon's own model from an installed game's prepared data (phase 4b) ----
 //
 // It is RaC1 game data, so it is never shipped: OpenRAC's prepared RaC1 data has it as a .glb
 // (port/<version>/level_00/mobys/moby_168.glb, its textures beside it under textures/). The mod
@@ -973,8 +972,7 @@ void load(openrac::Mod& mod) {
 
     mod.on_frame([] {
         on_tick();
-        // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only. (The 5a probe,
-        // menu_probe.hpp, is kept for 5c but no longer called.)
+        // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only.
         if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
     });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
