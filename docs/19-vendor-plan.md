@@ -73,3 +73,32 @@ The 0.24.0 overlay page worked but looked messy (the overlay's font, square patc
 Setting `vendor_probe` (on). Each hook calls its original and logs: the list as built (item, kind, class, price text, marked, upgrade), the price asked for the entry under the cursor, the order of colour and text calls in one list draw, every text id the vendor asks for with its string, the preview (cursor, class, preview objects) and any Item_Give while the vendor is open.
 
 Test: open a vendor, move over every entry, open a weapon's purchase dialog and cancel it, buy something cheap (ammo is fine), leave, send the log.
+
+### Hook probe results (0.25.0, NTSC-U, 18 Dec)
+
+- Entries are `{item, kind, class, price text, marked, upgrade}`: class is the preview model (the Lancer's 1490, the Gravity Bomb's 3299, Chopper 2169, ...), price text is 3291 for all.
+- The name is `Text_ById(row name id)` (Pulse Rifle 2684), the description another id (12211: "\x??Pulse Rifle\x??: Zoom in on ..."), "Cost:" 4430, "Ammo" 11721 (the label of ammo entries), Exit 11599, Buy 4389, Back 4388, "How many?" 4391, "You're maxed out!" 4390, "THANK YOU" 11723.
+- `Vendor_Price` gives the cursor entry's price as the cursor moves (Pulse Rifle 20000, Seeker Gun 5000, ...).
+- `Vendor_DrawList` asks `Item_VersionColor` once per entry from cursor-5 to cursor+6 that exists (8 calls at cursor 4 of 8, 6 at cursor 7, 7 at cursor 0), and `Text_ById(11721)` after an ammo entry's colour.
+- `Vendor_Preview` runs as the cursor moves, with the entry's class.
+- Buying ammo did not call `Item_Give`. `BuildList` runs again after the purchase.
+
+## Native vendor (openrac-weapons 0.26.0)
+
+`vendor_native.hpp` replaces the 0.24.0 overlay page (removed with the vendor probe):
+
+- `Vendor_BuildList`: after the game's list, each custom weapon with a price and not owned is added as item 33, kind 0, its look's class, the game's price text.
+- `Vendor_Price`: our entry under the cursor costs its price.
+- `Text_ById`: while our entry is under the cursor, row 33's name id (+0x48) and description id (+0x42) give our name and "name: description" (with the colour codes the game's descriptions use, learnt from them), written to the port's text slots 0x7F10 and 0x7F11.
+- `Vendor_DrawList` + `Item_VersionColor`: row 33's icon (u16 +0x3C) is set to each of our entries' own as its colour is asked, and put back after the draw.
+- `Item_Give(33)` while our entry is under the cursor is the purchase: the framework grants the weapon and the game's give is skipped. The game has already taken the bolts.
+- Setting `vendor_shop` (on). Ammo for owned custom weapons at the vendor is a later step.
+
+Unknowns the test answers: does the vendor show and sell an entry whose row 33 is inactive (+0x00 = 0); is the icon read before or after the colour is asked (if after the wrong entry gets it, an off-by-one); does the purchase go through Item_Give for item 33.
+
+### Test (NTSC-U)
+
+1. Take Test Rifle away in the OpenRAC menu (Custom weapons tab), and have at least 5,000 bolts.
+2. Open a vendor. Scroll to the end: Test Rifle (and Test Lobber and the Blaster 0.3.0 if not owned) should be there with their own icons, the Lancer or Gravity Bomb model, their name, description and price.
+3. Buy Test Rifle. Bolts go down, it leaves the list, and it is owned (put it in hand).
+4. Send the log and a screenshot of one of our entries.

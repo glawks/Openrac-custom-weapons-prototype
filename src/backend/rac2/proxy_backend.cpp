@@ -949,4 +949,11 @@ Result ProxyBackend::assign_quick(Registry& registry, int slot, Handle h) {
     return Result::Ok;
 }
 
+int ProxyBackend::look_class(const Registry& registry, Handle h) const {
+    if (!ready() || !registry.valid(h)) return 0;
+    const int row = look_row(registry.presentation(h));
+    if (row <= 0 || row >= kRecordRows) return 0;
+    return static_cast<int>(m_engine.table_u32(row, record::kClass));
+}
+
 }  // namespace orw::rac2
