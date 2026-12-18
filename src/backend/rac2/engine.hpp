@@ -91,6 +91,13 @@ public:
         return false;
     }
     virtual void set_quick_icon(int slot, std::uint32_t icon) { (void)slot, (void)icon; }
+    // 0.21.0: a whole cache entry (icon, state 0, item), as the Quick Select editor's
+    // AddMenuItemToRing writes it: while the editor is open the cache is its ring, and the game
+    // copies it back into the slots when the editor closes. False when not known.
+    virtual bool set_quick_entry(int slot, int item, std::uint32_t icon) {
+        (void)slot, (void)item, (void)icon;
+        return false;
+    }
     // The item held before the one in hand (D_001A7A04, saved; RACRL's session.h swaps it too),
     // -1 when not known on this disc.
     virtual int last_held() const { return -1; }

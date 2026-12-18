@@ -785,6 +785,8 @@ void read_page_settings() {
     g_pages->size = static_cast<float>(g_mod->setting<double>("page_icon_size"));
     g_pages->text_x = static_cast<float>(g_mod->setting<double>("page_text_x"));
     g_pages->text_y = static_cast<float>(g_mod->setting<double>("page_text_y"));
+    g_pages->editor_x = static_cast<float>(g_mod->setting<double>("editor_page_x"));
+    g_pages->editor_y = static_cast<float>(g_mod->setting<double>("editor_page_y"));
     g_wheel_name_x = static_cast<float>(g_mod->setting<double>("wheel_name_x"));
     g_wheel_name_y = static_cast<float>(g_mod->setting<double>("wheel_name_y"));
 }

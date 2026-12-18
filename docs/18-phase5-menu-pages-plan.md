@@ -114,3 +114,26 @@ the bar in each cell's bottom slot is the weapon's XP, not ammo.
 - 0.16.9 (user: bar is XP, empty at none, fills blue to max; extra levels need extra colours): level 1 fills blue over black; each later level fills in its own colour (green, yellow, orange, red, purple, pink, white) over the previous level's full bar; at the top level the bar is full in the colour that filled it.
 - 0.16.10: the game's own menu sounds instead of the made-up blip. The Weapons screen plays snd_play_from_global_bank(n, 0, 0) (decomp 00345358-pad-g8.c: 3 cursor, 4 chosen, 5 refused), func_002E5E58 on NTSC-U v1.01, called by name with mod.function() as glawks/Vendor-Buy-All does for the vendor's sound. Page 2 plays 4 on a pick and 5 on Cross over an empty cell. (The SDK's ui_sound is RaC1-only in the port: rac2 has no menu_cue.)
 - 0.16.11: the highlight's hole is an octagon too (inset 4, bottom raised 11 above the XP band, corners cut 8), so the inner corners are angled like the game's instead of square.
+
+## 5c: Quick Select editor page 2 (openrac-weapons 0.21.0, 18 Dec)
+
+Approved 18 Dec ("Build it as planned").
+
+- The editor shows the same 24-cell grid as the Weapons screen (relocated 0x259F58), so page 2 reuses the same code. The editor is the pause page relocated 0x25A058; ed = arena + 0x3A388. Its cursor is ed +0x814 (x) and +0x818 (y), and only while ed +0x81C is 0 (1 is the small gadget grid, which is left alone). Its panel is the Pair pointer at ed +0x80C (decomp `radial_menu_draw_info_left`).
+- R2 shows page 2, L2 goes back, leaving the screen puts the stock grid back. L3/R3 are not touched (kept for ring pages later, the user's decision).
+- While the editor is open, its ring is the wheel cache (`g_radial_menu_pages[0]`, 8 entries of 0x1C: icon +0, state +4, item +0x18). The game's `AddMenuItemToRing` refuses item 0 and an unowned item, so Cross on a custom cell is kept from the game. The framework calls `ProxyBackend::assign_quick`, which:
+  - empties any other slot that held the same weapon (as the game moves an item already on the ring);
+  - writes the ring entry (item 33, the weapon's icon, state 0) and the quick select slot, and records the weapon for the slot (`m_quick_weapon`);
+  - binds the weapon's row first when nothing is bound, so 33 is owned and the ring draws it.
+  It then plays the chosen sound (4) or refusal (5), and moves the ring slot (ed +0x7CC) on, wrapping after 7, as the game does.
+- Square (clear) is the game's own. When play resumes, the framework sees the slot no longer holds 33 and forgets its weapon.
+- New settings `editor_page_x/y` nudge the overlay on the editor's page, since its panel offset was not measured. The log prints "quick select editor: panel at x y" once.
+
+### Test (NTSC-U)
+
+1. Open the Quick Select editor and press R2. Check that the custom icons sit in the cells (if not, send a screenshot; `editor_page_x/y` move them).
+2. Pick a ring slot with L1/R1, then press Cross on a custom weapon. You should hear the chosen sound, see its icon in the ring slot, and the ring slot should move on.
+3. Put the same weapon in a second slot. It should leave the first slot.
+4. Clear one custom slot with Square.
+5. Close the menu. Open the wheel and check that the slots and icons match, then equip each custom weapon from the wheel.
+6. Save, reload, and check the slots again.

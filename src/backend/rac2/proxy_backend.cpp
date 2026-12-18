@@ -923,4 +923,30 @@ Handle ProxyBackend::wheel_names(const Registry& registry, bool open, int hover)
     return kNoWeapon;
 }
 
+Result ProxyBackend::assign_quick(Registry& registry, int slot, Handle h) {
+    if (!m_enabled || !m_quick_on) return Result::NotAvailable;
+    if (slot < 0 || slot >= Engine::kQuickSlots || !registry.valid(h)) return Result::Unknown;
+    if (!registry.state(h)->owned) return Result::NotOwned;
+    if (!registry.state(h)->available) return Result::NotAvailable;
+    if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return Result::NotAvailable;
+    // 33 must be owned for the ring to draw it (and for the game to keep it): bind h's row when
+    // nothing is bound, as after a load.
+    if (m_bound == kNoWeapon && m_phase == Phase::Idle && m_engine.hand() != kProxyId) prepare_row(registry, h);
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        if (i == slot || m_quick_weapon[i] != h) continue;
+        m_quick_weapon[i] = kNoWeapon;
+        m_engine.set_quick_entry(i, 0, 0);
+        if (m_engine.quick_slot(i) == kProxyId) m_engine.set_quick_slot(i, 0);
+        logf("quick select editor: %s moved from slot %d", registry.def(h)->id.c_str(), i);
+    }
+    m_quick_weapon[slot] = h;
+    const bool ring = m_engine.set_quick_entry(slot, kProxyId, icon_of(registry, h));
+    m_engine.set_quick_slot(slot, kProxyId);
+    if (m_quick_given.size() <= h) m_quick_given.resize(h + 1, 0);
+    m_quick_given[h] = 1;
+    ++m_quick_rev;
+    logf("quick select editor: %s put in slot %d%s", registry.def(h)->id.c_str(), slot, ring ? "" : " (ring not found)");
+    return Result::Ok;
+}
+
 }  // namespace orw::rac2

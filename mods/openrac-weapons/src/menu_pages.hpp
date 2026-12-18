@@ -11,6 +11,12 @@
 // weapon's icon over its cell with the overlay, from the icon's own pixels in the game's icon
 // tables (relocated 0x1B1888, the layout RACRL's icons.h writes), plus the page hint and the
 // highlighted weapon's name.
+// 0.21.0 (5c): the Quick Select editor shows the same grid (same table, its own cursor at ed
+// +0x814/+0x818, ring slot ed +0x7CC, panel *(ed +0x80C)), so R2/L2 work there too. Cross on a
+// custom cell is kept from the game (its AddMenuItemToRing refuses item 0) and the framework puts
+// the weapon in the ring slot itself (ProxyBackend::assign_quick), then moves the ring slot on as
+// the game does. Square (clear) and L1/R1 (ring slot) stay the game's. L3/R3 are left free for
+// ring pages later.
 // Facts from the 5a probe (18 Dec); the approach is RACRL's grid.h, written anew (no code copied).
 #pragma once
 #include <openrac/mod.hpp>
@@ -39,7 +45,8 @@ constexpr std::array<std::uint16_t, kCells> kStock = {30, 42, 22, 24, 23, 41, 26
 
 // What the overlay draws, copied each tick (the overlay may run on another thread).
 struct Snapshot {
-    bool weapons = false;      // the Weapons screen is open
+    bool weapons = false;      // a grid screen is open (Weapons or the Quick Select editor)
+    bool editor = false;       // it is the editor
     bool page2 = false;
     bool have_custom = false;  // page 2 has something
     float px = 0, py = 0;      // the panel's position (menu +0x498)
@@ -59,6 +66,10 @@ struct Pages {
     Snapshot snap;
     float off_x = 0.0f, off_y = 0.0f, size = 28.0f;  // settings page_icon_x/y/size: a nudge
     float text_x = 0.0f, text_y = 0.0f;              // settings page_text_x/y: name and ammo nudge
+    float editor_x = 0.0f, editor_y = 0.0f;          // settings editor_page_x/y: the editor's nudge (0.21.0)
+    enum Screen { kNone, kWeapons, kEditor };
+    Screen shown_on = kNone;             // the screen page 2 is shown on
+    bool editor_logged = false;
     std::function<void(int)> beep;  // the game's menu sound (main.cpp): 4 chosen, 5 refused
     int highlight = 0;  // 0 not made yet, -1 failed
     // 0.16.1: the cell icon's offset from the panel, measured: item_grid_menu_draw leaves the icon
@@ -95,6 +106,52 @@ struct Pages {
         return grid;
     }
 
+    // 0.21.0: either grid screen: the grid's address, else 0. `menu` is the screen's object (inv
+    // or ed). In the editor the grid only takes the cursor while ed +0x81C is 0 (1 is the small
+    // gadget grid).
+    static std::uint32_t find_grid(openrac::Mod& mod, Screen* screen, std::uint32_t* menu) {
+        *screen = kNone;
+        const auto mem = mod.memory();
+        const std::uint32_t mode = mod.relocate(0x001A8BB0u), pause = mod.relocate(0x001F2840u);
+        const std::uint32_t arena_at = mod.relocate(0x001A8CFCu);
+        if (!valid(mode) || !valid(pause) || !valid(arena_at)) return 0;
+        if (mem.read<std::int32_t>(mode) != 3 || mem.read<std::int32_t>(pause + 4) <= 0) return 0;
+        const std::uint32_t page = mem.read<std::uint32_t>(pause + 20);
+        const std::uint32_t arena = mem.read<std::uint32_t>(arena_at);
+        const std::uint32_t grid = mod.relocate(0x00259F58u);
+        if (!valid(arena) || !valid(grid)) return 0;
+        if (page == mod.relocate(0x00259D40u)) {
+            *screen = kWeapons;
+            *menu = arena + 0x39590u;
+        } else if (page == mod.relocate(0x0025A058u)) {
+            *screen = kEditor;
+            *menu = arena + 0x3A388u;
+        } else {
+            return 0;
+        }
+        return grid;
+    }
+    // The cursor's cell, -1 when not on the big grid.
+    static int cursor_cell(openrac::Mod& mod, Screen screen, std::uint32_t menu) {
+        const auto mem = mod.memory();
+        int x = -1, y = -1;
+        if (screen == kWeapons) {
+            x = mem.read<std::int32_t>(menu + 0x4FC);
+            y = mem.read<std::int32_t>(menu + 0x500);
+        } else if (screen == kEditor) {
+            if (mem.read<std::int32_t>(menu + 0x81C) != 0) return -1;
+            x = mem.read<std::int32_t>(menu + 0x814);
+            y = mem.read<std::int32_t>(menu + 0x818);
+        }
+        const int index = x >= 0 && x < kColumns && y >= 0 ? x + kColumns * y : -1;
+        return index < kCells ? index : -1;
+    }
+    // The panel the grid is drawn from (Weapons: inv +0x498, editor: ed +0x80C).
+    static std::uint32_t panel_of(openrac::Mod& mod, Screen screen, std::uint32_t menu) {
+        if (screen == kNone) return 0;
+        return mod.memory().read<std::uint32_t>(menu + (screen == kWeapons ? 0x498u : 0x80Cu));
+    }
+
     // Pad callback (before the game reads it): note presses, and keep Cross on a custom cell from
     // the game. Returns the buttons to give the game.
     std::uint16_t pad(openrac::Mod& mod, std::uint16_t buttons) {
@@ -102,8 +159,10 @@ struct Pages {
         pressed |= static_cast<std::uint16_t>(down & last);
         last = buttons;
         if (!on) return buttons;
-        std::uint32_t inv = 0;
-        if (weapons_grid(mod, &inv) != grid) return buttons;
+        Screen screen = kNone;
+        std::uint32_t menu = 0;
+        if (find_grid(mod, &screen, &menu) != grid || screen != shown_on) return buttons;
+        if (cursor_cell(mod, screen, menu) < 0) return buttons;  // the editor's gadget grid
         if (down & kCross) return static_cast<std::uint16_t>(buttons | kCross);
         return buttons;
     }
@@ -111,6 +170,7 @@ struct Pages {
     void restore(openrac::Mod& mod, const char* why) {
         if (!on) return;
         on = false;
+        shown_on = kNone;
         if (valid(grid)) {
             const auto mem = mod.memory();
             for (int i = 0; i < kCells * kCellSize; ++i) mem.write<std::uint8_t>(grid + static_cast<std::uint32_t>(i), stock[i]);
@@ -262,13 +322,21 @@ struct Pages {
         // The overlay's copy.
         Snapshot s;
         std::uint32_t inv = 0;
-        if (weapons_grid(mod, &inv) != 0) {
+        Screen screen = kNone;
+        if (find_grid(mod, &screen, &inv) != 0) {
             const auto mem = mod.memory();
             s.weapons = true;
+            s.editor = screen == kEditor;
             s.page2 = on;
             s.base_x = base_x;
             s.base_y = base_y;
-            const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498);
+            const std::uint32_t pos = panel_of(mod, screen, inv);
+            if (s.editor && !editor_logged && valid(pos)) {
+                editor_logged = true;
+                char b[96];
+                std::snprintf(b, sizeof b, "quick select editor: panel at %.1f %.1f", mem.read<float>(pos), mem.read<float>(pos + 4));
+                log(b);
+            }
             if (valid(pos)) {
                 s.px = mem.read<float>(pos);
                 s.py = mem.read<float>(pos + 4);
@@ -299,7 +367,7 @@ struct Pages {
                 if (last_cursor >= 0 && last_cursor < kCells && cell[last_cursor]) s.name = registry.def(cell[last_cursor])->name;
             }
             // Once a run: where the panel and the icon widget are, to place the overlay (5b run 2).
-            if (!dumped && valid(pos)) {
+            if (!dumped && valid(pos) && screen == kWeapons) {
                 dumped = true;
                 std::string w;
                 for (std::uint32_t k = 0; k < 16; ++k) {
@@ -336,6 +404,11 @@ struct Pages {
         o->text(o->context, 256.0f - tw / 2.0f, 21.0f, th, 0xFFFFFFFFu, hint);
         if (!s.page2) return;
         const bool images_ok = openrac::overlay_has_images(o);
+        // 0.21.0: the editor's grid is placed from its own panel; its nudge is on top (settings).
+        if (s.editor) {
+            s.px += editor_x;
+            s.py += editor_y;
+        }
         for (int j = 0; j < kCells; ++j) {
             if (s.image[j] <= 0) continue;
             // The icon's centre (o->image draws centred). Placed from the 0.16.1 screenshot
@@ -392,11 +465,14 @@ struct Pages {
     void tick_pages(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         const std::uint16_t p = pressed;
         pressed = 0;
-        std::uint32_t inv = 0;
-        const std::uint32_t g = weapons_grid(mod, &inv);
-        if (g == 0) {
-            restore(mod, "screen left");
+        std::uint32_t menu = 0;
+        Screen screen = kNone;
+        const std::uint32_t g = find_grid(mod, &screen, &menu);
+        if (g == 0 || (on && screen != shown_on)) {
+            restore(mod, g == 0 ? "screen left" : "screen changed");
             last_cursor = -1;
+        }
+        if (g == 0) {
             // Play again: the weapon picked on page 2 goes in hand.
             if (pick != orw::kNoWeapon && mod.play_status().phase == OPENRAC_PLAY_PLAYING) {
                 const orw::Handle h = pick;
@@ -406,27 +482,38 @@ struct Pages {
             }
             return;
         }
-        const auto mem = mod.memory();
-        const int x = mem.read<std::int32_t>(inv + 0x4FC), y = mem.read<std::int32_t>(inv + 0x500);
-        const int index = x >= 0 && x < kColumns && y >= 0 ? x + kColumns * y : -1;
-        if (!on && (p & kR2)) {
+        const int index = cursor_cell(mod, screen, menu);
+        if (!on && (p & kR2) && index >= 0) {
             grid = g;
-            show(mod, registry, backend);
-        } else if (on && (p & kL2)) {
+            if (show(mod, registry, backend)) shown_on = screen;
+        } else if (on && (p & kL2) && index >= 0) {
             restore(mod, "L2");
         }
-        if (!on || index < 0 || index >= kCells) return;
+        if (!on || index < 0) return;
         const orw::Handle h = cell[index];
         if (index != last_cursor) {
             last_cursor = index;
             if (h) log("weapons page 2 cursor on " + registry.def(h)->id);
         }
-        if ((p & kCross) && !h && beep) beep(5);  // an empty cell: the game's refusal
-        if ((p & kCross) && h) {
-            pick = h;
-            if (beep) beep(4);
-            log("weapons page 2: " + registry.def(h)->id + " picked (in hand when play resumes)");
+        if (!(p & kCross)) return;
+        if (screen == kEditor) {
+            // The game's AddMenuItemToRing, for a custom cell: the ring slot gets the weapon (or
+            // the refusal sound), and the ring slot moves on either way.
+            const auto mem = mod.memory();
+            const int slot = mem.read<std::int32_t>(menu + 0x7CC);
+            const orw::Result r = h ? backend.assign_quick(registry, slot, h) : orw::Result::Unknown;
+            if (beep) beep(r == orw::Result::Ok ? 4 : 5);
+            if (h) log("quick select editor page 2: " + registry.def(h)->id + " to slot " + std::to_string(slot) + ": " + orw::to_string(r));
+            if (slot >= 0 && slot < 8) mem.write<std::int32_t>(menu + 0x7CC, slot >= 7 ? 0 : slot + 1);
+            return;
         }
+        if (!h) {
+            if (beep) beep(5);  // an empty cell: the game's refusal
+            return;
+        }
+        pick = h;
+        if (beep) beep(4);
+        log("weapons page 2: " + registry.def(h)->id + " picked (in hand when play resumes)");
     }
 };
 

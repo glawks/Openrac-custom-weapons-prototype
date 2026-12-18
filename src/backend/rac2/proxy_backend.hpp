@@ -152,6 +152,11 @@ public:
     // takes the base colour (the wheel colours an icon by its item's row version,
     // shop_choose_item_colors), not the bound look's upgraded colour.
     Handle wheel_names(const Registry& registry, bool open, int hover);
+    // 0.21.0 (5c): the Quick Select editor's page 2 put `h` in ring slot `slot`: the slot holds
+    // the proxy for h, and any other slot that held h is emptied (as the game moves an item that
+    // is already on the ring). Works on the editor's ring (the wheel cache) and on the slots, so
+    // it holds whether or not the game copies the ring back when the editor closes.
+    Result assign_quick(Registry& registry, int slot, Handle h);
     Handle quick_weapon(int slot) const { return slot >= 0 && slot < 8 ? m_quick_weapon[slot] : kNoWeapon; }
     // The slot holding the proxy, or -1.
     int quick_slot_of_proxy() const;

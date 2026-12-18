@@ -113,6 +113,15 @@ public:
         const openrac::gaddr cache = quick_cache();
         if (cache != 0 && slot >= 0 && slot < kQuickSlots) mem().write<std::uint32_t>(cache + 0x1C * u(slot), icon);
     }
+    bool set_quick_entry(int slot, int item, std::uint32_t icon) override {
+        const openrac::gaddr cache = quick_cache();
+        if (cache == 0 || slot < 0 || slot >= kQuickSlots) return false;
+        const openrac::gaddr at = cache + 0x1C * u(slot);
+        mem().write<std::uint32_t>(at, icon);
+        mem().write<std::int32_t>(at + 4, 0);
+        mem().write<std::int32_t>(at + 0x18, item);
+        return true;
+    }
     void set_last_held(int id) override {
         if (std::string(m_disc.version) == "ntsc") mem().write<std::int32_t>(0x001A7A04u, id);
     }
