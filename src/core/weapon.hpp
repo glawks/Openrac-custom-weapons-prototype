@@ -82,6 +82,7 @@ struct WeaponDef {
     std::int32_t ammo_price = 0;
     // 0.24.0: bolts to buy the weapon at the vendor's custom page; 0 not sold there.
     std::int32_t price = 0;
+    std::int32_t vendor_planet = 0;  // RaC2 level id: sold once visited; 0 from the start
 
     // ---- a model of its own (since phase 4b) ----
     // A mesh the backend shows in place of the presentation's held model ("" for none): a path

@@ -113,3 +113,13 @@ The log line "unlit cells drawn with stand-in id N" says which id was borrowed.
 - 0.36.0 run 2 (user, 18 Dec): native name and "Ammo: a/b" PASS (Test Rifle 120/120, Blaster
   172/200, no doubled text). Still open: the preview model in the top right is row 33's (the bound
   look's) for every custom cell, not each weapon's.
+
+## 0.37.0 (18 Dec): service v1 laid out afresh, vendor planet
+
+User (18 Dec): no mods are public yet, so v1 is cleaned rather than kept append-only. `orw_weapon_desc`
+is grouped (who, behaviour, ammo, levels, vendor, hand model, menu model), `reserved0` and the
+"since" markers are gone, and registration needs the full struct. The service table is grouped
+(register, catalog, own/hold, fire, model/icon). New `vendor_planet` (RaC2 level id): the vendor lists
+the weapon only once the game's visited flag for that level (0x1A7BC8, NTSC v1.01) is set; 0 from
+the start. blaster-example 0.4.0 is rebuilt against it. Docs: MODDING-GUIDE sections 6, 7 and
+stability.

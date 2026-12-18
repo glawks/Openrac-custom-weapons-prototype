@@ -44,15 +44,17 @@ static void find_framework(void *user) {
     if (api->service_find(self, ORW_SERVICE_NAME, ORW_SERVICE_VERSION, &s) != OPENRAC_OK)
         return; /* framework missing */
     orw = s.table;
-    orw_weapon_desc d = {.size = sizeof d,
+    orw_weapon_desc d = {.size = sizeof d,   /* fields in declaration order (C++ needs it) */
         .owner = "my-mod", .id = "my-mod/my-gun", .name = "My Gun",
         .description = "What it does.",
         .look = 42,              /* stock weapon whose hand pose it borrows */
-        .max_ammo = 200, .starting_ammo = 100,
-        .cooldown_seconds = 0.1f,
         .flags = ORW_FIRE_CUSTOM,
+        .cooldown_seconds = 0.1f,
+        .max_ammo = 200, .starting_ammo = 100,
         .level_count = 3, .level_xp = {3000, 9000},
-        .level_max_ammo = {200, 250, 300}, .ammo_price = 5};
+        .level_max_ammo = {200, 250, 300},
+        .price = 2500, .ammo_price = 5,
+        .vendor_planet = 0};     /* sold from the start */
     orw->register_weapon(&d, on_trigger, NULL, &weapon);
 }
 /* in openrac_mod_load: */
@@ -108,27 +110,23 @@ Either way the framework moves the XP to your weapon. Crates never give XP.
 
 ## 6. Other calls and the catalog
 
-Since openrac-weapons 0.22.0 the service table has six more calls. Check `orw->size` before you use them, so your mod still loads on an older framework:
-
-```c
-if (orw->size >= offsetof(orw_service_v1, add_ammo) + sizeof orw->add_ammo) { /* 0.22.0 calls */ }
-```
+The service table is grouped: registering, catalog, owning and holding, firing, model and icon.
 
 - `grant(weapon)` gives the weapon without putting it in hand. Use it for a pickup or a shop.
 - `add_ammo(weapon, amount, &leftover)` adds rounds, clamped to the cap. Use it for ammo pickups.
-- `equip(weapon)` puts an owned weapon in hand.
+- `equip(weapon)` puts an owned weapon in hand; `grant_and_equip` does both.
 - `find(id, &handle)` looks a weapon up by its id string.
 - `count()` and `describe(weapon, &entry)` list every registered weapon (id, name, icon, owned, in hand, and the game item it shows as). These are for mods that show weapons rather than add them, such as a weapon wheel. Remember that every custom weapon shows as the same game item (33), so a wheel must not treat that item as a stock weapon.
 
 ## 7. Selling it at the vendor
 
-Since 0.24.0, `orw_weapon_desc` has a `price` field (bolts). Set it, with `size = sizeof(orw_weapon_desc)`, and the weapon appears in the vendor's own list (NTSC-U for now; since 0.26.0 as a native entry). A price of 0 means not sold. Once a player owns it, the vendor sells its ammo at `ammo_price` (since 0.27.0). Mods built against an older `service.h` pass a smaller size, and their weapons are simply not sold.
+Set `price` (bolts) and the weapon appears in the vendor's own list as a native entry (NTSC-U for now). A price of 0 means not sold. Set `vendor_planet` to a RaC2 level id and it is only sold once the player has visited that planet (the game's own visited flags), as the base game adds weapons planet by planet; 0 sells it from the start. Once a player owns it, the vendor sells its ammo at `ammo_price` bolts a round.
 
-Since 0.28.0 the vendor's preview can show the weapon's own model. It uses `menu_model_game`/`menu_model_source` (a .glb in an installed game's prepared data, with `menu_model_scale`, `_offset`, `_rotation`), else `model_game`/`model_source`, else the look's model. A weapon that draws its own hand model (as the Blaster example does) passes only the `menu_model_*` fields. The setting `vendor_model_scale` scales it for tuning. Since 0.31.0 the framework sizes and places the preview itself: it scales the mesh to the size of the look weapon's own stock mesh (box diagonal) and raises or lowers it along the spin axis so its middle is as high as the stock weapon's would be. `menu_model_scale` is then only a fallback for when the stock mesh cannot be found; authors give the turn (`menu_model_rotation`) so the model stands upright.
+The vendor's preview shows the weapon's own model. It uses `menu_model_game`/`menu_model_source` (a .glb in an installed game's prepared data, with `menu_model_scale`, `_offset`, `_rotation`), else `model_game`/`model_source`, else the look's model. A weapon that draws its own hand model (as the Blaster example does) passes only the `menu_model_*` fields. The framework sizes and places the preview itself: it scales the mesh to the size of the look weapon's own stock mesh (box diagonal) and raises or lowers it along the spin axis so its middle is as high as the stock weapon's would be. `menu_model_scale` is only a fallback for when the stock mesh cannot be found; authors give the turn (`menu_model_rotation`) so the model stands upright. The setting `vendor_model_scale` scales it for tuning.
 
 ## Service stability
 
-Version 1 of the service is stable since 0.22.0. Calls and fields already in `service.h` keep their meaning, type and place. New ones are only added at the end of a table or struct, marked with the version that added them, and never in the old struct's tail padding. A change that can't be made that way becomes version 2, offered beside version 1. The framework itself is still 0.x and changes inside freely.
+Version 1 was laid out afresh in openrac-weapons 0.37.0, before any mod was published; a mod built against an older `service.h` must be rebuilt (its weapons are refused with "a short or empty description"). From 0.37.0 on, calls and fields already in `service.h` keep their meaning, type and place. New ones are only added at the end of a table or struct, marked with the version that added them, and never in the old struct's tail padding; check `size` before using them. A change that can't be made that way becomes version 2, offered beside version 1. The framework itself is still 0.x and changes inside freely.
 
 ## Limits today
 

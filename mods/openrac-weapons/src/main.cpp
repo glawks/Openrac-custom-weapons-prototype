@@ -685,7 +685,7 @@ int32_t to_orw(orw::Result r) {
 }
 
 int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* user, uint32_t* out) {
-    if (d == nullptr || d->size < offsetof(orw_weapon_desc, reserved0) || d->owner == nullptr || d->id == nullptr ||
+    if (d == nullptr || d->size < sizeof(orw_weapon_desc) || d->owner == nullptr || d->id == nullptr ||
         d->name == nullptr) {
         log("service register: a short or empty description");
         return ORW_E_INVALID;
@@ -715,8 +715,8 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     }
     def.xp_scale = d->xp_scale > 0.0f ? d->xp_scale : 1.0f;
     def.ammo_price = d->ammo_price;
-    // 0.24.0: the price is read only from a description that has it (v1 grows at the end).
-    if (d->size >= offsetof(orw_weapon_desc, price) + sizeof d->price && d->price > 0) def.price = d->price;
+    if (d->price > 0) def.price = d->price;
+    def.vendor_planet = d->vendor_planet > 0 ? d->vendor_planet : 0;
     if (d->model_game && d->model_source && *d->model_game && *d->model_source) {
         def.model = prepare_model(*g_mod, d->model_game, d->model_source);
         if (!def.model.empty() && g_model_centre_ok) {
@@ -730,8 +730,8 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
         def.model_offset[i] = d->model_offset[i];
         def.model_rotation[i] = d->model_rotation[i];
     }
-    // 0.28.0: a model for menus only, from a description that has it.
-    if (d->size >= offsetof(orw_weapon_desc, menu_model_rotation) + sizeof d->menu_model_rotation) {
+    // A model for menus only.
+    {
         if (d->menu_model_game && d->menu_model_source && *d->menu_model_game && *d->menu_model_source) {
             def.menu_model = prepare_model(*g_mod, d->menu_model_game, d->menu_model_source);
             if (!def.menu_model.empty() && g_model_centre_ok) {

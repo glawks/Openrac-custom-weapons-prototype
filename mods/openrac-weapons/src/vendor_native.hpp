@@ -388,6 +388,9 @@ struct Vendor {
         }
         for (orw::Handle h = 1; h <= registry.size() && n < 64; ++h) {
             if (registry.state(h)->owned || registry.def(h)->price <= 0) continue;
+            // 0.37.0: from its planet on, as the base game adds weapons (visited flags 0x1A7BC8).
+            const std::int32_t planet = registry.def(h)->vendor_planet;
+            if (planet > 0 && planet < 64 && mem.read<std::uint8_t>(0x001A7BC8u + static_cast<std::uint32_t>(planet)) == 0) continue;
             const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(n);
             mem.write<std::int32_t>(e, kProxy);
             mem.write<std::int32_t>(e + 4, 0);
