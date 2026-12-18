@@ -88,6 +88,8 @@ enum MenuAction : std::uint32_t {
     kMenuB,
     kMenuRelease,
     kMenuRefill,
+    kMenuRevokeA,
+    kMenuRevokeB,
     kMenuBuyA,
     kMenuBuyB,
     kMenuXpA,
@@ -112,6 +114,7 @@ bool g_menu_refill = false;
 float g_probe_damage = 0.0f;  // phase 4c-1: a hit to post this tick (0 none)
 int g_hits_logged = 0;
 orw::Handle g_menu_buy = orw::kNoWeapon;
+orw::Handle g_menu_revoke = orw::kNoWeapon;  // 0.24.0: to test buying at the vendor
 orw::Handle g_menu_xp = orw::kNoWeapon;
 std::uint64_t g_menu_shown_revision = ~0ull;
 std::uint64_t g_saved_revision = ~0ull;
@@ -426,6 +429,8 @@ void on_tick_boundary() {
         case kMenuC: g_menu_want = g_weapon_c, g_menu_request = true; break;
         case kMenuRelease: g_menu_want = orw::kNoWeapon, g_menu_request = true; break;
         case kMenuRefill: g_menu_refill = true; break;
+        case kMenuRevokeA: g_menu_revoke = g_weapon_a; break;
+        case kMenuRevokeB: g_menu_revoke = g_weapon_b; break;
         case kMenuBuyA: g_menu_buy = g_weapon_a; break;
         case kMenuBuyB: g_menu_buy = g_weapon_b; break;
         case kMenuXpA: g_menu_xp = g_weapon_a; break;
@@ -464,6 +469,8 @@ void make_menu(openrac::Mod& mod) {
         {"Another mod's weapon (the RaC1 Blaster mod)", nullptr, kMenuC, "Put in hand"},
         {"Give the hand back (wrench)", nullptr, kMenuRelease, "Put in hand"},
         {"Refill both (free)", nullptr, kMenuRefill, "Ammo"},
+        {"Take Test Rifle away (to buy it at a vendor)", nullptr, kMenuRevokeA, "Vendor (testing)"},
+        {"Take Test Lobber away (to buy it at a vendor)", nullptr, kMenuRevokeB, "Vendor (testing)"},
         {"Buy Test Rifle ammo (10 bolts a round)", nullptr, kMenuBuyA, "Ammo"},
         {"Buy Test Lobber ammo (100 bolts a round)", nullptr, kMenuBuyB, "Ammo"},
         {"Test Rifle: XP to the next level", nullptr, kMenuXpA, "Experience (testing)"},
@@ -489,7 +496,7 @@ void make_menu(openrac::Mod& mod) {
         mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
     }
     if (!g_verified) {
-        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC, kMenuProbeHit, kMenuProbeKill}) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuRevokeA, kMenuRevokeB, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC, kMenuProbeHit, kMenuProbeKill}) {
             mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
         }
     }
@@ -558,6 +565,15 @@ void read_menu_requests() {
             if (g_registry.valid(h) && g_registry.state(h)->owned) g_registry.set_ammo(h, g_registry.max_ammo(h));
         }
         log("refilled the test weapons");
+    }
+    if (g_menu_revoke != orw::kNoWeapon) {
+        const orw::Handle h = g_menu_revoke;
+        g_menu_revoke = orw::kNoWeapon;
+        if (g_registry.valid(h) && g_backend->in_hand(h)) {
+            log("take away " + g_registry.def(h)->id + ": refused while it is in hand");
+        } else if (g_registry.valid(h)) {
+            log("take away " + g_registry.def(h)->id + ": " + orw::to_string(g_registry.revoke(h)));
+        }
     }
     if (g_menu_buy != orw::kNoWeapon) {
         const orw::Handle h = g_menu_buy;

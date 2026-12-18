@@ -58,7 +58,7 @@ Vendor page step: `price` at the end of `orw_weapon_desc`; R2 shows the custom p
 
 ### Test (NTSC-U)
 
-1. Use the OpenRAC menu to take away Test Rifle (or use a save where it is not owned), then open a vendor. "Custom weapons > R2" shows at the top.
+1. In the OpenRAC menu, tab Custom weapons, use "Take Test Rifle away" (not while it is in hand), then open a vendor. "Custom weapons > R2" shows at the top.
 2. Press R2. Check that the page covers the vendor's own name, model and carousel (send a screenshot), and that Left/Right move between custom weapons.
 3. Press Cross with too few bolts (refusal sound), then with enough: bolts go down and the weapon is owned.
 4. On an owned weapon with ammo missing, Cross fills its ammo.
