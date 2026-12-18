@@ -23,3 +23,12 @@ Goal: in the pause menu's Weapons screen, and in the Quick Select editor, a seco
 4. **EQS side by side.** EQS also takes L2/R2 in the editor for its ring pages, and RACRL used L2/R2 for grid pages there. With both installed the buttons clash. The proposal is R2/L2 for the grid on the Weapons screen only, and in the editor only while EQS is not loaded. The framework still never depends on EQS. Full EQS coexistence is Phase 6.
 5. **NTSC-U v1.01 only** at first. These are the addresses RACRL and EQS confirmed. PAL and v2.00 come later, using EQS's address profiles.
 6. **Stock grid restore.** If the game saves or leaves the menu while page 2 is shown, the stock ids must be back first. RACRL restores on screen change and on close. The probe will log the close order.
+
+## 5a probe (openrac-weapons 0.14.0, approved 18 Dec)
+
+`src/menu_probe.hpp` only reads memory. Lines start with `[probe]`. NTSC-U v1.01 only.
+
+Test, with the three custom weapons owned:
+1. Pause, open **Weapons**. Move the cursor over a few cells, including the Lancer / custom weapon cell. Press R2, then L2. Press Cross on a stock weapon, then pause again.
+2. Open the **Quick Select** editor. Move over the grid, press R2 and L2, assign a stock weapon to a slot with Cross, and clear one with Square.
+3. Leave the menu and send the log.

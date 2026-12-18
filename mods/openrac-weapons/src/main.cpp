@@ -23,6 +23,8 @@
 #include <cstdio>
 #include <cstring>
 #include <array>
+
+#include "menu_probe.hpp"
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -794,6 +796,7 @@ void on_tick() {
 void on_pad(int port, std::uint8_t* report, int size) {
     if (port != 0 || size < 12) return;
     const std::uint16_t buttons = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
+    menu_probe::pad(buttons);
     // 0.11.2: only in play. In a menu Circle is the game's (the save screen's answer: 0.11.1 held
     // it up there whenever a custom-fire weapon was in hand, and saving could not be confirmed).
     const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
@@ -917,7 +920,11 @@ void load(openrac::Mod& mod) {
         return result;
     });
 
-    mod.on_frame([] { on_tick(); });
+    mod.on_frame([] {
+        // Phase 5 step 5a (0.14.0): the read-only pause menu probe, NTSC-U v1.01 only.
+        if (std::string(g_disc->version) == "ntsc") menu_probe::tick(*g_mod, [](const std::string& l) { log(l); });
+        on_tick();
+    });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
     make_menu(mod);
     // Phase 4c-1: what the game's own hits look like (the Lancer's mask, damage and attacker), to
@@ -968,4 +975,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.13.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.14.0", load)
