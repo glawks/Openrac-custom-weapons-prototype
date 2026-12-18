@@ -26,6 +26,7 @@
 #include <array>
 
 #include "menu_pages.hpp"
+#include "vendor_probe.hpp"
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -50,6 +51,7 @@ constexpr int kCirclePressure = 11;
 openrac::Mod* g_mod = nullptr;
 float g_wheel_name_x = 0.0f, g_wheel_name_y = 0.0f;  // settings wheel_name_x/y (0.19.0)
 std::unique_ptr<menu_pages::Pages> g_pages;  // NTSC-U v1.01 only
+std::unique_ptr<vendor_probe::Probe> g_vendor_probe;  // NTSC-U v1.01 only (0.23.0)
 const r2::Disc* g_disc = nullptr;
 orw::Registry g_registry;
 std::unique_ptr<r2::SdkEngine> g_engine;
@@ -995,6 +997,7 @@ void on_tick() {
 void on_pad(int port, std::uint8_t* report, int size) {
     if (port != 0 || size < 12) return;
     const std::uint16_t buttons = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
+    if (g_vendor_probe) g_vendor_probe->pad(buttons);
     if (g_pages) {
         const std::uint16_t given = g_pages->pad(*g_mod, buttons);
         report[0] = static_cast<std::uint8_t>(given & 0xFF);
@@ -1137,6 +1140,9 @@ void load(openrac::Mod& mod) {
     if (g_disc == nullptr) throw openrac::Error("unknown Going Commando disc: " + std::string(mod.version()));
     g_mod = &mod;
     if (std::string(g_disc->version) == "ntsc") {
+        g_vendor_probe = std::make_unique<vendor_probe::Probe>();
+        g_vendor_probe->log = [](const std::string& l) { log(l); };
+        g_vendor_probe->enabled = g_mod->setting<bool>("vendor_probe");
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->log = [](const std::string& l) { log(l); };
         g_pages->beep = [](int sound) { play_menu_sound(sound); };
@@ -1239,6 +1245,7 @@ void load(openrac::Mod& mod) {
         on_tick();
         // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only.
         if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
+        if (g_vendor_probe) g_vendor_probe->tick(*g_mod);
     });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
     make_menu(mod);
