@@ -330,40 +330,6 @@ void load_picture(orw::Handle h, const std::string& owner, const std::string& pa
     log("picture of " + g_registry.def(h)->id + ": " + p.string() + " (" + std::to_string(w) + "x" + std::to_string(hh) + ")");
 }
 
-// Gives the port the sharper pictures, keyed by the colours the framework paints.
-void send_sharp_pictures() {
-    if (g_pictures.empty()) return;
-    if (!g_mod->has_sharp_cells()) {
-        log("pictures: this port has no sharper pictures (sharp_cells); the 256 by 256 ones are shown");
-        return;
-    }
-    std::vector<openrac_sharp_cell> cells;
-    cells.reserve(g_pictures.size());
-    for (auto& [h, pic] : g_pictures) {
-        openrac_sharp_cell c{};
-        c.size = sizeof c;
-        c.x = 0;
-        c.y = 0;
-        c.w = weapon_picture::kSize;
-        c.h = weapon_picture::kSize;
-        c.rgb = pic.rgb.data();
-        c.sharp = pic.sharp.data();
-        cells.push_back(c);
-    }
-    std::vector<openrac_sharp_page> pages;
-    for (auto& c : cells) {
-        openrac_sharp_page pg{};
-        pg.size = sizeof pg;
-        pg.width = weapon_picture::kSize;
-        pg.height = weapon_picture::kSize;
-        pg.scale = weapon_picture::kScale;
-        pg.cells = &c;
-        pg.count = 1;
-        pages.push_back(pg);
-    }
-    const bool ok = g_mod->sharp_cells(pages.data(), static_cast<int>(std::min<std::size_t>(pages.size(), 64)));
-    log(std::string("pictures: ") + std::to_string(pages.size()) + " sharper pictures " + (ok ? "given to the port" : "refused by the port"));
-}
 
 
 void register_test_weapons() {
@@ -1160,7 +1126,6 @@ void on_tick() {
     if (!g_registry.closed()) {
         g_registry.close();
         log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
-        send_sharp_pictures();
         // 0.22.0: the catalog, read back through the service's own calls (a check for testers).
         for (uint32_t h = 1; h <= svc_count(); ++h) {
             orw_catalog_entry e{};

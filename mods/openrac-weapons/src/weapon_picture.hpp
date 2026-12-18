@@ -22,6 +22,10 @@ namespace weapon_picture {
 constexpr int kSize = 256;        // the game's picture, texels
 constexpr int kScale = 4;         // the sharper picture: 1024 by 1024
 constexpr float kAspect = 1.5f;   // the picture's shape on screen (width / height)
+// 0.39.1: 255 colours of the picture; index 255 is see-through, for the texels the game's own
+// picture hides (the frame's cut corners), painted where the stock picture is see-through.
+constexpr std::size_t kColours = 255;
+constexpr std::uint8_t kClear = 255;
 
 struct Picture {
     std::array<std::uint32_t, 256> palette{};  // RGBA, alpha 0..0x80, by colour index
@@ -111,7 +115,7 @@ inline bool make(const std::uint8_t* rgba, int w, int h, Picture* out, std::stri
         }
         return best;
     };
-    while (boxes.size() < 256) {
+    while (boxes.size() < kColours) {
         int pick = -1, channel = 0;
         float widest = 0;
         for (std::size_t k = 0; k < boxes.size(); ++k) {

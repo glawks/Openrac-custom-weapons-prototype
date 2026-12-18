@@ -55,3 +55,13 @@ should give their own. Test pictures from the user (the Blaster's lives in blast
   blaster-example 0.5.0 passes assets/blaster.png.
 - Risk: whether the game uploads the buffer every frame (else the painted picture shows only after
   the next upload). The log says "picture of N painted into buffer B".
+
+## 0.39.0 run (18 Dec) and 0.39.1
+
+- PASS: the Blaster's and test weapons' pictures show natively on page 2.
+- But they covered the frame's cut corners, which the stock pictures don't. Guess: the stock
+  pictures are see-through there (palette alpha) and the frame is drawn under them. 0.39.1 keeps
+  every texel the stock picture has see-through (alpha < 0x20) see-through in ours (palette index
+  255 is reserved for it; pictures now use 255 colours) and keys the port's sharper picture by the
+  masked colours (one page per weapon and mask, sent before painting). The log says how many
+  texels were kept see-through: 0 would mean the guess is wrong.

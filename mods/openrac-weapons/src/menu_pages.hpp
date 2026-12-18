@@ -226,6 +226,39 @@ struct Pages {
     int painted_slot = -1;                  // the stream buffer holding our picture (0 or 1)
     std::uint32_t painted_buffer = 0;
     orw::Handle painted = orw::kNoWeapon;
+    // 0.39.1: the stock picture's see-through texels are kept see-through in ours (its frame
+    // shape). The port's sharper pictures are keyed by the painted colours, so each weapon gets a
+    // page per mask it is painted with (pages are sent before painting).
+    struct SharpKey { orw::Handle h; std::uint64_t mask; bool operator<(const SharpKey& o) const { return h != o.h ? h < o.h : mask < o.mask; } };
+    std::map<SharpKey, std::vector<std::uint8_t>> sharp_rgb;  // painted colours per (weapon, mask)
+    std::vector<std::uint8_t> painting;                      // scratch: the texels to paint
+    bool send_sharp(openrac::Mod& mod) {
+        if (!mod.has_sharp_cells() || !picture_of) return false;
+        std::vector<openrac_sharp_cell> cells;
+        cells.reserve(sharp_rgb.size());
+        for (auto& [k, rgb] : sharp_rgb) {
+            const weapon_picture::Picture* pic = picture_of(k.h);
+            if (pic == nullptr) continue;
+            openrac_sharp_cell c{};
+            c.size = sizeof c;
+            c.w = weapon_picture::kSize;
+            c.h = weapon_picture::kSize;
+            c.rgb = rgb.data();
+            c.sharp = pic->sharp.data();
+            cells.push_back(c);
+            if (cells.size() == 64) break;
+        }
+        std::vector<openrac_sharp_page> pages(cells.size());
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            pages[i].size = sizeof pages[i];
+            pages[i].width = weapon_picture::kSize;
+            pages[i].height = weapon_picture::kSize;
+            pages[i].scale = weapon_picture::kScale;
+            pages[i].cells = &cells[i];
+            pages[i].count = 1;
+        }
+        return mod.sharp_cells(pages.data(), static_cast<int>(pages.size()));
+    }
     static constexpr std::uint32_t kPictureStream = 0x00259E70u;  // the Weapons screen's
     // The stream's buffer we painted gets index -1, so the game reads its own picture again.
     void unpaint(openrac::Mod& mod, const char* why) {
@@ -263,9 +296,40 @@ struct Pages {
             return;
         }
         if (painted_slot >= 0 && painted_slot != slot) unpaint(mod, "the game showed its other buffer");
+        // The stock picture's see-through texels (alpha under a quarter) stay see-through.
+        std::array<std::uint8_t, 256> stock_alpha{};
+        for (int i = 0; i < 256; ++i)
+            stock_alpha[static_cast<std::size_t>(i)] =
+                static_cast<std::uint8_t>(mem.read<std::uint32_t>(buf + 0x20 + 4 * static_cast<std::uint32_t>(weapon_picture::csm1(i))) >> 24);
+        const std::size_t n = pic->pixels.size();
+        painting.resize(n);
+        std::uint64_t mask = 1469598103934665603ull;
+        std::size_t hidden = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const bool clear = stock_alpha[mem.read<std::uint8_t>(buf + 0x420 + static_cast<std::uint32_t>(i))] < 0x20;
+            painting[i] = clear ? weapon_picture::kClear : pic->pixels[i];
+            if (clear) {
+                ++hidden;
+                mask = (mask ^ i) * 1099511628211ull;
+            }
+        }
+        const SharpKey key{h, mask};
+        if (sharp_rgb.find(key) == sharp_rgb.end()) {
+            std::vector<std::uint8_t> rgb(n * 3);
+            for (std::size_t i = 0; i < n; ++i) {
+                const std::uint32_t c = pic->palette[painting[i]];
+                rgb[i * 3] = static_cast<std::uint8_t>(c & 0xFF);
+                rgb[i * 3 + 1] = static_cast<std::uint8_t>((c >> 8) & 0xFF);
+                rgb[i * 3 + 2] = static_cast<std::uint8_t>((c >> 16) & 0xFF);
+            }
+            sharp_rgb[key] = std::move(rgb);
+            const bool sent = send_sharp(mod);
+            log("weapons page 2: picture of " + std::to_string(h) + " keeps " + std::to_string(hidden) +
+                " see-through texels of the game's; sharper picture " + (sent ? "given to the port" : "not available"));
+        }
         for (int i = 0; i < 256; ++i)
             mem.write<std::uint32_t>(buf + 0x20 + 4 * static_cast<std::uint32_t>(weapon_picture::csm1(i)), pic->palette[static_cast<std::size_t>(i)]);
-        for (std::size_t i = 0; i < pic->pixels.size(); ++i) mem.write<std::uint8_t>(buf + 0x420 + static_cast<std::uint32_t>(i), pic->pixels[i]);
+        for (std::size_t i = 0; i < n; ++i) mem.write<std::uint8_t>(buf + 0x420 + static_cast<std::uint32_t>(i), painting[i]);
         painted_slot = slot;
         painted_buffer = buf;
         painted = h;
