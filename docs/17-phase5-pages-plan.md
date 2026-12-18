@@ -177,3 +177,24 @@ Risks: the install allocates from the level's arena on the first playing tick. R
 Test: the Blaster's slot and HUD show the RaC1 Blaster picture, test-a shows the Lancer, and test-b shows the Gravity Bomb. This should hold after a planet change and after a save reload. Look for `[racrl-blaster] icon 61515 installed` and `[orw] racrl-blaster/blaster shows icon 61515`.
 - 0.13.0 + racrl-blaster 0.2.0 PASS (NTSC-U, 18 Dec): `icon 61515 installed`, per-slot icons right after a reload. The first load that run found no mod data for save 3 (`taken (0 mods)`: that save had been written without the mods), so the slots had to be set again once. The Blaster-in-hand-after-load issue is still open: at level start the game swaps the proxy for the wrench and the re-equip fails, then the first slot's weapon is bound.
 - Second 0.13.0 run (18 Dec): after a restart and load, the Blaster came back in hand this time ("put back in hand after the level start ... in hand: ok", after the intro cutscene). The earlier failures look like timing: the re-equip waits a fixed time and the level-start cutscene can outlast it. If it happens again, the fix is to wait for `control at frame` (PLAYING) before giving up.
+
+### 0.17.0 (18 Dec): the framework's own copy of its save data
+
+Problem (found 18 Dec): the port writes `<save>.moddata` each time the game writes a save, with
+what the mod set last. Loading a save makes the game rewrite it before the mod has set anything,
+so in a fresh run the port deletes the `.moddata` it has just read. Custom weapon XP, ammo and
+quick select slots survive only if the player saves again before quitting.
+
+Fix: when a save loads with data, the framework keeps a copy in its own folder
+(`data_dir()/save-copies/<fingerprint>.bin`, magic `ORWC` + the data, newest 32 kept). The
+fingerprint is a hash of the loaded save's own weapon state: owned flag, XP and mod bits of every
+item but the proxy (33). When a save loads without data, the copy with the same fingerprint is used
+and given back to the port with save_data_set, so the next save writes `.moddata` again. A save
+written later has other XP or items, so an old copy does not match it. No copy is made or used when
+no item has XP (a new game's state), so a new game never picks up old data.
+
+Logs: `save's data copied (fingerprint ...)`, `the save came without its .moddata: restored from
+the framework's copy (...)`, `no data with the save and no copy for it (...)`.
+
+Test: load a save with custom weapons (log: copied), quit without saving, restart, load the same
+save: the weapons, XP and quick select slots are back (log: restored).

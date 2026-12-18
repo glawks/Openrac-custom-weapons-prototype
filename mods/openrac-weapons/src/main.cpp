@@ -842,9 +842,100 @@ void on_pad(int port, std::uint8_t* report, int size) {
     }
 }
 
+// ---- the framework's own copy of its save data (0.17.0) ----
+//
+// The port writes <save>.moddata each time the game writes a save, with whatever the mod set last.
+// Loading a save makes the game rewrite it before the mod has set anything, so in a fresh run the
+// port deletes the .moddata it has just read: the data is gone at the next restart unless the
+// player saves again. The framework therefore keeps a copy of every save's data it loads, in its
+// own folder (data_dir()/save-copies), named by a fingerprint of the save's own weapon state
+// (owned, XP and mod bits of every item but the proxy), and uses it when a save loads without data.
+// A save written again later has other XP or items, so a stale copy does not match it.
+constexpr std::uint8_t kCopyMagic[4] = {'O', 'R', 'W', 'C'};
+constexpr std::size_t kCopiesKept = 32;
+
+// 0 when the state says nothing (no XP on any item: a new game's), so no copy is made or used.
+std::uint64_t save_fingerprint() {
+    const auto mem = g_mod->memory();
+    std::uint64_t h = 1469598103934665603ull;
+    auto mix = [&](std::uint32_t v) {
+        for (int i = 0; i < 4; ++i) h = (h ^ ((v >> (8 * i)) & 0xFFu)) * 1099511628211ull;
+    };
+    bool any_xp = false;
+    for (std::uint32_t id = 0; id < 56; ++id) {
+        if (id == static_cast<std::uint32_t>(r2::ProxyBackend::kProxyId)) continue;
+        const std::int32_t xp = mem.read<std::int32_t>(g_disc->xp + 4 * id);
+        if (xp != 0) any_xp = true;
+        mix(id);
+        mix(mem.read<std::uint8_t>(g_disc->owned + id));
+        mix(static_cast<std::uint32_t>(xp));
+        mix(mem.read<std::uint8_t>(g_disc->mods + id));
+    }
+    return any_xp ? h : 0;
+}
+
+fs::path copy_path(std::uint64_t fp) {
+    const std::string dir = g_mod->data_dir();
+    if (dir.empty() || fp == 0) return {};
+    char name[32];
+    std::snprintf(name, sizeof name, "%016llx.bin", static_cast<unsigned long long>(fp));
+    return fs::u8path(dir) / "save-copies" / name;
+}
+
+void keep_copy(std::uint64_t fp, const std::vector<std::uint8_t>& data) {
+    const fs::path p = copy_path(fp);
+    if (p.empty()) return;
+    std::error_code ec;
+    fs::create_directories(p.parent_path(), ec);
+    std::vector<char> bytes(kCopyMagic, kCopyMagic + 4);
+    bytes.insert(bytes.end(), data.begin(), data.end());
+    const fs::path tmp = p.string() + ".tmp";
+    if (!write_file(tmp, bytes)) {
+        log("could not keep a copy of the save's data in " + p.parent_path().u8string());
+        return;
+    }
+    fs::rename(tmp, p, ec);
+    if (ec) {
+        fs::remove(p, ec);
+        fs::rename(tmp, p, ec);
+    }
+    // Keep the newest kCopiesKept.
+    std::vector<std::pair<fs::file_time_type, fs::path>> all;
+    for (const auto& e : fs::directory_iterator(p.parent_path(), ec))
+        if (e.path().extension() == ".bin") all.emplace_back(e.last_write_time(ec), e.path());
+    if (all.size() > kCopiesKept) {
+        std::sort(all.begin(), all.end());
+        for (std::size_t i = 0; i + kCopiesKept < all.size(); ++i) fs::remove(all[i].second, ec);
+    }
+}
+
+std::vector<std::uint8_t> read_copy(std::uint64_t fp) {
+    const fs::path p = copy_path(fp);
+    std::error_code ec;
+    if (p.empty() || !fs::exists(p, ec)) return {};
+    const std::vector<char> bytes = read_file(p);
+    if (bytes.size() <= 4 || !std::equal(kCopyMagic, kCopyMagic + 4, bytes.begin())) return {};
+    return std::vector<std::uint8_t>(bytes.begin() + 4, bytes.end());
+}
+
 void on_game_changed() {
     // A save was loaded or a new game started: its sidecar holds this mod's state for it.
-    const std::vector<std::uint8_t> data = g_mod->save_data();
+    std::vector<std::uint8_t> data = g_mod->save_data();
+    const std::uint64_t fp = save_fingerprint();
+    char fps[24];
+    std::snprintf(fps, sizeof fps, "%016llx", static_cast<unsigned long long>(fp));
+    if (!data.empty()) {
+        keep_copy(fp, data);
+        if (fp) log(std::string("save's data copied (fingerprint ") + fps + ")");
+    } else if (fp) {
+        data = read_copy(fp);
+        if (!data.empty()) {
+            g_mod->save_data_set(data);  // so the port writes it beside the save again
+            log(std::string("the save came without its .moddata: restored from the framework's copy (") + fps + ")");
+        } else {
+            log(std::string("no data with the save and no copy for it (fingerprint ") + fps + ")");
+        }
+    }
     if (data.empty()) {
         g_registry.reset();
         log("new game or a save without custom weapon data: state reset");
