@@ -801,6 +801,7 @@ bool g_menu_sound_tried = false;
 // name over a custom slot (wheel_names) and the overlay writes the slot's own weapon's name.
 std::mutex g_wheel_lock;
 std::string g_wheel_name;  // what the overlay writes now ("" none)
+std::string g_wheel_ammo;  // its ammo, "a/b" ("" none or endless)
 bool g_wheel_logged = false;
 
 // The paused quick select is open (EQS rac2.cpp: game state 4, state argument 7; NTSC-U v1.01).
@@ -826,6 +827,9 @@ void tick_wheel_names() {
     }
     std::lock_guard<std::mutex> g(g_wheel_lock);
     g_wheel_name = h != orw::kNoWeapon ? g_registry.def(h)->name : std::string();
+    g_wheel_ammo.clear();
+    if (h != orw::kNoWeapon && g_registry.max_ammo(h) > 0)
+        g_wheel_ammo = std::to_string(g_registry.state(h)->ammo) + "/" + std::to_string(g_registry.max_ammo(h));
 }
 
 // The game splits a name at its first '-' (keeping it) or else its first space, onto two lines.
@@ -846,14 +850,27 @@ void draw_wheel_name(const openrac_overlay* o) {
         while (!second.empty() && second[0] == ' ') second.erase(0, 1);
         while (!first.empty() && first.back() == ' ') first.pop_back();
     }
-    const float h = 15.0f, cx = 256.0f + g_wheel_name_x;
-    float y = 224.0f + g_wheel_name_y - (second.empty() ? h / 2.0f : h);
+    // 0.19.1: where the game writes a weapon's name and ammo, from the 18 Dec screenshot (the wheel
+    // sits left of the picture's middle: "Lancer" centred at 94, 206; "200/200" at 95, 245).
+    const float h = 16.0f, cx = 94.0f + g_wheel_name_x;
+    float y = 206.0f + g_wheel_name_y - (second.empty() ? h / 2.0f : h);
     for (const std::string& line : {first, second}) {
         if (line.empty()) continue;
         const float w = o->text_width(o->context, h, line.c_str());
         o->text(o->context, cx - w / 2.0f + 1.0f, y + 1.0f, h, 0x000000C0u, line.c_str());
         o->text(o->context, cx - w / 2.0f, y, h, 0xF0F0F0FFu, line.c_str());
         y += h + 1.0f;
+    }
+    std::string ammo;
+    {
+        std::lock_guard<std::mutex> g(g_wheel_lock);
+        ammo = g_wheel_ammo;
+    }
+    if (!ammo.empty()) {
+        const float ah = 19.0f, aw = o->text_width(o->context, ah, ammo.c_str());
+        const float ax = 95.0f + g_wheel_name_x - aw / 2.0f, ay = 245.0f + g_wheel_name_y - ah / 2.0f;
+        o->text(o->context, ax + 1.0f, ay + 1.0f, ah, 0x000000C0u, ammo.c_str());
+        o->text(o->context, ax, ay, ah, 0xF0F0F0FFu, ammo.c_str());
     }
 }
 

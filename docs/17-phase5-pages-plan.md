@@ -228,3 +228,4 @@ the game does (at the first '-' or space). Anything else puts the row's name bac
 `wheel_name_x` / `wheel_name_y` move it.
 
 Still open: the blue tint on every custom slot when an upgraded look is bound.
+- 0.19.1: the wheel sits left of the middle (user's screenshot: the game writes "Lancer" centred at 94, 206 and "200/200" at 95, 245 in 512x448 units). The custom name goes there, with the weapon's own ammo under it.
