@@ -117,3 +117,22 @@ With bolts added, both Test Rifle (5,000) and Test Lobber (15,000) were bought. 
 ### Run 3 (0.26.1, 18 Dec): PASS
 
 Test Rifle shows its own icon in the carousel, the description bar scrolls its text ("Phase 4 test: Lancer look, fast s…"), with the name, the Lancer model and the 5,000 price. Native vendor entries for custom weapons are complete on NTSC-U. Next (needs approval): ammo for owned custom weapons.
+
+## Step 2 plan: ammo for owned custom weapons (proposed, 18 Dec)
+
+How the game sells ammo (decomp `VendorPurchaseDialogUpdate`, 002F5220-purchase.c; PAL 002F9898-sw.c is the same):
+- An ammo entry is kind 1. Its price per round is the item's record `+0x88` (u16) and its cap `+0x8E` (u16), both read through `record_of[item]`, so for item 33 they come from row 33. The ammo held is `g_item_ammo_counts[item]`.
+- The "How many?" dialog counts up to min(bolts / price, cap - ammo). On Buy the game calls the add-ammo function (`func_0026F740` in NTSC v1.01, an 8-byte jump into level code; there is no SDK hook for it) with the count. It returns the rounds that did not fit, and only the rounds that fit are paid for. Then it rebuilds the list (`Vendor_BuildList`) and plays the purchase sound. `Item_Give` is not called.
+
+Design (vendor_native.hpp, NTSC-U only like step 1):
+1. `Vendor_BuildList`: after the game's entries, add one kind 1 entry for item 33 per owned custom weapon that has `ammo_price > 0` and `max_ammo > 0`, placed after the game's last ammo entry so it sits with the other ammo. Our weapon entries stay at the end.
+2. While one of our ammo entries is under the cursor, row 33 is made to describe that weapon: `+0x88` its ammo price, `+0x8E` its max ammo, and ammo[33] its ammo. The name, description and icon come from the step 1 code. Ammo sync is paused for this time so the framework does not write the bound weapon's ammo back over it.
+3. The purchase: in the `Vendor_BuildList` call that follows it, ammo[33] has grown. The rise is credited to that weapon with `registry.set_ammo`. Then row 33 and ammo[33] are put back to the bound weapon's values.
+4. Leaving our entry or closing the vendor puts row 33 and ammo[33] back.
+
+Risks the first test answers:
+- The add-ammo function may refuse item 33 because the row is inactive or 33 is not owned. In that case it returns every round as not fitting, no bolts are taken, and nothing is gained. It is harmless, but we would then need another way in (for example owning 33 for the moment of the purchase).
+- The ammo list may draw an ammo overlay icon and the "Ammo" label from fields we have not looked at yet. This is cosmetic.
+- If the bought weapon is not the bound one, ammo[33] briefly holds the wrong weapon's ammo while the vendor is open. The HUD is hidden in the vendor, and it is restored when the vendor closes.
+
+Version: openrac-weapons 0.27.0. Setting: `vendor_shop` covers it.
