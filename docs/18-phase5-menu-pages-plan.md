@@ -141,3 +141,7 @@ Approved 18 Dec ("Build it as planned").
 ### 5c run 1 (0.21.1, 18 Dec)
 
 Cross on a custom weapon put it in the ring, one slot before the highlighted one. The game's `AddMenuItemToRing` writes entry (ed +0x7CC + 1) mod 8, not ed +0x7CC: the highlight is drawn one on from its index. 0.21.2 writes the same entry the game does. The icons and the name sit right after the 0.21.1 nudge.
+
+### 5c result (0.21.2, 18 Dec): PASS on NTSC-U
+
+Custom weapons go into the highlighted ring slot from the editor's page 2, and the user confirmed it works.
