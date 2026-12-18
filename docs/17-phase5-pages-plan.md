@@ -244,3 +244,4 @@ open: custom slots drawn in the base colour (row 33 version N -> 0)`.
 Not verified yet: that the gameplay wheel uses the same colour function as the editor ring and the
 Weapons grid (the decomp shows it for those two).
 - 0.20.1: after a choice the wheel fades out while its HUD record already reads closed, so 0.20.0 put row 33's version back too early and the icons flashed the bound look's colour. Now the wheel counts as open until its fade reaches 0. User: the Lobber-look weapon should keep its own upgraded colour; not possible per slot while all custom slots share item 33 (would need the overlay to redraw those icons).
+- Decided (user, 18 Dec): custom wheel slots stay in the base colour for now; per-slot level colours (overlay-drawn wheel icons) is a later polish job.
