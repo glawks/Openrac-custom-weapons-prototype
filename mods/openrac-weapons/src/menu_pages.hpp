@@ -234,16 +234,18 @@ struct Pages {
         if (highlight != 0) return std::max(0, highlight);
         constexpr int W = 64, H = 52, cut = 9, thick = 4, bottom = 11;
         std::vector<std::uint8_t> rgba(W * H * 4, 0);
-        auto inside = [&](int x, int y, int inset) {
-            const int x0 = inset, y0 = inset, x1 = W - 1 - inset, y1 = H - 1 - inset, c = cut - inset / 2;
+        // An octagon from (x0, y0) to (x1, y1) with corners cut `c` texels each way.
+        auto octagon = [](int x, int y, int x0, int y0, int x1, int y1, int c) {
             if (x < x0 || x > x1 || y < y0 || y > y1) return false;
             const int dx = std::min(x - x0, x1 - x), dy = std::min(y - y0, y1 - y);
             return dx + dy >= c;
         };
+        // 0.16.11: the hole is an octagon too, its bottom raised above the XP slot's band, so its
+        // inner corners are angled like the game's (they were square).
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x)
-                // 0.16.8: the bottom band (round the XP slot) is bright too, as the game's.
-                if (inside(x, y, 0) && (!inside(x, y, thick) || y >= H - 1 - bottom)) {
+                if (octagon(x, y, 0, 0, W - 1, H - 1, cut) &&
+                    !octagon(x, y, thick, thick, W - 1 - thick, H - 1 - bottom, cut - 1)) {
                     std::uint8_t* t = &rgba[4 * (y * W + x)];
                     t[0] = 0x8F; t[1] = 0xD8; t[2] = 0xF5; t[3] = 0xFF;
                 }
