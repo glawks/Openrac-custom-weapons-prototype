@@ -26,6 +26,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [18-phase5-menu-pages-plan.md](18-phase5-menu-pages-plan.md): Phase 5 Weapons screen and Quick Select editor page 2 (5a to 5c), wheel names
 - [19-vendor-plan.md](19-vendor-plan.md): plan for buying custom weapons at the vendor, and the vendor probe
 - [20-native-menus-investigation.md](20-native-menus-investigation.md): can the Weapons screen and quick select draw each custom weapon natively (investigation)
+- [21-native-menus-plan.md](21-native-menus-plan.md): plan to draw custom weapons natively in the Weapons screen, editor and wheel
 - [MODDING-GUIDE.md](MODDING-GUIDE.md): how to make a custom weapon for the framework (for other modders)
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |
