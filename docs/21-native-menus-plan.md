@@ -69,3 +69,10 @@ Test (NTSC-U): two or more custom weapons owned, at different levels if possible
    expected until step 2.
 4. L2 and leave the menu: play on, check the held weapon's ammo in the HUD is right.
 Log: `weapons page 2: ... (drawn by the game)`, `meter_set_value found`, `row 33 and its ammo put back`.
+
+### Step 1 result (0.35.1, 18 Dec)
+
+- PASS: page-2 Weapons cells are drawn by the game with each weapon's own icon and XP bar; row 33 and ammo[33] are put back on leaving page 2.
+- Open 1: the game's equipped highlight (stub_empty_19() == cell id, checked after Item_Colors) lights every custom cell, because they all use id 33. The overlay outline is drawn on top as well.
+- Open 2: name/ammo text is still overlay text drawn over the game's own (the game shows row 33's look name and ammo). Step 2 replaces this natively.
+- Quick Select editor (still overlay) looks right to the user.
