@@ -136,3 +136,15 @@ Risks the first test answers:
 - If the bought weapon is not the bound one, ammo[33] briefly holds the wrong weapon's ammo while the vendor is open. The HUD is hidden in the vendor, and it is restored when the vendor closes.
 
 Version: openrac-weapons 0.27.0. Setting: `vendor_shop` covers it.
+
+### Built: 0.27.0 (approved 18 Dec)
+
+As planned. `vendor_native.hpp` adds the ammo entries in `build`, credits bought rounds in `before_build` (before the game's rebuild), and shows a weapon's ammo in row 33 from `update` (each tick and before each list draw). `ProxyBackend` gained `proxy_ammo`, `set_proxy_ammo` and `pause_ammo_sync`. Weapon entries' price and purchase are now limited to kind 0 entries.
+
+### Test (NTSC-U)
+
+1. Own Test Rifle (10 bolts a round, cap 120 at level 1) and fire some shots so it is not full.
+2. Open a vendor. After the game's ammo entries there should be Test Rifle's ammo entry (and Test Lobber's and the Blaster's, if owned and priced).
+3. On it, Buy: the "How many?" dialog should count up to the rounds missing; buy them.
+4. Check that bolts drop by 10 a round, and that the Rifle's ammo in the menu, wheel or HUD is full once you leave.
+5. Send the log (lines starting `vendor:`). A line like `vendor: ammo for openrac-weapons/test-a: 80 -> 120 (ok)` is the purchase.

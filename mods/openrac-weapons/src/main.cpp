@@ -53,6 +53,8 @@ openrac::Mod* g_mod = nullptr;
 float g_wheel_name_x = 0.0f, g_wheel_name_y = 0.0f;  // settings wheel_name_x/y (0.19.0)
 std::unique_ptr<menu_pages::Pages> g_pages;  // NTSC-U v1.01 only
 bool g_vendor_on = true;  // setting vendor (0.26.0)
+bool g_vendor_hooked = false;  // NTSC-U only
+vendor_native::Vendor s_vendor;
 const r2::Disc* g_disc = nullptr;
 orw::Registry g_registry;
 std::unique_ptr<r2::SdkEngine> g_engine;
@@ -990,6 +992,8 @@ void play_menu_sound(int sound) {
 }
 
 void on_tick() {
+    // 0.27.0: row 33 shows the ammo of a custom ammo entry under the vendor's cursor, else its own.
+    if (g_vendor_hooked && g_vendor_on && g_backend && g_backend->ready()) s_vendor.update(*g_mod, g_registry, *g_backend);
     if (!g_registry.closed()) {
         g_registry.close();
         log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
@@ -1203,10 +1207,11 @@ void load(openrac::Mod& mod) {
     // 0.26.0: custom weapons in the vendor's own list (vendor_native.hpp, docs/19). NTSC-U only.
     if (std::string(g_disc->version) == "ntsc") {
         g_vendor_on = g_mod->setting<bool>("vendor_shop");
-        static vendor_native::Vendor s_vendor;
+        g_vendor_hooked = true;
         s_vendor.log = [](const std::string& l) { log(l); };
         const auto ok = [] { return g_backend && g_backend->ready() && g_vendor_on; };
         mod.hook<h::Vendor_BuildList>([ok](auto original, std::int32_t hide) {
+            if (ok()) s_vendor.before_build(g_registry, *g_backend);
             original(hide);
             if (ok()) s_vendor.build(*g_mod, g_registry, *g_backend);
         });
@@ -1216,7 +1221,10 @@ void load(openrac::Mod& mod) {
             return r;
         });
         mod.hook<h::Vendor_DrawList>([ok](auto original) {
-            if (ok()) s_vendor.draw_begin(*g_mod, g_registry, *g_backend);
+            if (ok()) {
+                s_vendor.update(*g_mod, g_registry, *g_backend);
+                s_vendor.draw_begin(*g_mod, g_registry, *g_backend);
+            }
             original();
             if (g_backend) s_vendor.draw_end(*g_backend);
         });

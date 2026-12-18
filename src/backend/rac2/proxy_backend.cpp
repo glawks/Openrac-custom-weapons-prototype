@@ -90,7 +90,7 @@ void ProxyBackend::prepare_row(const Registry& registry, Handle h) {
 }
 
 void ProxyBackend::sync_ammo(const Registry& registry) {
-    if (m_bound == kNoWeapon || m_in_save) return;
+    if (m_bound == kNoWeapon || m_in_save || m_ammo_paused) return;
     const WeaponState* st = registry.state(m_bound);
     // Capacity and starting ammo in the row follow the weapon's level (HUD and vendor caps).
     const std::int32_t max = registry.max_ammo(m_bound);

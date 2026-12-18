@@ -13,12 +13,20 @@
 // through the port's text slots, 0x7F10 on). While the list is drawn, row 33's icon is set to each
 // of our entries' own as its colour is asked, and put back after. The game's purchase gives item 33
 // through Item_Give, which is caught: the framework grants the weapon instead.
+//
+// 0.27.0, ammo (docs/19 step 2): each owned custom weapon with an ammo price gets a kind 1 entry of
+// item 33 after the game's last ammo entry. The game's ammo dialog reads the price per round
+// (+0x88 u16) and the cap (+0x8E u16) from row 33 and the rounds held from ammo[33], so while such an
+// entry is under the cursor those are that weapon's (the backend's ammo sync paused). After a
+// purchase the game rebuilds the list; the rise in ammo[33] is then credited to the weapon. Leaving
+// the entry or the vendor puts row 33 and ammo[33] back.
 #pragma once
 #include <openrac/mod.hpp>
 
 #include "core/registry.hpp"
 #include "backend/rac2/proxy_backend.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -49,17 +57,78 @@ struct Vendor {
         return valid(mode) && mod.memory().read<std::int32_t>(mode) == 5;
     }
 
-    // Ours under the cursor, else 0.
-    orw::Handle at_cursor(openrac::Mod& mod) const {
+    // Ours under the cursor, else 0; `kind` (0 the weapon, 1 its ammo) when given.
+    orw::Handle at_cursor(openrac::Mod& mod, std::int32_t* kind = nullptr) const {
         const std::uint32_t v = state(mod);
         if (!valid(v) || !open(mod)) return orw::kNoWeapon;
         const int c = mod.memory().read<std::int32_t>(v + 0x80);
-        if (c < 0 || c >= 64) return orw::kNoWeapon;
-        if (mod.memory().read<std::int32_t>(v + 0x140u + 0x18u * static_cast<std::uint32_t>(c)) != kProxy) return orw::kNoWeapon;
+        if (c < 0 || c >= 64 || c >= mod.memory().read<std::int32_t>(v + 0x740)) return orw::kNoWeapon;
+        const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(c);
+        if (mod.memory().read<std::int32_t>(e) != kProxy) return orw::kNoWeapon;
+        if (kind) *kind = mod.memory().read<std::int32_t>(e + 4);
         return entry[c];
+    }
+    // Ours under the cursor when it is a weapon (kind 0) entry.
+    orw::Handle weapon_at_cursor(openrac::Mod& mod) const {
+        std::int32_t kind = -1;
+        const orw::Handle h = at_cursor(mod, &kind);
+        return kind == 0 ? h : orw::kNoWeapon;
+    }
+
+    // ---- 0.27.0: ammo ----
+    orw::Handle shown = orw::kNoWeapon;  // the weapon whose ammo row 33 shows now
+    std::uint32_t saved_88 = 0, saved_8c = 0;
+    std::int32_t saved_ammo = 0, shown_ammo = 0;
+
+    static bool sells_ammo(const orw::Registry& registry, orw::Handle h) {
+        return registry.state(h)->owned && registry.def(h)->ammo_price > 0 && registry.max_ammo(h) > 0;
+    }
+    void show_ammo(orw::Registry& registry, orw::rac2::ProxyBackend& backend, orw::Handle h) {
+        saved_88 = backend.proxy_row_u32(0x88);
+        saved_8c = backend.proxy_row_u32(0x8C);
+        saved_ammo = backend.proxy_ammo();
+        backend.pause_ammo_sync(true);
+        const auto price = static_cast<std::uint32_t>(std::clamp<std::int32_t>(registry.def(h)->ammo_price, 1, 0xFFFF));
+        const auto cap = static_cast<std::uint32_t>(std::clamp<std::int32_t>(registry.max_ammo(h), 1, 0xFFFF));
+        backend.set_proxy_row_u32(0x88, (saved_88 & 0xFFFF0000u) | price);  // +0x88 price per round
+        backend.set_proxy_row_u32(0x8C, (saved_8c & 0x0000FFFFu) | (cap << 16));  // +0x8E cap
+        shown_ammo = registry.state(h)->ammo;
+        backend.set_proxy_ammo(shown_ammo);
+        shown = h;
+    }
+    void hide_ammo(orw::rac2::ProxyBackend& backend) {
+        if (shown == orw::kNoWeapon) return;
+        backend.set_proxy_row_u32(0x88, saved_88);
+        backend.set_proxy_row_u32(0x8C, saved_8c);
+        backend.set_proxy_ammo(saved_ammo);
+        backend.pause_ammo_sync(false);  // the next sync writes the bound weapon's cap and ammo
+        shown = orw::kNoWeapon;
+    }
+    // Rounds the game added to ammo[33] since it was shown go to the weapon.
+    void credit_ammo(orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        if (shown == orw::kNoWeapon) return;
+        const std::int32_t now = backend.proxy_ammo();
+        if (now == shown_ammo) return;
+        const auto r = registry.set_ammo(shown, now);
+        log("vendor: ammo for " + registry.def(shown)->id + ": " + std::to_string(shown_ammo) + " -> " +
+            std::to_string(now) + " (" + orw::to_string(r) + ")");
+        shown_ammo = now;
+    }
+    // Once a tick and before each draw: row 33 shows the ammo of the entry under the cursor.
+    void update(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        std::int32_t kind = -1;
+        orw::Handle want = at_cursor(mod, &kind);
+        if (kind != 1 || (want != orw::kNoWeapon && !sells_ammo(registry, want))) want = orw::kNoWeapon;
+        if (want == shown) return;
+        credit_ammo(registry, backend);
+        hide_ammo(backend);
+        if (want != orw::kNoWeapon) show_ammo(registry, backend, want);
     }
 
     // After the game's Vendor_BuildList: add each custom weapon for sale.
+    // Before the game's Vendor_BuildList (it runs after each purchase): credit bought rounds.
+    void before_build(orw::Registry& registry, orw::rac2::ProxyBackend& backend) { credit_ammo(registry, backend); }
+
     void build(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
         entry.fill(orw::kNoWeapon);
         const auto mem = mod.memory();
@@ -69,6 +138,35 @@ struct Vendor {
         if (n < 0 || n > 64) return;
         const std::int32_t price_text = n > 0 ? mem.read<std::int32_t>(v + 0x140 + 12) : 3291;
         std::string added;
+        // 0.27.0: ammo entries after the game's last ammo entry (the game's later ones move down).
+        int at = 0;
+        std::int32_t ammo_text = price_text;
+        for (int i = 0; i < n; ++i) {
+            const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(i);
+            if (mem.read<std::int32_t>(e + 4) == 1) {
+                at = i + 1;
+                ammo_text = mem.read<std::int32_t>(e + 12);
+            }
+        }
+        for (orw::Handle h = 1; h <= registry.size() && n < 64; ++h) {
+            if (!sells_ammo(registry, h)) continue;
+            for (int i = n; i > at; --i) {  // move entries at..n-1 down one
+                const std::uint32_t to = v + 0x140u + 0x18u * static_cast<std::uint32_t>(i);
+                for (std::uint32_t w = 0; w < 0x18; w += 4) mem.write<std::int32_t>(to + w, mem.read<std::int32_t>(to - 0x18 + w));
+                entry[i] = entry[i - 1];
+            }
+            const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(at);
+            mem.write<std::int32_t>(e, kProxy);
+            mem.write<std::int32_t>(e + 4, 1);
+            mem.write<std::int32_t>(e + 8, backend.look_class(registry, h));
+            mem.write<std::int32_t>(e + 12, ammo_text);
+            mem.write<std::int32_t>(e + 16, 0);
+            mem.write<std::int32_t>(e + 20, 0);
+            entry[at] = h;
+            added += (added.empty() ? "" : ", ") + registry.def(h)->id + " ammo at " + std::to_string(at);
+            ++at;
+            ++n;
+        }
         for (orw::Handle h = 1; h <= registry.size() && n < 64; ++h) {
             if (registry.state(h)->owned || registry.def(h)->price <= 0) continue;
             const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(n);
@@ -88,7 +186,7 @@ struct Vendor {
 
     // Vendor_Price: ours under the cursor costs its price.
     bool price(openrac::Mod& mod, const orw::Registry& registry, std::int32_t* out) const {
-        const orw::Handle h = at_cursor(mod);
+        const orw::Handle h = weapon_at_cursor(mod);
         if (h == orw::kNoWeapon) return false;
         *out = registry.def(h)->price;
         return true;
@@ -193,7 +291,7 @@ struct Vendor {
     // Item_Give(33) while ours is under the cursor: the purchase. Returns true when handled.
     bool give(openrac::Mod& mod, orw::Registry& registry, std::int32_t id) {
         if (id != kProxy) return false;
-        const orw::Handle h = at_cursor(mod);
+        const orw::Handle h = weapon_at_cursor(mod);
         if (h == orw::kNoWeapon) return false;
         log("vendor: bought " + registry.def(h)->id + ": " + orw::to_string(registry.grant(h)));
         return true;

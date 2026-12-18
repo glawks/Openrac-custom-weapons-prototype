@@ -164,6 +164,16 @@ public:
     void set_proxy_row_u32(std::uint32_t offset, std::uint32_t value) {
         if (ready()) m_engine.set_row_u32(kProxyId, offset, value);
     }
+    // 0.27.0 (vendor ammo): row 33's ammo, and a pause of the ammo sync while the vendor shows
+    // another weapon's ammo through it. Resuming rewrites the bound weapon's cap and ammo.
+    std::int32_t proxy_ammo() const { return ready() ? m_engine.ammo(kProxyId) : 0; }
+    void set_proxy_ammo(std::int32_t ammo) {
+        if (ready()) m_engine.set_ammo(kProxyId, ammo);
+    }
+    void pause_ammo_sync(bool paused) {
+        if (m_ammo_paused && !paused) m_bound_cap = -1;
+        m_ammo_paused = paused;
+    }
     Handle quick_weapon(int slot) const { return slot >= 0 && slot < 8 ? m_quick_weapon[slot] : kNoWeapon; }
     // The slot holding the proxy, or -1.
     int quick_slot_of_proxy() const;
@@ -273,6 +283,7 @@ private:
     int m_wheel_last = -2;                    // the wheel selection seen last tick
     std::vector<char> m_quick_given;          // by handle: given a slot by itself already
     bool m_in_save = false;
+    bool m_ammo_paused = false;  // 0.27.0: the vendor shows another weapon's ammo in row 33
 };
 
 }  // namespace orw::rac2
