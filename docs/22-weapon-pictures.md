@@ -1,7 +1,7 @@
 # 22. Each weapon's own picture on the Weapons screen
 
 User (18 Dec): the base game shows a picture of each weapon (top right of the Weapons screen); mods
-should give their own. Test pictures from the user: `assets/weapon-pictures/blaster.png`,
+should give their own. Test pictures from the user (the Blaster's lives in blaster-example only, game-derived art stays out of this repo):
 `test-rifle.png`, `test-lobber.png`.
 
 ## What the game does (decomp, NTSC v1.01)
