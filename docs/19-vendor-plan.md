@@ -204,3 +204,7 @@ Rotation now matches vanilla. Height: `BindVendorPreviewModel` (L00_0037A2E8) pl
 ### Run 10 (0.29.1): pose read from the wrong place. 0.29.2
 
 The log showed item 42's "pose" as place (0, 0.008, 0), size 0.008 and item 33's as NaN: `g_preview_pose_table` is a level-program global (`D_L00_0028D900`), which needs `relocate_level(0, ...)`; `relocate` (executable globals) gave another address. 0.29.2 uses `relocate_level`. (0.29.1 wrote item 42's bytes over 64 bytes at that other address while our entry was shown and put them back after.)
+
+### Run 11 (0.29.2): poses read right; higher but tilted. 0.29.3
+
+Log: item 42's pose place (-10, 0.2, 2.4) size 2.4; item 33's own place (-10, -0.1, 2.5) size 3.6. So item 33 does have a usable pose; the gun covered the text mostly because of item 33's bigger size (3.6 against the Gravity Bomb's 2.4). Copying the whole look pose also brought the Gravity Bomb's first turn, which is posed for its own model and tilted ours. 0.29.3 copies only the look's place and size; the turn stays item 33's (the one the Blaster's menu_model_rotation was tuned against).

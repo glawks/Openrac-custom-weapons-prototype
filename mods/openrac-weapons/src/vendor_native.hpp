@@ -154,7 +154,8 @@ struct Vendor {
     // L00_0028D900, 64 bytes an item: rotation, position, then the upgraded version's two, picked
     // by the item row's +0x04). Our entries are item 33, which has no pose of its own, so while one
     // is under the cursor row 33 holds the look's own pose (both halves the look's first), as a
-    // stock entry of that weapon would get. Put back when the cursor leaves.
+    // stock entry of that weapon would get. Put back when the cursor leaves. (0.29.3: place and size
+    // only, see below.)
     static constexpr std::uint32_t kPoseTable = 0x0028D900u;
     orw::Handle posed = orw::kNoWeapon;
     std::array<std::uint32_t, 16> pose_saved{};
@@ -172,8 +173,11 @@ struct Vendor {
         for (std::uint32_t i = 0; i < 16; ++i) pose_saved[i] = mem.read<std::uint32_t>(row33 + 4 * i);
         const int item = orw::rac2::ProxyBackend::look_item(registry.presentation(want));
         const std::uint32_t from = table + 64u * static_cast<std::uint32_t>(item);
+        // 0.29.3: the look's place and size (+0x10, w = size) only. Its first turn (+0x00) is posed
+        // for the look's own model (the Gravity Bomb's tilt turned our mesh at an odd angle); the
+        // turn stays item 33's, which the weapon's own menu_model_rotation was tuned against.
         for (std::uint32_t half = 0; half < 2; ++half)
-            for (std::uint32_t i = 0; i < 8; ++i) mem.write<std::uint32_t>(row33 + 32 * half + 4 * i, mem.read<std::uint32_t>(from + 4 * i));
+            for (std::uint32_t i = 4; i < 8; ++i) mem.write<std::uint32_t>(row33 + 32 * half + 4 * i, mem.read<std::uint32_t>(from + 4 * i));
         log("vendor: preview pose of item " + std::to_string(item) + " for " + registry.def(want)->id + " (place " +
             std::to_string(mem.read<float>(from + 16)) + " " + std::to_string(mem.read<float>(from + 20)) + " " +
             std::to_string(mem.read<float>(from + 24)) + ", size " + std::to_string(mem.read<float>(from + 28)) +
