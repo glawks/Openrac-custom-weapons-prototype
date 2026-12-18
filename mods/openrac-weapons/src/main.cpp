@@ -105,6 +105,7 @@ enum MenuAction : std::uint32_t {
     kMenuInfoLevelC,
     kMenuProbeHit,
     kMenuProbeKill,
+    kMenuRevokeC,
 };
 bool g_menu = false;
 bool g_menu_request = false;
@@ -430,6 +431,7 @@ void on_tick_boundary() {
         case kMenuRefill: g_menu_refill = true; break;
         case kMenuRevokeA: g_menu_revoke = g_weapon_a; break;
         case kMenuRevokeB: g_menu_revoke = g_weapon_b; break;
+        case kMenuRevokeC: g_menu_revoke = g_weapon_c; break;
         case kMenuBuyA: g_menu_buy = g_weapon_a; break;
         case kMenuBuyB: g_menu_buy = g_weapon_b; break;
         case kMenuXpA: g_menu_xp = g_weapon_a; break;
@@ -470,6 +472,7 @@ void make_menu(openrac::Mod& mod) {
         {"Refill both (free)", nullptr, kMenuRefill, "Ammo"},
         {"Take Test Rifle away (to buy it at a vendor)", nullptr, kMenuRevokeA, "Vendor (testing)"},
         {"Take Test Lobber away (to buy it at a vendor)", nullptr, kMenuRevokeB, "Vendor (testing)"},
+        {"Take another mod's weapon away (the Blaster)", nullptr, kMenuRevokeC, "Vendor (testing)"},
         {"Buy Test Rifle ammo (10 bolts a round)", nullptr, kMenuBuyA, "Ammo"},
         {"Buy Test Lobber ammo (100 bolts a round)", nullptr, kMenuBuyB, "Ammo"},
         {"Test Rifle: XP to the next level", nullptr, kMenuXpA, "Experience (testing)"},
@@ -495,7 +498,7 @@ void make_menu(openrac::Mod& mod) {
         mod.menu_look(row, OPENRAC_DEVELOPER_MENU_INFO);
     }
     if (!g_verified) {
-        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuRevokeA, kMenuRevokeB, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC, kMenuProbeHit, kMenuProbeKill}) {
+        for (std::uint32_t row : {kMenuA, kMenuB, kMenuC, kMenuRelease, kMenuRefill, kMenuRevokeA, kMenuRevokeB, kMenuRevokeC, kMenuBuyA, kMenuBuyB, kMenuXpA, kMenuXpB, kMenuXpC, kMenuProbeHit, kMenuProbeKill}) {
             mod.menu_look(row, OPENRAC_DEVELOPER_MENU_LOCKED);
         }
     }
