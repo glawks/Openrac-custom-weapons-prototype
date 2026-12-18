@@ -48,6 +48,8 @@ struct Snapshot {
     std::string name;          // the highlighted custom weapon
     int cursor = -1;           // page 2: the highlighted cell
     std::array<int, kCells> ammo{}, max_ammo{};  // page 2: each cell's (max 0: endless or none)
+    std::array<float, kCells> xp{};  // page 2: each cell's progress to its next level, 0 to 1
+    int active = -1;           // page 2: the cell of the weapon in hand (or just picked)
     int highlight = 0;         // the highlighted cell's bright outline (overlay picture)
 };
 
@@ -278,7 +280,15 @@ struct Pages {
                     if (cell[j]) {
                         s.ammo[j] = registry.state(cell[j])->ammo;
                         s.max_ammo[j] = registry.max_ammo(cell[j]);
+                        std::uint32_t into = 0, span = 0;
+                        registry.level_progress(cell[j], &into, &span);
+                        s.xp[j] = span > 0 ? static_cast<float>(into) / static_cast<float>(span) : 0.0f;
                     }
+                // 0.16.5: the outline marks the weapon in hand (or the one just picked), as the
+                // game marks its equipped weapon; not the cursor.
+                const orw::Handle held = pick != orw::kNoWeapon ? pick : backend.in_hand();
+                for (int j = 0; j < kCells; ++j)
+                    if (held != orw::kNoWeapon && cell[j] == held) s.active = j;
                 s.cursor = last_cursor;
                 if (last_cursor >= 0 && last_cursor < kCells && cell[last_cursor]) s.name = registry.def(cell[last_cursor])->name;
             }
@@ -329,14 +339,13 @@ struct Pages {
             // 0.16.4: the chosen cell's outline bright, as the game does (no glow, no pulse). The
             // cell is about 57.6 by 46.7 units (image sizes are in units down), centred 1 across
             // and 4 down from the icon (0.16.3 screenshot).
-            if (j == s.cursor && s.highlight > 0 && images_ok)
+            if (j == s.active && s.highlight > 0 && images_ok)
                 o->image(o->context, s.highlight, cx + 1.0f, cy + 4.0f, 57.6f, 46.7f, 0.0f, 0xFFFFFFFFu);
             if (images_ok) o->image(o->context, s.image[j], cx, cy, size, size, 0.0f, 0xFFFFFFFFu);
-            // The ammo bar in the cell's bottom slot, where the game draws its own.
-            if (s.max_ammo[j] > 0) {
+            // 0.16.5: the cell's bottom slot is the game's XP bar: progress to the next level.
+            if (s.xp[j] > 0.0f) {
                 const float bw = 29.4f, bh = 4.5f, bx = cx + 4.2f - bw / 2.0f, by = cy + 22.7f - bh / 2.0f;
-                const float f = std::min(1.0f, std::max(0.0f, static_cast<float>(s.ammo[j]) / static_cast<float>(s.max_ammo[j])));
-                if (f > 0.0f) o->rect(o->context, bx, by, bw * f, bh, 0x4FC3F7FFu);
+                o->rect(o->context, bx, by, bw * std::min(1.0f, s.xp[j]), bh, 0x4FC3F7FFu);
             }
         }
         if (!s.name.empty()) {

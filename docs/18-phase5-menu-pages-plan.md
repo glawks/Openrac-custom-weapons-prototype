@@ -98,3 +98,13 @@ down, so the 0.16.3 glow and ammo bars sat down and right of the icons.
 - The pulse, glow and dimming are gone. The chosen cell gets a bright outline picture (64x52, made
   once with overlay_image_create) drawn over the cell: centre icon + (1, 4), 57.6 x 46.7 units.
 - The ammo bar is now inside the cell's bottom slot: centre icon + (4.2, 22.7), 29.4 x 4.5.
+
+### 0.16.5 (18 Dec): outline = equipped, bar = XP
+
+User: the bright outline marks the weapon that is equipped (chosen with Cross), not the cursor; and
+the bar in each cell's bottom slot is the weapon's XP, not ammo.
+
+- The outline now goes on the cell of the weapon in hand (backend.in_hand()), or the one just picked
+  on page 2 before play resumes.
+- The bottom-slot bar shows progress to the next level (Registry::level_progress); empty at the top
+  level or with no XP yet. Ammo stays as the "Ammo: a/b" text for the highlighted weapon.
