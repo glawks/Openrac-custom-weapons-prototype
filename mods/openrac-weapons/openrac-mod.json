@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -84,6 +84,42 @@
       "default": false,
       "section": "Hit probe (phase 4c)",
       "description": "Logs the first 200 hits the game posts with an attacker (mask, damage, attacker), to see what the Lancer's hits look like. Takes the game's hit callback, which only one mod can have: leave off when another mod needs it. Applies at the next start."
+    },
+    {
+      "key": "page_icon_x",
+      "multiplayer": "own",
+      "name": "Page 2 icon offset across",
+      "type": "float",
+      "default": 40.0,
+      "min": -200.0,
+      "max": 400.0,
+      "step": 0.5,
+      "section": "Weapons menu pages (phase 5)",
+      "description": "Where the first custom weapon icon is drawn, across from the Weapons panel's corner (the game's 512 by 448 picture). For lining up the icons with the cells."
+    },
+    {
+      "key": "page_icon_y",
+      "multiplayer": "own",
+      "name": "Page 2 icon offset down",
+      "type": "float",
+      "default": 72.0,
+      "min": -200.0,
+      "max": 400.0,
+      "step": 0.5,
+      "section": "Weapons menu pages (phase 5)",
+      "description": "Where the first custom weapon icon is drawn, down from the Weapons panel's corner."
+    },
+    {
+      "key": "page_icon_size",
+      "multiplayer": "own",
+      "name": "Page 2 icon size",
+      "type": "float",
+      "default": 34.0,
+      "min": 8.0,
+      "max": 96.0,
+      "step": 0.5,
+      "section": "Weapons menu pages (phase 5)",
+      "description": "How big each custom weapon icon is drawn on page 2."
     }
   ],
   "reads_games": [

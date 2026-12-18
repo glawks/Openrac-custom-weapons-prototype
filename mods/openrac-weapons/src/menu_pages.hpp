@@ -6,6 +6,11 @@
 // per owned custom weapon, each item 33 with that weapon's own icon. L2, or leaving the screen,
 // puts the stock cells back. Cross on a custom cell is kept from the game (it would equip 33 with
 // whatever row is bound) and the weapon is put in hand once play resumes, through the framework.
+// 0.16.0: the game draws a cell from its id's row (item_grid_menu_draw), so every id-33 cell looked
+// like the bound weapon. Page 2's cells are now id 0 (drawn empty) and the framework draws each
+// weapon's icon over its cell with the overlay, from the icon's own pixels in the game's icon
+// tables (relocated 0x1B1888, the layout RACRL's icons.h writes), plus the page hint and the
+// highlighted weapon's name.
 // Facts from the 5a probe (18 Dec); the approach is RACRL's grid.h, written anew (no code copied).
 #pragma once
 #include <openrac/mod.hpp>
@@ -13,9 +18,13 @@
 #include "core/registry.hpp"
 #include "backend/rac2/proxy_backend.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
+#include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -27,7 +36,22 @@ constexpr int kCells = 24, kCellSize = 10, kColumns = 4;
 constexpr std::array<std::uint16_t, kCells> kStock = {30, 42, 22, 24, 23, 41, 26, 45, 31, 29, 37, 27,
                                                       28, 25, 32, 16, 18, 12, 53, 14, 17, 43, 44, 9};
 
+// What the overlay draws, copied each tick (the overlay may run on another thread).
+struct Snapshot {
+    bool weapons = false;      // the Weapons screen is open
+    bool page2 = false;
+    bool have_custom = false;  // page 2 has something
+    float px = 0, py = 0;      // the panel's position (menu +0x498)
+    std::array<int, kCells> image{};  // page 2: each cell's overlay picture, 0 none
+    std::string name;          // the highlighted custom weapon
+};
+
 struct Pages {
+    std::mutex lock;
+    Snapshot snap;
+    float off_x = 40.0f, off_y = 72.0f, size = 34.0f;  // settings page_icon_x/y/size
+    std::map<std::uint32_t, int> images;                // icon key -> overlay picture (-1 failed)
+    bool dumped = false;
     std::function<void(const std::string&)> log;
     bool on = false;                     // page 2 is shown
     std::uint32_t grid = 0;              // where it was written
@@ -100,8 +124,8 @@ struct Pages {
             const std::uint32_t at = grid + static_cast<std::uint32_t>(kCellSize * j);
             const orw::Handle h = j < static_cast<int>(list.size()) ? list[j] : orw::kNoWeapon;
             cell[j] = h;
-            mem.write<std::uint32_t>(at, h ? backend.icon_of(registry, h) : 0u);
-            mem.write<std::uint16_t>(at + 6, static_cast<std::uint16_t>(h ? orw::rac2::ProxyBackend::kProxyId : 0));
+            mem.write<std::uint32_t>(at, 0u);
+            mem.write<std::uint16_t>(at + 6, 0);  // drawn empty: the overlay draws the weapon
             if (h) names += (names.empty() ? "" : ", ") + registry.def(h)->id;
         }
         on = true;
@@ -109,8 +133,138 @@ struct Pages {
         return true;
     }
 
+    // An icon key's picture from the game's icon tables, made once into an overlay picture.
+    int image_for(openrac::Mod& mod, std::uint32_t key) {
+        const auto found = images.find(key);
+        if (found != images.end()) return found->second;
+        int id = -1;
+        const auto mem = mod.memory();
+        const std::uint32_t hp = mod.relocate(0x001B1888u);
+        const std::uint32_t g = valid(hp) ? mem.read<std::uint32_t>(hp) : 0;
+        const std::uint32_t elem = valid(hp) ? mem.read<std::uint32_t>(hp + 4) : 0;
+        const std::uint32_t pairs = valid(hp) ? mem.read<std::uint32_t>(hp + 8) : 0;
+        const std::uint32_t pics = valid(hp) ? mem.read<std::uint32_t>(hp + 12) : 0;
+        const std::uint32_t cluts = valid(hp) ? mem.read<std::uint32_t>(hp + 16) : 0;
+        std::string why = "tables not found";
+        if (valid(g) && valid(elem) && valid(pairs) && valid(pics) && valid(cluts)) {
+            const int n = mem.read<std::uint16_t>(g);
+            int pair = -1;
+            for (int i = 0; i < n && i < 1024; ++i) {
+                const std::uint16_t k = mem.read<std::uint16_t>(elem + 8u * static_cast<std::uint32_t>(i));
+                if (k == 0xFFFF) break;
+                if (k == key) {
+                    pair = mem.read<std::int32_t>(elem + 8u * static_cast<std::uint32_t>(i) + 4);
+                    break;
+                }
+            }
+            why = "key not in the table";
+            if (pair >= 0 && pair < 4096) {
+                const std::uint32_t at = pairs + 4u * static_cast<std::uint32_t>(pair);
+                const std::uint32_t clut = mem.read<std::uint16_t>(at), pic = mem.read<std::uint16_t>(at + 2);
+                const std::uint32_t pixels = mem.read<std::uint32_t>(pics + 8u * pic);
+                const std::uint32_t format = mem.read<std::uint32_t>(pics + 8u * pic + 4);
+                const std::uint32_t colors = mem.read<std::uint32_t>(cluts + 8u * clut);
+                char b[96];
+                std::snprintf(b, sizeof b, "pixels %x format %x colours %x", pixels, format, colors);
+                why = b;
+                // 32 by 32, 8 bits a texel (format 0x05050000, as RACRL's own icon is stored).
+                if (valid(pixels) && valid(colors) && (format >> 16) == 0x0505u) {
+                    std::vector<std::uint8_t> rgba(32 * 32 * 4);
+                    for (int t = 0; t < 1024; ++t) {
+                        int index = mem.read<std::uint8_t>(pixels + static_cast<std::uint32_t>(t));
+                        // The GS's 256-colour table order: entries 8-15 and 16-23 of each 32 swap.
+                        if ((index & 0x18) == 0x08 || (index & 0x18) == 0x10) index ^= 0x18;
+                        const std::uint32_t c = colors + 4u * static_cast<std::uint32_t>(index);
+                        for (int k = 0; k < 3; ++k) rgba[4 * t + k] = mem.read<std::uint8_t>(c + static_cast<std::uint32_t>(k));
+                        const int a = mem.read<std::uint8_t>(c + 3);  // 0x80 is opaque on the GS
+                        rgba[4 * t + 3] = static_cast<std::uint8_t>(a >= 0x80 ? 255 : 2 * a);
+                    }
+                    openrac_overlay_image spec{sizeof spec, 32, 32, rgba.data(), OPENRAC_OVERLAY_IMAGE_SMOOTH};
+                    id = mod.api().overlay_image_create(mod.handle(), &spec);
+                    if (id <= 0) id = -1;
+                }
+            }
+        }
+        log("icon " + std::to_string(key) + (id > 0 ? " made into overlay picture " + std::to_string(id) : " not made: " + why));
+        images[key] = id;
+        return id;
+    }
+
     // Each frame.
     void tick(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        tick_pages(mod, registry, backend);
+        // The overlay's copy.
+        Snapshot s;
+        std::uint32_t inv = 0;
+        if (weapons_grid(mod, &inv) != 0) {
+            const auto mem = mod.memory();
+            s.weapons = true;
+            s.page2 = on;
+            const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498);
+            if (valid(pos)) {
+                s.px = mem.read<float>(pos);
+                s.py = mem.read<float>(pos + 4);
+            }
+            for (orw::Handle h = 1; h <= registry.size(); ++h)
+                if (registry.state(h)->owned && registry.state(h)->available) s.have_custom = true;
+            if (on) {
+                for (int j = 0; j < kCells; ++j) {
+                    const orw::Handle h = cell[j];
+                    s.image[j] = h ? std::max(0, image_for(mod, backend.icon_of(registry, h))) : 0;
+                }
+                if (last_cursor >= 0 && last_cursor < kCells && cell[last_cursor]) s.name = registry.def(cell[last_cursor])->name;
+            }
+            // Once a run: where the panel and the icon widget are, to place the overlay (5b run 2).
+            if (!dumped && valid(pos)) {
+                dumped = true;
+                std::string w;
+                for (std::uint32_t k = 0; k < 16; ++k) {
+                    char b[16];
+                    std::snprintf(b, sizeof b, " %08x", mem.read<std::uint32_t>(inv + 0x378 + 4 * k));
+                    w += b;
+                }
+                const std::uint32_t first = mem.read<std::uint32_t>(inv + 0x378);
+                char f[160] = "";
+                if (valid(first))
+                    std::snprintf(f, sizeof f, "; its first field -> %.1f %.1f %.1f %.1f", mem.read<float>(first),
+                                  mem.read<float>(first + 4), mem.read<float>(first + 8), mem.read<float>(first + 12));
+                char p[64];
+                std::snprintf(p, sizeof p, "%.1f %.1f", s.px, s.py);
+                log(std::string("weapons screen: panel at ") + p + ", icon widget" + w + f);
+            }
+        }
+        std::lock_guard<std::mutex> g(lock);
+        snap = s;
+    }
+
+    // The overlay (menus): page 2's icons, the page hint and the highlighted weapon's name.
+    void draw(const openrac_overlay* o) {
+        Snapshot s;
+        {
+            std::lock_guard<std::mutex> g(lock);
+            s = snap;
+        }
+        if (!s.weapons || !s.have_custom || o == nullptr) return;
+        const char* hint = s.page2 ? "L2  < Page 2/2" : "Page 1/2 >  R2";
+        const float th = 11.0f, tw = o->text_width(o->context, th, hint);
+        o->rect(o->context, 256.0f - tw / 2.0f - 6.0f, 18.0f, tw + 12.0f, th + 6.0f, 0x101820C0u);
+        o->text(o->context, 256.0f - tw / 2.0f, 21.0f, th, 0xFFFFFFFFu, hint);
+        if (!s.page2) return;
+        const bool images_ok = openrac::overlay_has_images(o);
+        for (int j = 0; j < kCells; ++j) {
+            if (s.image[j] <= 0 || !images_ok) continue;
+            const float x = s.px + off_x + 53.5f * static_cast<float>(j % kColumns);
+            const float y = s.py + off_y + 47.0f * static_cast<float>(j / kColumns);
+            o->image(o->context, s.image[j], x, y, size, size, 0.0f, 0xFFFFFFFFu);
+        }
+        if (!s.name.empty()) {
+            const float nw = o->text_width(o->context, 14.0f, s.name.c_str());
+            o->rect(o->context, 256.0f - nw / 2.0f - 8.0f, 400.0f, nw + 16.0f, 22.0f, 0x101820C0u);
+            o->text(o->context, 256.0f - nw / 2.0f, 404.0f, 14.0f, 0xFFE082FFu, s.name.c_str());
+        }
+    }
+
+    void tick_pages(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         const std::uint16_t p = pressed;
         pressed = 0;
         std::uint32_t inv = 0;

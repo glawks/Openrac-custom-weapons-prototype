@@ -776,6 +776,14 @@ void run_triggers() {
     g_clients[h - 1].trigger(g_clients[h - 1].user, &t);
 }
 
+// Where page 2's icons go over the Weapons grid (settings, live: phase 5 step 5b calibration).
+void read_page_settings() {
+    if (!g_pages) return;
+    g_pages->off_x = static_cast<float>(g_mod->setting<double>("page_icon_x"));
+    g_pages->off_y = static_cast<float>(g_mod->setting<double>("page_icon_y"));
+    g_pages->size = static_cast<float>(g_mod->setting<double>("page_icon_size"));
+}
+
 void on_tick() {
     if (!g_registry.closed()) {
         g_registry.close();
@@ -851,6 +859,10 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->log = [](const std::string& l) { log(l); };
+        // 0.16.0: page 2's icons, hint and name over the pause menu.
+        if (!mod.on_overlay_phases([](void*, const openrac_overlay* o) { if (g_pages) g_pages->draw(o); }, nullptr,
+                                   OPENRAC_OVERLAY_MENU))
+            log("weapons pages: no overlay over menus on this port (page 2 shows no icons)");
     }
 
     const bool verified = disc_verified(g_disc->version);
@@ -870,12 +882,14 @@ void load(openrac::Mod& mod) {
     g_hud = mod.setting<bool>("hud");
     apply_hide_mode();
     g_backend->set_quick_select(mod.setting<bool>("quick_select"));
+    read_page_settings();
     if (mod.has_settings_set()) {
         mod.on_settings([] {
             g_hud = g_mod->setting<bool>("hud");
             g_debug_grant = g_mod->setting<bool>("debug_grant");
             apply_hide_mode();
             g_backend->set_quick_select(g_mod->setting<bool>("quick_select"));
+            read_page_settings();
         });
     }
 
@@ -986,4 +1000,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.15.1", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.16.0", load)

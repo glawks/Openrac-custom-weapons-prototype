@@ -53,3 +53,10 @@ Open for 5b: the name and description shown for a custom cell are the bound weap
 - R2/L2 work, and Cross on the Blaster put it in hand after resuming. There is no on-screen hint or page number.
 - **All three cells showed the bound weapon's icon.** The decomp's `item_grid_menu_draw` (src/game/003478F0-grid-g8.c) draws each cell from `owned[id]` and `table[record_of[id]].icon`, so the cell's own first field is not used for drawing. Every id-33 cell draws row 33. Risk 1 is not solved by the cell. Options are in the thread (display ids or an overlay).
 - After the pick, the game set the wheel's closed selection to the first slot of 33 (−1 → 3), and the framework switched to test-a. **0.15.1**: a selection change now only counts when the wheel's close stamp (relocated 0x1B18F8) moves within 10 ticks. Otherwise it is logged as `not from the wheel: ignored`.
+
+## 5b with overlay icons (0.16.0, user chose the overlay, 18 Dec)
+
+- Page 2's cells are now id 0, which the game draws as empty boxes. The framework draws each weapon's icon over its cell with `overlay.image`, in a callback that runs over menus (`on_overlay_phases(MENU)`).
+- The icon pixels come from the game's own icon tables, the same ones RACRL's `icons.h` adds to (relocated 0x1B1888: element keys → pair → picture and colour table). The icon is 32×32 at 8 bits a texel (format 0x05050000), with the GS colour-table order and alpha 0x80 meaning opaque. It is made once per key into an overlay picture. Any other format is logged (`icon N not made: ...`) and drawn as nothing.
+- Placement: a cell is at the panel position (`*(float**)(inv+0x498)`) + offset + (53.5·col, 47·row). The spacing comes from `item_grid_menu_draw`, but the offset constants are not in the decomp's source. They are the live settings `page_icon_x` / `page_icon_y` / `page_icon_size` (section "Weapons menu pages"). The first open also logs `weapons screen: panel at ..., icon widget ...` so the defaults can be fixed.
+- A hint is drawn on the Weapons screen ("Page 1/2 > R2" or "L2 < Page 2/2"), and on page 2 the highlighted weapon's name is shown near the bottom.
