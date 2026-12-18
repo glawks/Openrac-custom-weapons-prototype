@@ -63,3 +63,13 @@ Vendor page step: `price` at the end of `orw_weapon_desc`; R2 shows the custom p
 3. Press Cross with too few bolts (refusal sound), then with enough: bolts go down and the weapon is owned.
 4. On an owned weapon with ammo missing, Cross fills its ammo.
 5. L2 goes back to the vendor's own page, and buying a stock weapon still works.
+
+## Decision (18 Dec): custom weapons in the vendor's own list
+
+The 0.24.0 overlay page worked but looked messy (the overlay's font, square patches over angled panels, a blurry icon). The user chose to go native: put custom weapons in the vendor's own list, using the SDK's vendor hooks (Vendor_BuildList adds entries, Vendor_Price, Text_ById with the port's text slots 0x7F10.., Item_VersionColor and Vendor_DrawList to tell which entry is drawn, Vendor_Preview, Item_Give for the purchase). Probe first.
+
+### Hook probe (0.25.0, read-only)
+
+Setting `vendor_probe` (on). Each hook calls its original and logs: the list as built (item, kind, class, price text, marked, upgrade), the price asked for the entry under the cursor, the order of colour and text calls in one list draw, every text id the vendor asks for with its string, the preview (cursor, class, preview objects) and any Item_Give while the vendor is open.
+
+Test: open a vendor, move over every entry, open a weapon's purchase dialog and cancel it, buy something cheap (ammo is fine), leave, send the log.

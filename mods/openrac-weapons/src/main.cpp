@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <set>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -1170,7 +1171,7 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_vendor_probe = std::make_unique<vendor_probe::Probe>();
         g_vendor_probe->log = [](const std::string& l) { log(l); };
-        g_vendor_probe->enabled = g_mod->setting<bool>("vendor_probe");
+        g_vendor_probe->enabled = false;  // 0.25.0: the hook probe (setting vendor_probe) replaces it
         g_vendor = std::make_unique<vendor_page::Page>();
         g_vendor->log = [](const std::string& l) { log(l); };
         g_vendor->image_for = [](std::uint32_t key) { return g_pages ? g_pages->image_for(*g_mod, key) : 0; };
@@ -1211,6 +1212,92 @@ void load(openrac::Mod& mod) {
     // Taken for its original: the backend equips through it (SdkEngine::equip).
     // The game's own equips (the backend's go straight to the original): phase 5 binds the weapon
     // of the quick select slot first.
+    // 0.25.0: vendor hook probe (read-only, docs/19): every hook calls its original unchanged and
+    // only logs, to plan adding custom weapons to the vendor's own list.
+    if (g_mod->setting<bool>("vendor_probe") && std::string(g_disc->version) == "ntsc") {
+        log("vendor hook probe on");
+        static bool s_in_draw = false;
+        static std::string s_draw_seq, s_last_seq;
+        static std::set<std::int32_t> s_texts;
+        const auto vendor_open = [] {
+            const auto m = g_mod->memory();
+            const std::uint32_t mode = g_mod->relocate(0x001A8BB0u);
+            return mode != 0 && m.read<std::int32_t>(mode) == 5;
+        };
+        const auto vstate = [] { return g_mod->relocate(0x0021F240u); };
+        mod.hook<h::Vendor_BuildList>([vstate](auto original, std::int32_t hide) {
+            original(hide);
+            const auto m = g_mod->memory();
+            const std::uint32_t v = vstate();
+            const int n = m.read<std::int32_t>(v + 0x740);
+            log("vendor hook: BuildList(" + std::to_string(hide) + ") -> " + std::to_string(n) + " entries, cursor " +
+                std::to_string(m.read<std::int32_t>(v + 0x80)));
+            for (int i = 0; i < n && i < 64; ++i) {
+                const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(i);
+                char b[160];
+                std::snprintf(b, sizeof b, "  entry %d: item %d kind %d class %d price-text %d marked %d upgrade %d", i,
+                              m.read<std::int32_t>(e), m.read<std::int32_t>(e + 4), m.read<std::int32_t>(e + 8),
+                              m.read<std::int32_t>(e + 12), m.read<std::int32_t>(e + 16), m.read<std::int32_t>(e + 20));
+                log(b);
+            }
+        });
+        mod.hook<h::Vendor_Price>([vstate](auto original) {
+            const std::int32_t r = original();
+            static std::int32_t last_cursor = -2, last_r = -2;
+            const auto m = g_mod->memory();
+            const std::int32_t c = m.read<std::int32_t>(vstate() + 0x80);
+            if (c != last_cursor || r != last_r)
+                log("vendor hook: Price() = " + std::to_string(r) + " (cursor " + std::to_string(c) + ", dialog " +
+                    std::to_string(m.read<std::int32_t>(vstate() + 0x84)) + ")");
+            last_cursor = c;
+            last_r = r;
+            return r;
+        });
+        mod.hook<h::Vendor_DrawList>([](auto original) {
+            s_in_draw = true;
+            s_draw_seq.clear();
+            original();
+            s_in_draw = false;
+            if (s_draw_seq != s_last_seq) log("vendor hook: DrawList calls: " + s_draw_seq);
+            s_last_seq = s_draw_seq;
+        });
+        mod.hook<h::Item_VersionColor>([](auto original, std::int32_t kind) {
+            const std::uint32_t r = original(kind);
+            if (s_in_draw) s_draw_seq += "colour(" + std::to_string(kind) + ") ";
+            return r;
+        });
+        mod.hook<h::Text_ById>([vendor_open](auto original, std::int32_t id) {
+            const std::int32_t r = original(id);
+            if (s_in_draw) s_draw_seq += "text(" + std::to_string(id) + ") ";
+            if (vendor_open() && s_texts.insert(id).second) {
+                std::string t;
+                const auto m = g_mod->memory();
+                for (std::uint32_t i = 0; r != 0 && i < 80; ++i) {
+                    const char c = m.read<char>(static_cast<std::uint32_t>(r) + i);
+                    if (c == 0) break;
+                    t += (c >= 32 && c < 127) ? c : '?';
+                }
+                log("vendor hook: Text_ById(" + std::to_string(id) + ") = \"" + t + "\"");
+            }
+            return r;
+        });
+        mod.hook<h::Vendor_Preview>([vstate](auto original) {
+            original();
+            const auto m = g_mod->memory();
+            const std::uint32_t v = vstate();
+            const std::int32_t c = m.read<std::int32_t>(v + 0x80);
+            const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(c >= 0 && c < 64 ? c : 0);
+            char b[160];
+            std::snprintf(b, sizeof b, "vendor hook: Preview, cursor %d item %d class %d; +0x2C %08x +0x34 %d", c,
+                          m.read<std::int32_t>(e), m.read<std::int32_t>(e + 8), m.read<std::uint32_t>(v + 0x2C),
+                          m.read<std::int32_t>(v + 0x34));
+            log(b);
+        });
+        mod.hook<h::Item_Give>([vendor_open](auto original, std::int32_t id) {
+            if (vendor_open()) log("vendor hook: Item_Give(" + std::to_string(id) + ")");
+            original(id);
+        });
+    }
     mod.hook<h::Item_Equip>([](auto original, std::int32_t id) {
         if (g_backend && g_backend->ready() && !g_backend->on_game_equip(g_registry, id)) return 0;
         return original(id);
