@@ -229,3 +229,4 @@ the game does (at the first '-' or space). Anything else puts the row's name bac
 
 Still open: the blue tint on every custom slot when an upgraded look is bound.
 - 0.19.1: the wheel sits left of the middle (user's screenshot: the game writes "Lancer" centred at 94, 206 and "200/200" at 95, 245 in 512x448 units). The custom name goes there, with the weapon's own ammo under it.
+- 0.19.2: 0.19.0/0.19.1 read the hovered slot from 0x1B1900, which only changes when the pointer moves, so a reopened wheel kept the game's name, and the overlay only drew in the menu phase. Now the hover is HUD element 3's +0x74 while its fade (+0x70) is 1..8 (g_hud_elements relocated 0x255330, as EQS's native_wheel_visible), paused or not, and the name is drawn in both overlay phases.

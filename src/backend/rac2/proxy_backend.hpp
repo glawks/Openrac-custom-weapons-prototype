@@ -147,7 +147,8 @@ public:
     // have (kNoName) so it writes none, and the slot's own weapon is returned for the overlay to
     // name; anything else puts the row's name back. Called each tick.
     static constexpr std::uint16_t kNoName = 0xFFFF;
-    Handle wheel_names(const Registry& registry, bool wheel_open);
+    // `hover`: the slot the open wheel points at (-1: closed or none).
+    Handle wheel_names(const Registry& registry, int hover);
     Handle quick_weapon(int slot) const { return slot >= 0 && slot < 8 ? m_quick_weapon[slot] : kNoWeapon; }
     // The slot holding the proxy, or -1.
     int quick_slot_of_proxy() const;

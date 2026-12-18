@@ -804,16 +804,26 @@ std::string g_wheel_name;  // what the overlay writes now ("" none)
 std::string g_wheel_ammo;  // its ammo, "a/b" ("" none or endless)
 bool g_wheel_logged = false;
 
-// The paused quick select is open (EQS rac2.cpp: game state 4, state argument 7; NTSC-U v1.01).
-bool wheel_open() {
-    if (std::string(g_disc->version) != "ntsc" || g_mod->loaded_level() < 0) return false;
+// 0.19.2: the slot the open wheel points at. The wheel is HUD element 3 (g_hud_elements, relocated
+// 0x255330 on NTSC-U v1.01, 0x90 bytes each; EQS rac2.cpp native_wheel_visible): shown while its
+// fade (+0x70) is 1..8, pointing at slot +0x74 (decomp weapon_wheel_draw). Paused or not.
+// (0.19.0 read 0x1B1900, which is only set when the pointer moves, so a reopened wheel was missed.)
+int wheel_hover() {
+    if (std::string(g_disc->version) != "ntsc" || g_mod->loaded_level() < 0) return -1;
     const auto mem = g_mod->memory();
-    return mem.read<std::int32_t>(g_mod->relocate(0x001A8BB0u)) == 4 &&
-           mem.read<std::int32_t>(g_mod->relocate(0x001AA0F8u)) == 7;
+    const std::uint32_t slot = g_mod->relocate(0x00255330u) + 3 * 0x90;
+    if (slot < 0x100000) return -1;
+    const bool shown = (mem.read<std::uint32_t>(slot + 0x04) & 0x20u) && (mem.read<std::uint32_t>(slot + 0x24) & 0x20u) &&
+                       mem.read<std::uint32_t>(slot + 0x20) == 0 && mem.read<std::uint32_t>(slot + 0x18) != 0 &&
+                       mem.read<std::uint32_t>(slot + 0x18) == mem.read<std::uint32_t>(slot + 0x38);
+    const int fade = mem.read<std::uint8_t>(slot + 0x70);
+    if (!shown || fade <= 0 || fade > 8) return -1;
+    const int s = mem.read<std::int32_t>(slot + 0x74);
+    return s >= 0 && s < 8 ? s : -1;
 }
 
 void tick_wheel_names() {
-    const orw::Handle h = g_backend->wheel_names(g_registry, wheel_open());
+    const orw::Handle h = g_backend->wheel_names(g_registry, wheel_hover());
     if (h != orw::kNoWeapon && !g_wheel_logged) {
         g_wheel_logged = true;
         // What the game writes for a text id it does not have (decomp GetLocalizedString:
@@ -1132,6 +1142,7 @@ void load(openrac::Mod& mod) {
             draw_wheel_name(o);
         } else {
             draw_hud(o);
+            draw_wheel_name(o);  // the unpaused wheel is drawn in play
         }
     };
     const bool phased = mod.on_overlay_phases(overlay, nullptr, OPENRAC_OVERLAY_PLAYING | OPENRAC_OVERLAY_MENU);
