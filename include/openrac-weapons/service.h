@@ -94,7 +94,7 @@ typedef struct orw_weapon_desc {
      * it, menus use model_* if given, else the look's own model. */
     const char* menu_model_game;
     const char* menu_model_source;
-    float menu_model_scale;       /* 0 means 1 */
+    float menu_model_scale;       /* 0 means 1; since 0.31.0 the vendor fits the size itself and uses this only when it cannot measure the look's stock mesh */
     float menu_model_offset[3];
     float menu_model_rotation[3]; /* degrees, x then y then z */
 } orw_weapon_desc;

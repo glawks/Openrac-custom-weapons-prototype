@@ -175,7 +175,8 @@ std::vector<std::string> glb_uris(const std::vector<char>& glb) {
 // 0.28.2: the centre of a .glb's vertices, from the min/max of its 3-number accessors (positions;
 // normals stay within -1..1 and barely widen it). Node transforms are not applied. Used to spin the
 // vendor's preview about the model's middle rather than its origin (the grip).
-bool glb_centre(const std::vector<char>& glb, float out[3]) {
+// 0.31.0: out[3] = the length of the box's diagonal (the mesh's size, for fitting the preview).
+bool glb_centre(const std::vector<char>& glb, float out[4]) {
     if (glb.size() < 20 || std::memcmp(glb.data(), "glTF", 4) != 0) return false;
     std::uint32_t len = 0;
     std::memcpy(&len, glb.data() + 12, 4);
@@ -207,9 +208,10 @@ bool glb_centre(const std::vector<char>& glb, float out[3]) {
     }
     if (!any) return false;
     for (int i = 0; i < 3; ++i) out[i] = 0.5f * (lo[i] + hi[i]);
+    out[3] = std::sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1]) + (hi[2] - lo[2]) * (hi[2] - lo[2]));
     return true;
 }
-float g_model_centre[3] = {0, 0, 0};
+float g_model_centre[4] = {0, 0, 0, 0};
 bool g_model_centre_ok = false;
 
 // Copies a model from an installed game's prepared data (port/<version>/<source>, the first
@@ -716,8 +718,10 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     if (d->size >= offsetof(orw_weapon_desc, price) + sizeof d->price && d->price > 0) def.price = d->price;
     if (d->model_game && d->model_source && *d->model_game && *d->model_source) {
         def.model = prepare_model(*g_mod, d->model_game, d->model_source);
-        if (!def.model.empty() && g_model_centre_ok)
+        if (!def.model.empty() && g_model_centre_ok) {
             for (int i = 0; i < 3; ++i) def.menu_model_centre[i] = g_model_centre[i];
+            def.menu_model_size = g_model_centre[3];
+        }
         log(std::string("model of ") + d->id + ": " + (def.model.empty() ? "none: " : def.model + " ") + g_model_status);
     }
     def.model_scale = d->model_scale > 0.0f ? d->model_scale : 1.0f;
@@ -729,8 +733,10 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     if (d->size >= offsetof(orw_weapon_desc, menu_model_rotation) + sizeof d->menu_model_rotation) {
         if (d->menu_model_game && d->menu_model_source && *d->menu_model_game && *d->menu_model_source) {
             def.menu_model = prepare_model(*g_mod, d->menu_model_game, d->menu_model_source);
-            if (!def.menu_model.empty() && g_model_centre_ok)
+            if (!def.menu_model.empty() && g_model_centre_ok) {
                 for (int i = 0; i < 3; ++i) def.menu_model_centre[i] = g_model_centre[i];
+                def.menu_model_size = g_model_centre[3];
+            }
             log(std::string("menu model of ") + d->id + ": " +
                 (def.menu_model.empty() ? "none: " : def.menu_model + " ") + g_model_status);
         }
@@ -1281,11 +1287,12 @@ void load(openrac::Mod& mod) {
         s_vendor.log = [](const std::string& l) { log(l); };
         // 0.30.0: a stock class's mesh middle, from the port's own .glb of it
         // (rac2 data: port/<version>/level_NN/mobys/moby_<class>.glb), found once per class.
-        s_vendor.native_centre = [](int cls, float out[3]) {
-            static std::map<int, std::array<float, 4>> cache;  // [3] = 1 when found
+        // 0.31.0: and its size (out[3], the box's diagonal).
+        s_vendor.native_centre = [](int cls, float out[4]) {
+            static std::map<int, std::array<float, 5>> cache;  // [4] = 1 when found
             auto it = cache.find(cls);
             if (it == cache.end()) {
-                std::array<float, 4> got{0, 0, 0, 0};
+                std::array<float, 5> got{0, 0, 0, 0, 0};
                 std::string data;
                 std::error_code ec;
                 if (g_mod->game_data_dir("rac2", data) > 0) {
@@ -1294,20 +1301,21 @@ void load(openrac::Mod& mod) {
                     for (const auto& level : fs::directory_iterator(port, ec)) {
                         const fs::path glb = level.path() / "mobys" / name;
                         if (!fs::exists(glb, ec)) continue;
-                        float c[3];
+                        float c[4];
                         if (glb_centre(read_file(glb), c)) {
-                            got = {c[0], c[1], c[2], 1.0f};
+                            got = {c[0], c[1], c[2], c[3], 1.0f};
                             log("vendor: stock mesh of class " + std::to_string(cls) + " from " + glb.u8string() +
-                                ", middle " + std::to_string(c[0]) + " " + std::to_string(c[1]) + " " + std::to_string(c[2]));
+                                ", middle " + std::to_string(c[0]) + " " + std::to_string(c[1]) + " " + std::to_string(c[2]) +
+                                ", size " + std::to_string(c[3]));
                             break;
                         }
                     }
                 }
-                if (got[3] == 0.0f) log("vendor: no stock mesh found for class " + std::to_string(cls));
+                if (got[4] == 0.0f) log("vendor: no stock mesh found for class " + std::to_string(cls));
                 it = cache.emplace(cls, got).first;
             }
-            for (int i = 0; i < 3; ++i) out[i] = it->second[i];
-            return it->second[3] != 0.0f;
+            for (int i = 0; i < 4; ++i) out[i] = it->second[i];
+            return it->second[4] != 0.0f;
         };
         const auto ok = [] { return g_backend && g_backend->ready() && g_vendor_on; };
         mod.hook<h::Vendor_BuildList>([ok](auto original, std::int32_t hide) {

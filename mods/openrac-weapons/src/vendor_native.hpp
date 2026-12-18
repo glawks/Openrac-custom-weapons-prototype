@@ -27,6 +27,7 @@
 #include "backend/rac2/proxy_backend.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -121,8 +122,8 @@ struct Vendor {
     orw::Handle preview_for = orw::kNoWeapon;
     float preview_tune = 1.0f;    // setting vendor_model_scale
     // 0.30.0: the middle of a stock class's own mesh (its .glb as the port draws it), in model
-    // space; false when not found. Set by main.cpp.
-    std::function<bool(int cls, float out[3])> native_centre;
+    // space, and (0.31.0) out[3] its size (box diagonal); false when not found. Set by main.cpp.
+    std::function<bool(int cls, float out[4])> native_centre;
     float preview_turn[3] = {0.0f, 0.0f, 0.0f};  // 0.28.1: settings vendor_model_turn_x/y/z (degrees)
     // 0.29.0: the point the vendor holds still while it spins the preview (see pivot()).
     float applied_tune[7] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
@@ -193,24 +194,93 @@ struct Vendor {
         return f;
     }
 
+    // 0.31.0: which way is up, in a moby's model space, for a preview turn. The vendor spins the
+    // preview about world z and holds only the sphere centre's world x and y (L00_00374C18 moves
+    // +0x10/+0x14, never +0x18), so a stock weapon's height is its own mesh as its pose turns it.
+    // The model-space direction that ends up as world z is the third component of each axis row the
+    // game's euler_rotation_basis (func_002833F0, NTSC v1.01) builds from a turn: rows at moby
+    // +0xC0/+0xD0/+0xE0 (the images of model x, y, z). We let the game build them on the preview
+    // moby itself and put its 64 bytes back at once, so its own convention is used and nothing
+    // drawn changes. The spin (turn z) is left at 0: it does not change world z.
+    using EulerBasis = void (*)(std::int32_t, std::int32_t);
+    EulerBasis euler_fn = nullptr;
+    bool euler_tried = false;
+    bool up_of(openrac::Mod& mod, std::uint32_t moby, float rx, float ry, float u[3]) {
+        if (!euler_tried) {
+            euler_tried = true;
+            euler_fn = mod.function<EulerBasis>("func_002833F0");
+            log(euler_fn ? "vendor: euler_rotation_basis found" : "vendor: euler_rotation_basis not found (height = pivot)");
+        }
+        if (!euler_fn || !valid(moby)) return false;
+        const auto mem = mod.memory();
+        std::array<std::uint32_t, 16> saved{};
+        for (std::uint32_t i = 0; i < 16; ++i) saved[i] = mem.read<std::uint32_t>(moby + 0xC0 + 4 * i);
+        mem.write<float>(moby + 0xF0, rx);
+        mem.write<float>(moby + 0xF4, ry);
+        mem.write<float>(moby + 0xF8, 0.0f);
+        euler_fn(static_cast<std::int32_t>(moby + 0xC0), static_cast<std::int32_t>(moby + 0xF0));
+        for (std::uint32_t i = 0; i < 3; ++i) u[i] = mem.read<float>(moby + 0xC8 + 0x10 * i);
+        for (std::uint32_t i = 0; i < 16; ++i) mem.write<std::uint32_t>(moby + 0xC0 + 4 * i, saved[i]);
+        const float len = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+        if (!std::isfinite(len) || len < 0.5f) return false;
+        for (int i = 0; i < 3; ++i) u[i] /= len;
+        return true;
+    }
+    // Up for the preview as drawn (the live moby's turn) and for the look weapon's own first turn
+    // in the pose table. Found once per weapon shown (the turns do not change while it is).
+    orw::Handle up_for = orw::kNoWeapon;
+    bool up_ok = false;
+    float up_live[3] = {0, 0, 1}, up_look[3] = {0, 0, 1};
+    float up_turn[2] = {0, 0};  // the live turn they were found for (found again if it changes)
+    bool ups(openrac::Mod& mod, const orw::Registry& registry, orw::Handle want) {
+        const auto mem = mod.memory();
+        const std::uint32_t moby = mem.read<std::uint32_t>(state(mod) + 0x2C);
+        const std::uint32_t table = mod.relocate_level(0, kPoseTable);
+        if (!valid(moby) || !valid(table)) return false;
+        const float mx = mem.read<float>(moby + 0xF0), my = mem.read<float>(moby + 0xF4);
+        if (want == up_for && mx == up_turn[0] && my == up_turn[1]) return up_ok;
+        up_for = want;
+        up_turn[0] = mx, up_turn[1] = my;
+        const int item = orw::rac2::ProxyBackend::look_item(registry.presentation(want));
+        const std::uint32_t look = table + 64u * static_cast<std::uint32_t>(item);
+        const float lx = mem.read<float>(look), ly = mem.read<float>(look + 4);
+        up_ok = up_of(mod, moby, mx, my, up_live) && up_of(mod, moby, lx, ly, up_look);
+        if (up_ok)
+            log("vendor: up in model space: as drawn (turn " + std::to_string(mx) + " " + std::to_string(my) + ") " +
+                std::to_string(up_live[0]) + " " + std::to_string(up_live[1]) + " " + std::to_string(up_live[2]) +
+                "; item " + std::to_string(item) + "'s own (turn " + std::to_string(lx) + " " + std::to_string(ly) + ") " +
+                std::to_string(up_look[0]) + " " + std::to_string(up_look[1]) + " " + std::to_string(up_look[2]));
+        return up_ok;
+    }
+
     void preview(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
         orw::Handle want = weapon_at_cursor(mod);
         pose(mod, registry, want);
         if (want != orw::kNoWeapon && registry.def(want)->menu_model.empty()) want = orw::kNoWeapon;
         float pv[3] = {0.0f, 0.0f, 0.0f};
         if (want != orw::kNoWeapon && !pivot(mod, pv)) return;  // the preview model is not bound yet
-        // 0.30.0: the height, separately from the pivot. The game holds the borrowed class's sphere
-        // centre still (x, y and z); a stock weapon's mesh is drawn about its own middle, which
-        // need not be that centre. Ours keeps the pivot across (so it does not orbit) and takes
-        // the stock mesh's middle for its height (model z, the spin axis, along which a shift
-        // cannot make it orbit), so it sits as high as the stock model of its look would.
-        float native[3] = {0.0f, 0.0f, 0.0f};
-        bool have_native = false;
+        // 0.31.0: the height, separately from the pivot. The game holds only the sphere centre's
+        // world x and y still; the height is the moby's place plus the mesh as its turn stands it
+        // up. A stock weapon's visual middle sits at dot(up_look, its mesh middle) above the place
+        // (its own turn from the pose table). Ours slides along the spin axis (up_live, so it
+        // cannot orbit) from the pivot until its middle is as high: t = dot(up_look, middle) -
+        // dot(up_live, pivot). (0.30.0 took the stock middle's model z as height, ignoring that the
+        // look's own turn tilts its mesh: too low.) Size: the stock mesh's diagonal over ours, so
+        // ours is as big as the look weapon's stock model in the same place.
+        float native[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        bool have_native = false, have_up = false;
+        float lift = 0.0f;
         if (want != orw::kNoWeapon && native_centre) {
             const int cls = backend.look_class(registry, want);
             have_native = cls > 0 && native_centre(cls, native);
-            if (have_native) pv[2] = native[2];
+            have_up = have_native && ups(mod, registry, want);
+            if (have_up) {
+                lift = up_look[0] * native[0] + up_look[1] * native[1] + up_look[2] * native[2] -
+                       (up_live[0] * pv[0] + up_live[1] * pv[1] + up_live[2] * pv[2]);
+                for (int i = 0; i < 3; ++i) pv[i] += lift * up_live[i];
+            }
         }
+        if (want == orw::kNoWeapon) up_for = orw::kNoWeapon;
         const float tune[7] = {preview_tune, preview_turn[0], preview_turn[1], preview_turn[2], pv[0], pv[1], pv[2]};
         const bool retune = !std::equal(tune, tune + 7, applied_tune);
         if (want == preview_for && !(retune && want != orw::kNoWeapon)) return;
@@ -227,7 +297,11 @@ struct Vendor {
             return;
         }
         orw::WeaponDef m;
-        m.model_scale = d->menu_model_scale * preview_tune;
+        // 0.31.0: fitted to the stock mesh when both sizes are known; the weapon's own
+        // menu_model_scale is used only when they are not.
+        const bool fitted = have_native && native[3] > 0.0f && d->menu_model_size > 0.0f;
+        const float fit = fitted ? native[3] / d->menu_model_size : d->menu_model_scale;
+        m.model_scale = fit * preview_tune;
         for (int i = 0; i < 3; ++i) {
             m.model_offset[i] = d->menu_model_offset[i] + pv[i];
             m.model_rotation[i] = d->menu_model_rotation[i] + preview_turn[i];
@@ -244,8 +318,12 @@ struct Vendor {
         log("vendor: preview of " + d->id + " drawn with " + d->menu_model + " on class " + std::to_string(cls) +
             " (place " + std::to_string(pv[0]) + " " + std::to_string(pv[1]) + " " + std::to_string(pv[2]) +
             (have_native ? ", stock mesh middle " + std::to_string(native[0]) + " " + std::to_string(native[1]) + " " +
-                               std::to_string(native[2])
+                               std::to_string(native[2]) + " size " + std::to_string(native[3]) +
+                               (have_up ? ", lift " + std::to_string(lift) : std::string(", up unknown (height = pivot)"))
                          : std::string(", stock mesh not found (height = pivot)")) +
+            ", own size " + std::to_string(d->menu_model_size) +
+            (fitted ? ", fitted scale " + std::to_string(fit) + " (weapon's own " + std::to_string(d->menu_model_scale) + " not used)"
+                    : std::string(", weapon's own scale")) +
             ", centre " + std::to_string(d->menu_model_centre[0]) + " " + std::to_string(d->menu_model_centre[1]) + " " +
             std::to_string(d->menu_model_centre[2]) + ", scale " + std::to_string(m.model_scale) + ", turn " + std::to_string(m.model_rotation[0]) + " " +
             std::to_string(m.model_rotation[1]) + " " + std::to_string(m.model_rotation[2]) + ", offset " +

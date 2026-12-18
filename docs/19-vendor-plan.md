@@ -222,3 +222,17 @@ Findings:
 - A stock preview is the class's own mesh (the port draws class 3299 from `moby_3299.glb`), drawn about the moby; the game holds the class's **sphere** centre on the pivot. Nothing says a stock mesh's middle is its sphere centre, so the stock weapon's visual middle can sit above or below the pivot. 0.29.x put our middle exactly on the pivot, so heights differ by (stock middle - sphere centre).
 
 0.30.0: the framework (now reading `rac2` data too) finds the look class's own mesh, `port/<version>/level_NN/mobys/moby_<class>.glb`, once per class, and takes its middle. Ours keeps the pivot across (x, y: no orbit) and takes the stock mesh's middle for height (model z, the spin axis: a shift along it cannot make it orbit). So it sits as high as the stock model of its look. Log: `vendor: stock mesh of class ... middle ...` and the preview line's `place` and `stock mesh middle`. Not found: height stays the pivot's.
+
+Run 13 (0.30.0): the stock mesh is found (class 3299, middle (4.01, -9.67, -3.41)), but the Blaster overlaps the Cost line again. Pivots logged (3.09, -8.66, 0.002) and (6.38, -11.12, 0.011).
+
+### Size and height, worked out: 0.31.0 (18 Dec)
+
+User's questions, answered:
+1. `menu_model_scale` does not replace the pose size, it multiplies it: drawn size = class scale (cls+0x24) x pose size (2.4, the Gravity Bomb's, copied into row 33) x our matrix scale (4 x `vendor_model_scale`). The 4 was found by eye against item 33's own size 3.6 and is not tied to the stock mesh.
+2. Yes, 0.30.0 moved it too low. `UpdatePurchaseMenuAndPreview` (L00_00374C18) corrects only the moby's world x and y (`+0x10`, `+0x14`) by the sphere centre, never z: the height is the place plus the mesh as its turn stands it up. The Gravity Bomb's own pose turn tilts its mesh, so its model z (-3.41) is not its height on screen. 0.30.0 used that model z directly in our (differently turned) model space.
+3. Yes, independently:
+   - Height: up in model space = the third component of the three axis rows that `euler_rotation_basis` (func_002833F0) builds from a turn (moby +0xC0/+0xD0/+0xE0 are the images of model x, y, z). The framework lets the game build them on the preview moby for the live turn and for the look item's own pose turn (spin left at 0), then puts the 64 bytes back. The stock weapon's middle is `dot(up_look, stock middle)` above the place; ours slides from the pivot along the spin axis (`up_live`, so it still cannot orbit) by `t = dot(up_look, stock middle) - dot(up_live, pivot)`.
+   - Size: stock mesh box diagonal / our mesh box diagonal, times `vendor_model_scale` (1 by default). The weapon's `menu_model_scale` is used only when the stock mesh is not found.
+   - Pivot fix (0.29.0) and the stock mesh measurement (0.30.0) are kept.
+
+Log: `vendor: euler_rotation_basis found`, `vendor: up in model space: as drawn ... ; item 42's own ...`, `vendor: stock mesh ... size ...`, and the preview line's `lift`, `own size`, `fitted scale`. Not found: height = pivot, scale = the weapon's own.
