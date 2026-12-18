@@ -30,6 +30,9 @@ bool ProxyBackend::valid_presentations(const WeaponDef& def) {
     return true;
 }
 
+// An item row's icon (weapon_menu_init_slots, the HUD): u16 at +0x3C.
+constexpr std::uint32_t kIconOffset = 0x3C;
+
 int ProxyBackend::look_row(std::uint32_t presentation) const {
     int row = look_item(presentation);
     for (int i = 0; i < look_versions(presentation); ++i) {
@@ -73,6 +76,8 @@ void ProxyBackend::prepare_row(const Registry& registry, Handle h) {
     m_engine.set_row_u32(kProxyId, record::kExists, 0);
     m_engine.set_row_u16(kProxyId, record::kNext, 0);
     m_engine.set_row_u16(kProxyId, record::kPrev, 0);
+    if (const std::uint32_t icon = icon_of(registry, h); icon != 0)
+        m_engine.set_row_u16(kProxyId, kIconOffset, static_cast<std::uint16_t>(icon));
     m_engine.set_owned(kProxyId, true);
     m_bound = h;
     m_bound_look = look;
@@ -673,6 +678,25 @@ void ProxyBackend::follow_wheel(Registry& registry) {
     }
 }
 
+// The icon a weapon is shown with: its own installed one for this level, or its look row's.
+std::uint32_t ProxyBackend::icon_of(const Registry& registry, Handle h) const {
+    if (h < m_own_icons.size() && m_own_icons[h].icon != 0 && m_own_icons[h].loads == m_engine.loads())
+        return m_own_icons[h].icon;
+    const int row = look_row(registry.presentation(h));
+    return row < 0 ? 0 : m_engine.table_u16(row, kIconOffset);
+}
+
+void ProxyBackend::set_icon(const Registry& registry, Handle h, std::uint32_t icon) {
+    if (m_own_icons.size() <= h) m_own_icons.resize(h + 1);
+    m_own_icons[h] = {icon, m_engine.loads()};
+    logf("%s shows icon %u%s", registry.def(h)->id.c_str(), icon, icon == 0 ? " (its look's)" : "");
+    // The bound weapon's row draws the HUD's picture of the weapon in hand too.
+    if (h == m_bound && m_engine.row_ready(kProxyId)) {
+        const std::uint32_t want = icon_of(registry, h);
+        if (want != 0) m_engine.set_row_u16(kProxyId, kIconOffset, static_cast<std::uint16_t>(want));
+    }
+}
+
 // Phase 5 step 4: the wheel draws every slot of 33 with the proxy row's icon (the bound weapon's).
 // Give each such slot the icon of its own weapon's look row instead, in the wheel's cache, which
 // the game fills again whenever it sets the wheel up, so this runs each tick.
@@ -684,9 +708,7 @@ void ProxyBackend::show_icons(const Registry& registry) {
         int item = 0;
         std::uint32_t icon = 0;
         if (!m_engine.quick_icon(i, &item, &icon) || item != kProxyId) continue;
-        const int row = look_row(registry.presentation(h));
-        if (row < 0) continue;
-        const std::uint32_t want = m_engine.table_u16(row, 0x3C);
+        const std::uint32_t want = icon_of(registry, h);
         if (want == 0 || want == 0xEA7E || want == icon) continue;
         m_engine.set_quick_icon(i, want);
         if (!m_icon_logged) {

@@ -72,3 +72,7 @@ LICENSE, `notices/` and SPDX headers are kept. Below is every change.
 - Still NTSC-U only. Since 0.1.3 it works on every planet (`blaster_mod.c` and
   `presentation.h` no longer check for levels 1 and 4). Where the hidden hit
   sender (class 0x4a8) cannot spawn, hits are skipped, as in RACRL's code.
+
+## 0.2.0 (18 Dec 2026)
+
+- RACRL's `icons.h` is back, unchanged. After each level load the mod installs RACRL's own Blaster icon (key 61515, from `hud_icon`) into the game's icon tables, and hands it to openrac-weapons with `set_icon` (0.13.0 or later; older versions keep the Gravity Bomb icon). The quick select slot and the HUD then show the Blaster's own picture.

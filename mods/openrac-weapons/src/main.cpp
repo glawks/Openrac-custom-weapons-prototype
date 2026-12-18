@@ -730,6 +730,12 @@ int32_t svc_model_animate(uint32_t weapon, int32_t clip, float seconds, int32_t 
     return g_backend->model_animate(weapon, clip, seconds, loop != 0) ? ORW_OK : ORW_E_UNAVAILABLE;
 }
 
+int32_t svc_set_icon(uint32_t weapon, uint32_t icon) {
+    if (!g_registry.valid(weapon) || icon > 0xFFFFu || icon == 0xEA7Eu) return ORW_E_INVALID;
+    g_backend->set_icon(g_registry, weapon, icon);
+    return ORW_OK;
+}
+
 orw_service_v1 make_service() {
     orw_service_v1 s{};
     s.size = sizeof s;
@@ -741,6 +747,7 @@ orw_service_v1 make_service() {
     s.grant_and_equip = svc_grant_and_equip;
     s.set_model_placement = svc_set_model_placement;
     s.model_animate = svc_model_animate;
+    s.set_icon = svc_set_icon;
     return s;
 }
 
@@ -961,4 +968,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("openrac-weapons", "0.12.0", load)
+OPENRAC_MOD_CPP("openrac-weapons", "0.13.0", load)

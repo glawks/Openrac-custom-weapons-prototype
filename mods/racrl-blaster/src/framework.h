@@ -3,6 +3,7 @@
 // icons.h, grid.h, pages.h, vendor.h and session.h: the item, its row, menus, vendor and save
 // now belong to the framework, reached only through its service (openrac-weapons/service.h).
 // The names the weapon files use (binding_for, primary, ITEM, registry) keep their meaning.
+#include <stddef.h>
 #include <openrac-weapons/service.h>
 
 typedef struct {
@@ -66,6 +67,36 @@ static void refresh_state(void) {
         none.size = sizeof none;
         orw_state = none;
     }
+}
+// Port 0.2.0: RACRL's own icon (its key and hud_icon picture), installed with its icons.h after
+// each level load (the icon tables are the level's) and handed to the framework, which shows it
+// in the weapon's quick select slot and HUD. Needs openrac-weapons 0.13.0 (set_icon).
+enum { ICON_KEY = 61515 };
+static int icon_present(int key) {
+    unsigned hp = api->relocate_data(0x1b1888);
+    unsigned g = I(hp), elem = I(hp + 4);
+    if (!valid(g) || !valid(elem))
+        return 0;
+    int n = H(g);
+    for (int i = 0; i < n && i < 256; i++) {
+        int id = H(elem + i * 8);
+        if (id == key)
+            return 1;
+        if (id == 65535)
+            break;
+    }
+    return 0;
+}
+static void keep_icon(unsigned loads) {
+    static unsigned done = ~0u;
+    static int portrait = -1;
+    if (!weapon || done == loads ||
+        orw->size < offsetof(orw_service_v1, set_icon) + sizeof orw->set_icon || !orw->set_icon)
+        return;
+    done = loads;
+    int ok = icon_present(ICON_KEY) || install_icon(ICON_KEY, hud_icon, &portrait);
+    int rc = orw->set_icon(weapon, ok ? ICON_KEY : 0);
+    INFO("icon %d %s (framework rc=%d)", ICON_KEY, ok ? "installed" : "not installed", rc);
 }
 static void find_framework(void *unused) {
     (void)unused;

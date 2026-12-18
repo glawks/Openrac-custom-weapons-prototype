@@ -57,7 +57,8 @@ static V camera;
 static int valid(unsigned a) {
     return a >= 0x100000 && a < 0x1ffff00 && !(a & 3);
 }
-#include "framework.h" // Port: replaces icons.h, registry.h, vendor.h, grid.h, session.h
+#include "icons.h"     // RACRL's, unchanged (port 0.2.0: the wheel and HUD icon)
+#include "framework.h" // Port: replaces registry.h, vendor.h, grid.h, session.h
 
 #include "gc_world.h"
 #include "blaster_target.h"
@@ -98,6 +99,7 @@ static void frame(void *unused) {
             receipts[j].m = kills[j].m = 0;
         selected = 0;
     }
+    keep_icon(st.loads); // Port 0.2.0
     ticks++;
     base = I(api->relocate_data(0x1b1b5c));
     end = I(api->relocate_data(0x1b1b64));
@@ -171,7 +173,7 @@ static void overlay(void *user, const openrac_overlay *o) {
         return;
     feedback(o);
 }
-OPENRAC_MOD_DEFINE("racrl-blaster", "0.1.3")
+OPENRAC_MOD_DEFINE("racrl-blaster", "0.2.0")
 OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api *a, openrac_mod *m) {
     self = m;
     api = a;

@@ -124,6 +124,9 @@ public:
     void set_quick_select(bool on) { m_quick_on = on; }
     // settled: the player is in control (not in a menu, a load or a level change).
     void sync_quick_select(Registry& registry, bool settled = true);
+    // Phase 5 step 4b: a weapon's own installed icon for this level (0: its look's).
+    void set_icon(const Registry& registry, Handle h, std::uint32_t icon);
+    std::uint32_t icon_of(const Registry& registry, Handle h) const;
     // The game's Item_Equip, called by the game itself (quick select, the weapons menu), before the
     // original: for the proxy, binds the weapon of the slot the wheel closed on first. Returns
     // false when the original must not run (the backend switches itself, or nothing can be bound:
@@ -223,6 +226,11 @@ private:
     void follow_wheel(Registry& registry);
     void show_icons(const Registry& registry);
     bool m_icon_logged = false;
+    struct OwnIcon {
+        std::uint32_t icon = 0;
+        std::uint32_t loads = 0;
+    };
+    std::vector<OwnIcon> m_own_icons;  // by handle
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
     std::uint32_t m_quick_rev = 0;
     bool m_quick_restore = false;

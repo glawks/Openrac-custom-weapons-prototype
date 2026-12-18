@@ -163,3 +163,15 @@ Risks:
 - If the game redraws from the cache in the same frame that it rebuilds it, the bound weapon's icon may flash for one frame.
 
 Test: give the three weapons slots and open the wheel. Slot 3 (test-a) should show the Lancer, and slots 4 and 5 the Gravity Bomb, whatever is in hand. Look for `quick select: slot N shows the icon of ...`.
+
+### Step 4b: a weapon's own icon (0.13.0, racrl-blaster 0.2.0)
+
+The user pointed out that RACRL's Blaster already shows a fully custom icon. RACRL's `icons.h` adds a new icon key (61515) to the game's HUD icon tables (relocated 0x1B1888, in the level's arena, via the game's allocator func_0028B2B8). It then puts that key in the item row's +0x3C, which is where both the wheel and the HUD read it from.
+
+- Framework: new service call `set_icon(weapon, icon)` (check `size`). The framework uses the key in that weapon's quick select slot, and in row 33's +0x3C while the weapon is bound. It forgets the key at the next level load, because the tables are rebuilt with each level. 0 goes back to the look's icon.
+- racrl-blaster 0.2.0: RACRL's `icons.h` is copied unchanged. On the first playing tick of each load it installs the key (unless the key is already in the table) and calls `set_icon`.
+- The icon install code stays in the GPL mod. The MIT framework only takes a key. Other modders add their own icon the same way.
+
+Risks: the install allocates from the level's arena on the first playing tick. RACRL did the same inside its own bind step, but at a different moment. If the table layout checks fail, the Blaster logs "icon 61515 not installed" and keeps the Gravity Bomb icon.
+
+Test: the Blaster's slot and HUD show the RaC1 Blaster picture, test-a shows the Lancer, and test-b shows the Gravity Bomb. This should hold after a planet change and after a save reload. Look for `[racrl-blaster] icon 61515 installed` and `[orw] racrl-blaster/blaster shows icon 61515`.

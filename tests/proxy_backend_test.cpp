@@ -676,6 +676,13 @@ void test_quick_select_per_slot() {
     CHECK(f.game.m_icon[1] >= 1000 && f.game.m_icon[3] >= 1000);
     CHECK(f.game.m_icon[1] != f.game.m_icon[3]);
     CHECK(f.game.m_icon[0] == 7 && f.game.m_icon[2] == 7);
+    // Step 4b: a weapon's own installed icon wins, in its slot and in the bound row, until a load.
+    f.backend.set_icon(f.reg, f.b, 61515);
+    f.backend.sync_quick_select(f.reg);
+    CHECK(f.game.m_icon[3] == 61515);
+    CHECK(f.backend.icon_of(f.reg, f.b) == 61515);
+    f.game.load_level(f.game.level());
+    CHECK(f.backend.icon_of(f.reg, f.b) != 61515);
     // Step 2b: the ids go to the save data and come back into empty slots after a load.
     const auto ids = f.backend.quick_ids(f.reg);
     CHECK(ids[1] == f.reg.def(f.a)->id && ids[3] == f.reg.def(f.b)->id && ids[0].empty());

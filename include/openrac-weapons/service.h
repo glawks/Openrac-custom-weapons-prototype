@@ -119,6 +119,12 @@ typedef struct orw_service_v1 {
      * `seconds` into its animation `clip` (the clip's index in the .glb), looped if `loop`.
      * ORW_E_UNAVAILABLE when no model of its is shown. */
     int32_t (*model_animate)(uint32_t weapon, int32_t clip, float seconds, int32_t loop);
+    /* Since openrac-weapons 0.13.0 (check `size` first): the game icon the weapon is shown with
+     * (an item row's +0x3C value: the quick select wheel and the HUD), in place of its look's.
+     * RaC2 icon tables are rebuilt with each level, so a mod that installs its own icon installs
+     * it after each level load and calls this again; the framework forgets it at the next load.
+     * 0 goes back to the look's icon. */
+    int32_t (*set_icon)(uint32_t weapon, uint32_t icon);
 } orw_service_v1;
 
 #ifdef __cplusplus
