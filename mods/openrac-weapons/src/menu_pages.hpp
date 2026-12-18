@@ -350,7 +350,6 @@ struct Pages {
                 if (s.xp[j] > 0.0f) o->rect(o->context, bx, by, bw * std::min(1.0f, s.xp[j]), bh, 0x4FC3F7FFu);
             }
         }
-        }
         if (!s.name.empty()) {
             // 0.16.3: the name and ammo where the game writes its own weapon's (measured from the
             // 18 Dec screenshots, from the panel: name centred at +48 +188, ammo at +84 +151).
