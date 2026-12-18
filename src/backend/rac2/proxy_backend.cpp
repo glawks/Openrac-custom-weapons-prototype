@@ -881,3 +881,29 @@ void ProxyBackend::after_game_save(Registry& registry) {
 }
 
 }  // namespace orw::rac2
+
+namespace orw::rac2 {
+
+Handle ProxyBackend::wheel_names(const Registry& registry, bool wheel_open) {
+    (void)registry;
+    if (!m_enabled || m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return kNoWeapon;
+    const int s = wheel_open ? m_engine.wheel_selection() : -1;
+    const Handle h = s >= 0 && s < 8 && m_engine.quick_slot(s) == kProxyId ? m_quick_weapon[s] : kNoWeapon;
+    const auto name = static_cast<std::uint16_t>(m_engine.row_u32(kProxyId, record::kName) & 0xFFFFu);
+    if (h != kNoWeapon && m_bound != kNoWeapon) {
+        if (name != kNoName) {  // first time, or the row was prepared again since
+            m_name_saved = name;
+            m_engine.set_row_u16(kProxyId, record::kName, kNoName);
+            if (!m_name_blank) logf("wheel over slot %d (%s): the game's name hidden", s, registry.def(h)->id.c_str());
+            m_name_blank = true;
+        }
+        return h;
+    }
+    if (m_name_blank) {
+        if (name == kNoName) m_engine.set_row_u16(kProxyId, record::kName, m_name_saved);
+        m_name_blank = false;
+    }
+    return kNoWeapon;
+}
+
+}  // namespace orw::rac2

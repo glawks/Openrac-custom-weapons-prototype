@@ -48,6 +48,7 @@ constexpr std::uint16_t kPadCircle = 0x2000;  // fire in Going Commando's defaul
 constexpr int kCirclePressure = 11;
 
 openrac::Mod* g_mod = nullptr;
+float g_wheel_name_x = 0.0f, g_wheel_name_y = 0.0f;  // settings wheel_name_x/y (0.19.0)
 std::unique_ptr<menu_pages::Pages> g_pages;  // NTSC-U v1.01 only
 const r2::Disc* g_disc = nullptr;
 orw::Registry g_registry;
@@ -784,6 +785,8 @@ void read_page_settings() {
     g_pages->size = static_cast<float>(g_mod->setting<double>("page_icon_size"));
     g_pages->text_x = static_cast<float>(g_mod->setting<double>("page_text_x"));
     g_pages->text_y = static_cast<float>(g_mod->setting<double>("page_text_y"));
+    g_wheel_name_x = static_cast<float>(g_mod->setting<double>("wheel_name_x"));
+    g_wheel_name_y = static_cast<float>(g_mod->setting<double>("wheel_name_y"));
 }
 
 // 0.16.10: the game's own menu sounds, as the Weapons screen plays them (decomp 00345358-pad-g8.c:
@@ -792,6 +795,68 @@ void read_page_settings() {
 using MenuSound = int (*)(int, int, int);
 MenuSound g_menu_sound = nullptr;
 bool g_menu_sound_tried = false;
+// ---- 0.19.0: custom weapon names on the quick select wheel ----
+// Every custom slot is item 33, whose row is a copy of the bound weapon's look, so the wheel wrote
+// the bound weapon's name (e.g. Ultra Mini-Nuke) for any custom slot. The backend hides the game's
+// name over a custom slot (wheel_names) and the overlay writes the slot's own weapon's name.
+std::mutex g_wheel_lock;
+std::string g_wheel_name;  // what the overlay writes now ("" none)
+bool g_wheel_logged = false;
+
+// The paused quick select is open (EQS rac2.cpp: game state 4, state argument 7; NTSC-U v1.01).
+bool wheel_open() {
+    if (std::string(g_disc->version) != "ntsc" || g_mod->loaded_level() < 0) return false;
+    const auto mem = g_mod->memory();
+    return mem.read<std::int32_t>(g_mod->relocate(0x001A8BB0u)) == 4 &&
+           mem.read<std::int32_t>(g_mod->relocate(0x001AA0F8u)) == 7;
+}
+
+void tick_wheel_names() {
+    const orw::Handle h = g_backend->wheel_names(g_registry, wheel_open());
+    if (h != orw::kNoWeapon && !g_wheel_logged) {
+        g_wheel_logged = true;
+        // What the game writes for a text id it does not have (decomp GetLocalizedString:
+        // &g_misc_data_block, D_001A8D28): its first bytes, to check it is empty.
+        const auto mem = g_mod->memory();
+        const std::uint32_t at = g_mod->relocate(0x001A8D28u);
+        char b[64];
+        std::snprintf(b, sizeof b, "no-name text bytes: %02x %02x %02x %02x", mem.read<std::uint8_t>(at),
+                      mem.read<std::uint8_t>(at + 1), mem.read<std::uint8_t>(at + 2), mem.read<std::uint8_t>(at + 3));
+        log(b);
+    }
+    std::lock_guard<std::mutex> g(g_wheel_lock);
+    g_wheel_name = h != orw::kNoWeapon ? g_registry.def(h)->name : std::string();
+}
+
+// The game splits a name at its first '-' (keeping it) or else its first space, onto two lines.
+void draw_wheel_name(const openrac_overlay* o) {
+    std::string name;
+    {
+        std::lock_guard<std::mutex> g(g_wheel_lock);
+        name = g_wheel_name;
+    }
+    if (name.empty() || o == nullptr || o->text == nullptr || o->text_width == nullptr) return;
+    std::string first = name, second;
+    std::size_t cut = name.find('-');
+    if (cut != std::string::npos) cut += 1;
+    else cut = name.find(' ');
+    if (cut != std::string::npos && cut < name.size()) {
+        first = name.substr(0, cut);
+        second = name.substr(cut);
+        while (!second.empty() && second[0] == ' ') second.erase(0, 1);
+        while (!first.empty() && first.back() == ' ') first.pop_back();
+    }
+    const float h = 15.0f, cx = 256.0f + g_wheel_name_x;
+    float y = 224.0f + g_wheel_name_y - (second.empty() ? h / 2.0f : h);
+    for (const std::string& line : {first, second}) {
+        if (line.empty()) continue;
+        const float w = o->text_width(o->context, h, line.c_str());
+        o->text(o->context, cx - w / 2.0f + 1.0f, y + 1.0f, h, 0x000000C0u, line.c_str());
+        o->text(o->context, cx - w / 2.0f, y, h, 0xF0F0F0FFu, line.c_str());
+        y += h + 1.0f;
+    }
+}
+
 void play_menu_sound(int sound) {
     if (!g_menu_sound_tried) {
         g_menu_sound_tried = true;
@@ -815,6 +880,7 @@ void on_tick() {
     // port writes what the mod set last (a restart read 152 bytes with no slots).
     const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
     g_backend->sync_quick_select(g_registry, playing);
+    tick_wheel_names();
     run_triggers();
     make_hud_snapshot();
     if (playing) store_save_data();
@@ -1046,6 +1112,7 @@ void load(openrac::Mod& mod) {
         if (o != nullptr && o->size >= offsetof(openrac_overlay, phase) + sizeof o->phase &&
             o->phase == OPENRAC_OVERLAY_MENU) {
             if (g_pages) g_pages->draw(o);
+            draw_wheel_name(o);
         } else {
             draw_hud(o);
         }

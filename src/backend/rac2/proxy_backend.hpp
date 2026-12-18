@@ -142,6 +142,12 @@ public:
     std::array<std::string, 8> quick_ids(const Registry& registry) const;
     void restore_quick(const std::array<std::string, 8>& ids);
     std::uint32_t quick_revision() const { return m_quick_rev; }
+    // 0.19.0: while the wheel is open over a slot holding the proxy, the game would write the
+    // bound weapon's name (row 33's) for it. The row's name is set to a text id the game does not
+    // have (kNoName) so it writes none, and the slot's own weapon is returned for the overlay to
+    // name; anything else puts the row's name back. Called each tick.
+    static constexpr std::uint16_t kNoName = 0xFFFF;
+    Handle wheel_names(const Registry& registry, bool wheel_open);
     Handle quick_weapon(int slot) const { return slot >= 0 && slot < 8 ? m_quick_weapon[slot] : kNoWeapon; }
     // The slot holding the proxy, or -1.
     int quick_slot_of_proxy() const;
@@ -242,6 +248,8 @@ private:
     std::vector<OwnIcon> m_own_icons;  // by handle
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
     std::uint32_t m_quick_rev = 0;
+    bool m_name_blank = false;
+    std::uint16_t m_name_saved = 0;
     bool m_quick_restore = false;
     std::array<std::string, 8> m_quick_restore_ids{};
     int m_wheel_last = -2;                    // the wheel selection seen last tick

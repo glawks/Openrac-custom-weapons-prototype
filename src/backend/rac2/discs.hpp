@@ -103,6 +103,7 @@ inline constexpr std::uint32_t kEquipSlot = 0x0C;   // s32, equipment slot (0 ha
 inline constexpr std::uint32_t kClass = 0x14;       // held moby class
 inline constexpr std::uint32_t kIcon = 0x3C;        // HUD icon id (0 or 0xEA7E: none)
 inline constexpr std::uint32_t kText = 0x42;        // s16 text id
+inline constexpr std::uint32_t kName = 0x48;       // s16 name text id (the wheel's, decomp weapon_wheel_draw)
 inline constexpr std::uint32_t kNext = 0x4A;        // s16 next version row
 inline constexpr std::uint32_t kPrev = 0x4C;        // s16 previous version row
 inline constexpr std::uint32_t kShotSpeed = 0x50;   // f32

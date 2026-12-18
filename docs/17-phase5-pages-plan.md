@@ -211,3 +211,20 @@ to 10 times. Log: `put <id> back in hand after the level start (hand N): ok`, or
 Test: hold a custom weapon, save, restart, load (also on a planet with an intro cutscene): the
 weapon is back in hand once you have control.
 - 0.17.0 + 0.18.0 PASS (NTSC-U, 18 Dec): restart + load said "restored from the framework's copy", slots and weapons back; test-b back in hand on the second try after the intro cutscene. Open: every custom quick select slot is item 33, so the wheel shows the bound weapon's name (test-b's look row 82 = Ultra Mini-Nuke) for any custom slot and tints all of them as equipped.
+
+### 0.19.0 (18 Dec): custom names on the quick select wheel
+
+Every custom slot is item 33, and the wheel writes the name of the hovered slot's item from its row
+(decomp `weapon_wheel_draw`: `GetLocalizedString(table[record_of[cache +0x18]].localizedName)`,
+row +0x48). Row 33 is a copy of the bound weapon's look, so every custom slot showed that look's name
+(test-b's row 82 is Ultra Mini-Nuke). The cache's item (+0x18) can't be changed per slot: the wheel
+equips it and copies it back into the quick select slots.
+
+Fix: while the paused wheel is open (game state 4, argument 7, as EQS checks) over a slot holding 33,
+row 33's name id is set to 0xFFFF, which the game does not have, so it writes no name. (It returns
+`&g_misc_data_block`, D_001A8D28; the first time, the log shows its bytes, which should start with
+00.) The overlay writes the slot's own weapon's name in the wheel's middle, split onto two lines as
+the game does (at the first '-' or space). Anything else puts the row's name back. Settings
+`wheel_name_x` / `wheel_name_y` move it.
+
+Still open: the blue tint on every custom slot when an upgraded look is bound.
