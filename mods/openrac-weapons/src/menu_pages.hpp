@@ -231,7 +231,7 @@ struct Pages {
     // outline as a picture (64 by 52 texels, the cell's shape), drawn over the cell.
     int highlight_image(openrac::Mod& mod) {
         if (highlight != 0) return std::max(0, highlight);
-        constexpr int W = 64, H = 52, cut = 9, thick = 4;
+        constexpr int W = 64, H = 52, cut = 9, thick = 4, bottom = 11;
         std::vector<std::uint8_t> rgba(W * H * 4, 0);
         auto inside = [&](int x, int y, int inset) {
             const int x0 = inset, y0 = inset, x1 = W - 1 - inset, y1 = H - 1 - inset, c = cut - inset / 2;
@@ -241,7 +241,8 @@ struct Pages {
         };
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x)
-                if (inside(x, y, 0) && !inside(x, y, thick)) {
+                // 0.16.8: the bottom band (round the XP slot) is bright too, as the game's.
+                if (inside(x, y, 0) && (!inside(x, y, thick) || y >= H - 1 - bottom)) {
                     std::uint8_t* t = &rgba[4 * (y * W + x)];
                     t[0] = 0x8F; t[1] = 0xD8; t[2] = 0xF5; t[3] = 0xFF;
                 }
@@ -341,7 +342,9 @@ struct Pages {
             // and 4 down from the icon (0.16.3 screenshot).
             if (j == s.active && s.highlight > 0 && images_ok)
                 o->image(o->context, s.highlight, cx + 1.0f, cy + 4.0f, 57.6f, 46.7f, 0.0f, 0xFFFFFFFFu);
-            if (images_ok) o->image(o->context, s.image[j], cx, cy, size, size, 0.0f, 0xFFFFFFFFu);
+            // 0.16.8: the equipped weapon's icon is lit as well (the game tints its icon teal).
+            if (images_ok)
+                o->image(o->context, s.image[j], cx, cy, size, size, 0.0f, j == s.active ? 0xB4FFF0FFu : 0xFFFFFFFFu);
             // 0.16.7: the cell's bottom slot is the game's XP bar: black, filled by progress to
             // the next level (black only at the top level, as the game's maxed Lancer shows).
             {
