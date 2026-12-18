@@ -196,3 +196,30 @@ Test (NTSC-U, with at least one custom weapon in the quick select):
 4. Send the log lines starting `colors probe`.
 
 Remove: delete `colors_probe.hpp`, its include and its hook block in `main.cpp`, and the setting.
+
+### Probe results (run 1, 18 Dec, NTSC-U)
+
+The hook fires in all four menus.
+
+| Menu | Calls per frame | Identifies the cell/slot | Repeated 33 seen |
+|---|---|---|---|
+| In-game wheel (`UpdateItemStatusHud`) | 8 slots (`bars0` 01, 02, ... 80: exactly one bar hidden per call) + 1 trailing call for the selected item (`bars0 00`, another stack address) | yes, by the hidden bar | yes: slots 3 and 4 both 33 (`bars0 08`, `10`) in mode 4 |
+| Editor ring (func_0033FB98) | 8 slots, same pattern, no trailing call | yes, by the hidden bar | yes: slots 3 and 4 both 33 |
+| Editor grid (`DrawItemGrid`) | one per owned cell with an XP meter (30, 42); none for 33 (row 33 "exists" is 0, cells id 0) | yes: icon at panel + (-209, -130), (-155.5, -130), 53.5 apart; meter 33 below | not yet (no 33 cells) |
+| Weapons grid (func_003478F0) | one per owned cell (30, 42), not only the selected one | yes: icon at panel + (-216, -148), (-162.5, -148), 53.5 apart | not yet (page-2 cells are id 0) |
+
+Notes:
+- The stack address of the caller's colour local is not a caller id: it changes with the
+  context (wheel at @e00fff68/@e00fffe8 while playing, @e00fff78 with the wheel open, @e00fffd8
+  at the vendor; the Weapons grid also showed @e00fffd8). Use the open screen, then the bar
+  pattern (ring/wheel) or the widget place (grids), instead.
+- The in-game wheel's update also runs at the vendor; it does not run on the pause screens.
+- In the editor the ring and grid run in the same frame. At a ring call the grid widgets still
+  hold the last cell drawn, so a ring call is recognised by its single hidden bar, a grid call
+  by `bars0 00` plus the screen.
+- Read only: the trailing wheel call's `icon` value 60004/60005 are the stock icons (0xEA64/65).
+
+Conclusion of the probe: ring and wheel can tell repeated 33 slots apart now. Both grids give
+every call its own cell place, but they only call for 33 once the page-2 cells hold 33 (Weapons)
+and row 33 is marked as existing while the editor is open (editor grid). Those two preconditions
+are the remaining tests.
