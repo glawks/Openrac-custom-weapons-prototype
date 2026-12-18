@@ -818,8 +818,14 @@ int wheel_hover(bool* open = nullptr) {
                        mem.read<std::uint32_t>(slot + 0x20) == 0 && mem.read<std::uint32_t>(slot + 0x18) != 0 &&
                        mem.read<std::uint32_t>(slot + 0x18) == mem.read<std::uint32_t>(slot + 0x38);
     const int fade = mem.read<std::uint8_t>(slot + 0x70);
+    // 0.20.1: the wheel is still drawn while it fades out after a choice, when the record's flags
+    // already say closed: once open, it counts as open until the fade reaches 0 (the icons flashed
+    // the bound look's colour as the wheel closed).
+    static bool was_open = false;
+    if (!shown) was_open = was_open && fade > 0 && fade <= 8;
+    else was_open = fade > 0 && fade <= 8;
+    if (open) *open = was_open;
     if (!shown || fade <= 0 || fade > 8) return -1;
-    if (open) *open = true;
     const int s = mem.read<std::int32_t>(slot + 0x74);
     return s >= 0 && s < 8 ? s : -1;
 }
