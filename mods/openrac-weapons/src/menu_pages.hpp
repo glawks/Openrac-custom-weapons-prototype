@@ -215,6 +215,11 @@ struct Pages {
     // in the next frame).
     std::array<std::pair<std::uint32_t, std::uint16_t>, kCells> swapped{};
     int swapped_n = 0;
+    // 0.36.1: the stand-in's ammo, raised to 1 while a cell with ammo is drawn (no red backdrop).
+    int stand_in_id = -1;
+    std::int32_t stand_in_ammo = 0;
+    bool stand_in_raised = false;
+    std::function<void(int, std::int32_t)> set_item_ammo;
     // Port text slot writer (vendor_native's), for row 33's name on page 2. Set by main.cpp.
     std::function<std::int32_t(int, const std::string&)> slot_text;
     void unswap(openrac::Mod& mod) {
@@ -222,6 +227,8 @@ struct Pages {
         const auto mem = mod.memory();
         for (int i = 0; i < swapped_n; ++i) mem.write<std::uint16_t>(swapped[i].first, swapped[i].second);
         swapped_n = 0;
+        if (stand_in_raised && set_item_ammo) set_item_ammo(stand_in_id, stand_in_ammo);
+        stand_in_raised = false;
     }
     // The weapon the game should light: picked on page 2, else in hand; kNoWeapon if 33 isn't held
     // (then the game lights none of page 2 and the overlay draws the outline).
@@ -352,6 +359,11 @@ struct Pages {
         if (span > 0 && meter_set) {
             mem.write<std::int32_t>(meter_w + 0x40, static_cast<std::int32_t>(span));
             meter_set(static_cast<std::int32_t>(meter_w), static_cast<std::int32_t>(std::min(into, span)));
+        } else if (meter_set) {
+            // Top level: full, as the game draws a row with no next level (0.36.1: also for a
+            // stand-in cell, whose own row would not make the game fill it).
+            mem.write<std::int32_t>(meter_w + 0x40, 100);
+            meter_set(static_cast<std::int32_t>(meter_w), 100);
         }
         // Ammo, for the empty-ammo backdrop the game checks next.
         const std::int32_t ammo = registry.state(h)->ammo;
@@ -362,11 +374,18 @@ struct Pages {
         const orw::Handle active = native_active(backend);
         if (active != orw::kNoWeapon && h != active) {
             const bool red = ammo == 0 && (uses & 0xFFFF) != 0;
-            const int x = stand_in(mod, backend, red);
+            const int x = stand_in(mod, backend);
             const std::uint32_t at = grid + static_cast<std::uint32_t>(j * kCellSize) + 6;
-            if (x >= 0 && valid(grid)) {
+            if (x >= 0 && valid(grid) && set_item_ammo) {
                 swapped[swapped_n++] = {at, mem.read<std::uint16_t>(at)};
                 mem.write<std::uint16_t>(at, static_cast<std::uint16_t>(x));
+                // Its empty-ammo backdrop: red only if the custom weapon's would be.
+                if (!red) {
+                    stand_in_id = x;
+                    stand_in_ammo = backend.item_ammo(x);
+                    stand_in_raised = true;
+                    set_item_ammo(x, 1);
+                }
                 if (!stand_in_logged) {
                     stand_in_logged = true;
                     log("weapons page 2: unlit cells drawn with stand-in id " + std::to_string(x));
@@ -378,16 +397,19 @@ struct Pages {
         }
     }
     bool stand_in_logged = false;
-    // An item the grid won't light and whose empty-ammo backdrop matches `red`: not owned, no
-    // "new" flags (the detail panel reads them for the cursor cell), not 33. -1 if none.
-    int stand_in(openrac::Mod& mod, const orw::rac2::ProxyBackend& backend, bool red) const {
+    // An item the grid won't light: not owned, no "new" flags (the detail panel reads them for
+    // the cursor cell), not 33, with an XP row (+0x6C > 0: else the game fills the XP bar over
+    // ours) and ammo (+0x88, so its empty-ammo test is ammo[x] == 0, set as needed). -1 if none.
+    int stand_in(openrac::Mod& mod, const orw::rac2::ProxyBackend& backend) const {
         const auto mem = mod.memory();
         for (int x = 1; x < 56; ++x) {
             if (x == 33) continue;
             if (mem.read<std::uint8_t>(0x001A7AF8u + static_cast<std::uint32_t>(x)) != 0) continue;
             if ((mem.read<std::uint8_t>(0x001A7B30u + static_cast<std::uint32_t>(x)) & 0x15) != 0) continue;
-            const bool r = backend.item_ammo(x) == 0 && (backend.item_row_u32(x, 0x88) & 0xFFFF) != 0;
-            if (r == red) return x;
+            if (static_cast<std::int32_t>(backend.item_row_u32(x, 0x6C)) <= 0) continue;
+            if ((backend.item_row_u32(x, 0x88) & 0xFFFF) == 0) continue;
+            if (backend.item_ammo(x) != 0) continue;
+            return x;
         }
         return -1;
     }

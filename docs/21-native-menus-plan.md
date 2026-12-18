@@ -102,3 +102,11 @@ Test: Weapons screen, R2 to page 2, with a custom weapon in hand. Only that weap
 bright frame; moving the cursor shows each weapon's own name and "Ammo: a/b" in the game's text,
 with nothing drawn over it. Leave page 2 (L2 and Exit) and check page 1 names/ammo and play are normal.
 The log line "unlit cells drawn with stand-in id N" says which id was borrowed.
+
+### 0.36.0 run (18 Dec) and 0.36.1
+
+- 0.36.0: only the active cell lit (PASS). But the other custom cells' XP bars showed full: the draw
+  fills the meter when the cell's row has no XP max (+0x6C <= 0), and the stand-in (id 1) had none.
+- 0.36.1: the stand-in must have an XP max and use ammo, and be unowned with ammo 0; while a custom
+  cell with ammo is drawn its ammo is set to 1 (no red backdrop) and put back at the next call/tick.
+  A custom weapon at its top level gets the full bar set by the hook.

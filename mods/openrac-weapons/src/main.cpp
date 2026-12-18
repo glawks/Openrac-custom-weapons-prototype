@@ -1248,6 +1248,7 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
         // 0.34.0 probe: row 33's +0x00 (exists) set while the editor shows page 2, put back after.
+        g_pages->set_item_ammo = [](int id, std::int32_t a) { if (g_backend) g_backend->set_item_ammo(id, a); };
         g_pages->slot_text = [](int slot, const std::string& t) { return s_vendor.slot_text(*g_mod, slot, t); };
         g_pages->probe_exists = [](bool mark) {
             static std::uint32_t saved = 0;
