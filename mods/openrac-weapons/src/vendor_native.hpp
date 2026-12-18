@@ -46,6 +46,7 @@ struct Vendor {
     int draw_first = 0;
     bool icon_changed = false;
     std::uint32_t icon_saved = 0;
+    std::uint32_t version_saved = 0;  // row 33's word at +0x04 (the version byte, the icon's colour)
     char name_open = 0, name_close = 0;  // the colour codes around a description's name
     TextById text_fn = nullptr;
     bool text_tried = false;
@@ -260,7 +261,10 @@ struct Vendor {
         show_icon_of(mod, registry, backend, draw_first);
     }
     void draw_end(orw::rac2::ProxyBackend& backend) {
-        if (icon_changed) backend.set_proxy_row_u32(0x3C, icon_saved);
+        if (icon_changed) {
+            backend.set_proxy_row_u32(0x3C, icon_saved);
+            backend.set_proxy_row_u32(0x04, version_saved);
+        }
         icon_changed = false;
         drawing = false;
     }
@@ -271,13 +275,22 @@ struct Vendor {
         const bool ours = mod.memory().read<std::int32_t>(v + 0x140u + 0x18u * static_cast<std::uint32_t>(i)) == kProxy &&
                           entry[i] != orw::kNoWeapon;
         if (!ours) {
-            if (icon_changed) backend.set_proxy_row_u32(0x3C, icon_saved);
+            if (icon_changed) {
+                backend.set_proxy_row_u32(0x3C, icon_saved);
+                backend.set_proxy_row_u32(0x04, version_saved);
+            }
             return;
         }
         if (!icon_changed) {
             icon_saved = backend.proxy_row_u32(0x3C);
+            version_saved = backend.proxy_row_u32(0x04);
             icon_changed = true;
         }
+        // 0.27.1: the colour too. The draw reads the version (+0x04) after the icon and before it
+        // asks the colour, so it is set one ahead with the icon (0.27.0 left the bound weapon's on
+        // every custom entry).
+        const auto ver = static_cast<std::uint32_t>(backend.look_version(registry, entry[i]) & 0xFF);
+        backend.set_proxy_row_u32(0x04, (version_saved & 0xFFFFFF00u) | ver);
         // The icon is the u16 at +0x3C (the word's low half); +0x3E is kept.
         backend.set_proxy_row_u32(0x3C, (icon_saved & 0xFFFF0000u) | (backend.icon_of(registry, entry[i]) & 0xFFFFu));
     }

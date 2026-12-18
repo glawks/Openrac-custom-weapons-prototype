@@ -956,4 +956,12 @@ int ProxyBackend::look_class(const Registry& registry, Handle h) const {
     return static_cast<int>(m_engine.table_u32(row, record::kClass));
 }
 
+int ProxyBackend::look_version(const Registry& registry, Handle h) const {
+    if (!ready() || !registry.valid(h)) return 0;
+    const int row = look_row(registry.presentation(h));
+    if (row <= 0 || row >= kRecordRows) return 0;
+    const std::uint32_t word = m_engine.table_u32(row, record::kVersion & ~3u);
+    return static_cast<int>((word >> (8 * (record::kVersion & 3u))) & 0xFFu);
+}
+
 }  // namespace orw::rac2

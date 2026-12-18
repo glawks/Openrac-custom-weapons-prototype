@@ -148,3 +148,9 @@ As planned. `vendor_native.hpp` adds the ammo entries in `build`, credits bought
 3. On it, Buy: the "How many?" dialog should count up to the rounds missing; buy them.
 4. Check that bolts drop by 10 a round, and that the Rifle's ammo in the menu, wheel or HUD is full once you leave.
 5. Send the log (lines starting `vendor:`). A line like `vendor: ammo for openrac-weapons/test-a: 80 -> 120 (ok)` is the purchase.
+
+### Run 4 (0.27.0, 18 Dec): ammo PASS
+
+Ammo entries for Test Rifle and Test Lobber appear after the game's ammo entries, named "<weapon>-Ammo". Log: `vendor: ammo for openrac-weapons/test-a: 110 -> 120 (ok)` (bolts 30,240 to 30,140, 10 a round) and `test-b: 19 -> 20 (ok)` (100 a round). The game shows "You're maxed out!" when full. The game takes the add for item 33 without trouble.
+- Both custom icons took the bound weapon's colour (blue after Test Lobber at level 3 was bound). The draw reads the row's version byte (+0x04) after the icon and before the colour call, so 0.27.1 sets it one ahead with the icon, from each weapon's look row.
+- The Blaster was not in the list: the log shows racrl-blaster 0.2.0, which has no price. Blaster 0.3.0 (blaster-example main) sets price 2500 and ammo price 5.

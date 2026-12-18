@@ -160,6 +160,8 @@ public:
     // 0.26.0 (vendor): the held class of h's look (the vendor's preview model), 0 when unknown;
     // and row 33's words, for the vendor to show each custom entry's icon and texts.
     int look_class(const Registry& registry, Handle h) const;
+    // 0.27.1: the version byte (+0x04, the icon's colour) of h's look row, 0 when unknown.
+    int look_version(const Registry& registry, Handle h) const;
     std::uint32_t proxy_row_u32(std::uint32_t offset) const { return ready() ? m_engine.row_u32(kProxyId, offset) : 0; }
     void set_proxy_row_u32(std::uint32_t offset, std::uint32_t value) {
         if (ready()) m_engine.set_row_u32(kProxyId, offset, value);
