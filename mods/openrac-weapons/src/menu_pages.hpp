@@ -256,7 +256,7 @@ struct Pages {
     // Item_Colors for 33 with the same three out-addresses.
     void native_colors(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend,
                        const std::function<void()>& recolour) {
-        if (!native || !on || shown_on != kWeapons || !measured) return;
+        if (!native || !on || shown_on != kWeapons) return;
         Screen screen = kNone;
         std::uint32_t inv = 0;
         if (find_grid(mod, &screen, &inv) != grid || screen != kWeapons) return;
@@ -265,13 +265,17 @@ struct Pages {
         const std::uint32_t icon_w = inv + 0x378, meter_w = inv + 0x1C8;
         const std::uint32_t first = mem.read<std::uint32_t>(icon_w), value = mem.read<std::uint32_t>(icon_w + 0x34);
         if (!valid(pos) || !valid(first) || !valid(value)) return;
-        const float fx = (mem.read<float>(first) - mem.read<float>(pos) - base_x) / 53.5f;
-        const float fy = (mem.read<float>(first + 4) - mem.read<float>(pos + 4) - base_y) / 47.0f;
+        // 0.35.1: the first cell's icon sits at panel + (-216, -148) while the grid draws (the
+        // draw's own constants, seen by the colours probe); `base_x/y` (0.16.1) is measured after
+        // the frame, when the widget has been moved on, so it is not used here.
+        const float fx = (mem.read<float>(first) - mem.read<float>(pos) + 216.0f) / 53.5f;
+        const float fy = (mem.read<float>(first + 4) - mem.read<float>(pos + 4) + 148.0f) / 47.0f;
         const int col = static_cast<int>(std::lround(fx)), row = static_cast<int>(std::lround(fy));
         if (col < 0 || col >= kColumns || row < 0 || std::fabs(fx - col) > 0.05f || std::fabs(fy - row) > 0.05f) return;
         const int j = row * kColumns + col;
         if (j >= kCells || cell[j] == orw::kNoWeapon) return;
         const orw::Handle h = cell[j];
+        if (!native_live) log("weapons page 2: the game draws cell " + std::to_string(j) + " as " + registry.def(h)->id);
         if (!native_live) {
             native_live = true;
             saved_6c = backend.proxy_row_u32(0x6C);
