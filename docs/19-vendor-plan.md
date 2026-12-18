@@ -109,3 +109,7 @@ Test Rifle and Test Lobber appear at the end of the list with their names, price
 - Both showed the bound weapon's icon. `DrawVendorItemSelectList` (decomp 002F9C80.c) reads an entry's icon before it asks its colour, so 0.26.0 set each icon one entry too late. 0.26.1 sets the first entry's icon before the draw and the next entry's at each colour call.
 - The description bar was empty. The preview's text is the record's `text` at +0x46 (decomp PreviewInfo), not +0x42. Fixed in 0.26.1.
 Buying needs more bolts than the save has; not tested yet.
+
+### Run 2 (0.26.0, 18 Dec): buying works
+
+With bolts added, both Test Rifle (5,000) and Test Lobber (15,000) were bought. Log: `vendor: bought openrac-weapons/test-a: ok`, bolts 90,000 to 85,000, the entry left the list (Test Lobber moved up to index 8), then `vendor: bought openrac-weapons/test-b: ok`. After each purchase the game calls `Item_Equip(33)`, so the bought weapon goes into hand as with a stock purchase. The purchase path through `Item_Give(33)` is confirmed. Still to check on 0.26.1: each entry's own icon and the description bar.
