@@ -28,6 +28,7 @@
 
 #include "menu_pages.hpp"
 #include "vendor_native.hpp"
+#include "colors_probe.hpp"  // 0.32.0: read-only, remove with its hook below
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -1340,6 +1341,16 @@ void load(openrac::Mod& mod) {
             if (ok()) s_vendor.colour_asked(*g_mod, g_registry, *g_backend);
             return original(kind);
         });
+        // 0.32.0: read-only Item_Colors probe (colors_probe.hpp, docs/20). Remove with the include.
+        if (g_mod->setting<bool>("colors_probe")) {
+            static colors_probe::Probe s_colors;
+            s_colors.log = [](const std::string& l) { log(l); };
+            mod.hook<h::Item_Colors>([](auto original, std::int32_t item, std::uint32_t a, std::uint32_t b, std::uint32_t c) {
+                original(item, a, b, c);
+                s_colors.seen(*g_mod, item, c);
+            });
+            log("colors probe: on");
+        }
         mod.hook<h::Text_ById>([ok](auto original, std::int32_t id) {
             const std::int32_t r = original(id);
             return ok() ? s_vendor.text(*g_mod, g_registry, *g_backend, id, r) : r;

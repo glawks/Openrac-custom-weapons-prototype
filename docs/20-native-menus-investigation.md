@@ -171,3 +171,28 @@ cell's widgets or row 33's values that are read after it. Plus page-2 cells writ
 instead of 0, and the existing `Text_ById` hook extended to the cursor cell. Missing before
 building: the probe that `Item_Colors` fires in all four, and a check that drawing reads the
 widget's icon float at step 11 (it must, since one widget serves every cell).
+
+## 8. Probe: 0.32.0 (`colors_probe.hpp`, setting `colors_probe`, on by default)
+
+Read-only. The hook runs the game's own `Item_Colors` first and leaves its colours as they are;
+then it notes the call. The calls of one burst (one frame) become one log line, logged only when
+it differs from the last line for the same menu:
+
+`colors probe [<menu>] N calls: id <item> @<caller's colour local> [icon(dx,dy)=<icon> meter(dx,dy) max <n>] bars0 <mask>; ...`
+
+- `<menu>`: `weapons`, `editor (+0x81C n)`, `vendor`, `mode 0` (playing) and so on.
+- `@...`: the stack address of the caller's colour variable. Each call site has its own, so the
+  editor grid and the editor ring show different addresses in the same line.
+- `icon(...)`/`meter(...)` (Weapons and editor only): the grid widgets' places relative to the
+  panel at the moment of the call, and the icon the widget holds then. A cell's own place here
+  means the cell can be found from the hook.
+- `bars0`: the ring/wheel bars hidden at the moment of the call (bit i = slot i). A single bit
+  per call that walks 0..7 means the slot can be found from the hook.
+
+Test (NTSC-U, with at least one custom weapon in the quick select):
+1. Play a moment and open the quick select wheel (in-game wheel).
+2. Pause, open Weapons (page 1, then page 2 with R2), move the cursor a little.
+3. Open the Quick Select editor, move over the grid and the ring.
+4. Send the log lines starting `colors probe`.
+
+Remove: delete `colors_probe.hpp`, its include and its hook block in `main.cpp`, and the setting.
