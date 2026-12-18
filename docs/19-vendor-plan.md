@@ -154,3 +154,14 @@ As planned. `vendor_native.hpp` adds the ammo entries in `build`, credits bought
 Ammo entries for Test Rifle and Test Lobber appear after the game's ammo entries, named "<weapon>-Ammo". Log: `vendor: ammo for openrac-weapons/test-a: 110 -> 120 (ok)` (bolts 30,240 to 30,140, 10 a round) and `test-b: 19 -> 20 (ok)` (100 a round). The game shows "You're maxed out!" when full. The game takes the add for item 33 without trouble.
 - Both custom icons took the bound weapon's colour (blue after Test Lobber at level 3 was bound). The draw reads the row's version byte (+0x04) after the icon and before the colour call, so 0.27.1 sets it one ahead with the icon, from each weapon's look row.
 - The Blaster was not in the list: the log shows racrl-blaster 0.2.0, which has no price. Blaster 0.3.0 (blaster-example main) sets price 2500 and ammo price 5.
+
+### Run 5 (0.27.1 + Blaster 0.3.0, 18 Dec)
+
+The Blaster is listed at 2,500 and can be bought, and so can its ammo. Its preview shows the Gravity Bomb, because the entry's class is its look's (3299). Test Rifle and Test Lobber show the Lancer and the Gravity Bomb for the same reason.
+
+## Step 3 proposal: a custom weapon's own model in the preview
+
+- SDK 1.33+: `model_create(mod, glb)` makes a model from a .glb in the calling mod's folder, and `moby_model_class(class, OPENRAC_MODEL_MENU, m)` draws a class's menu pictures (the vendor preview included) with it. `m->model = -1` takes it off.
+- The framework would set that override on the look's class only while one of our entries is under the cursor, and take it off when the cursor leaves or the vendor closes, so stock entries keep their own models.
+- The model: a weapon's `model_game`/`model_source` is already copied into the framework's folder (phase 4b), but the framework then also draws it in the hand. The Blaster draws its own hand model, so it passes none. Proposal: append `menu_model_game` and `menu_model_source` to `orw_weapon_desc` (service v1 stays compatible), used only for menus. Blaster 0.3.1 would pass RaC1's `level_00/mobys/moby_168.glb`.
+- Risks: the mesh's scale and turn in the preview are unknown (the matrix in `openrac_moby_model` corrects them; tuning settings first). Another mod's override of the same class and scope answers TAKEN, in which case we keep the look's model.
