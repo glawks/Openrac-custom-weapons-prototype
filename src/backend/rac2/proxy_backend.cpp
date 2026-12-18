@@ -884,9 +884,26 @@ void ProxyBackend::after_game_save(Registry& registry) {
 
 namespace orw::rac2 {
 
-Handle ProxyBackend::wheel_names(const Registry& registry, int hover) {
-    (void)registry;
+Handle ProxyBackend::wheel_names(const Registry& registry, bool open, int hover) {
     if (!m_enabled || m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return kNoWeapon;
+    // The icons' colour.
+    const std::uint32_t word = m_engine.row_u32(kProxyId, record::kVersion & ~3u);
+    const auto version = static_cast<std::uint8_t>(word >> (8 * (record::kVersion & 3u)));
+    if (open && m_bound != kNoWeapon) {
+        if (version != 0) {  // first time, or the row was prepared again since
+            m_version_saved = version;
+            const std::uint32_t shift = 8 * (record::kVersion & 3u);
+            m_engine.set_row_u32(kProxyId, record::kVersion & ~3u, word & ~(0xFFu << shift));
+            if (!m_version_zeroed) logf("wheel open: custom slots drawn in the base colour (row %d version %d -> 0)", kProxyId, version);
+            m_version_zeroed = true;
+        }
+    } else if (m_version_zeroed) {
+        if (version == 0) {
+            const std::uint32_t shift = 8 * (record::kVersion & 3u);
+            m_engine.set_row_u32(kProxyId, record::kVersion & ~3u, (word & ~(0xFFu << shift)) | (std::uint32_t(m_version_saved) << shift));
+        }
+        m_version_zeroed = false;
+    }
     const int s = hover;
     const Handle h = s >= 0 && s < 8 && m_engine.quick_slot(s) == kProxyId ? m_quick_weapon[s] : kNoWeapon;
     const auto name = static_cast<std::uint16_t>(m_engine.row_u32(kProxyId, record::kName) & 0xFFFFu);

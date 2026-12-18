@@ -230,3 +230,16 @@ the game does (at the first '-' or space). Anything else puts the row's name bac
 Still open: the blue tint on every custom slot when an upgraded look is bound.
 - 0.19.1: the wheel sits left of the middle (user's screenshot: the game writes "Lancer" centred at 94, 206 and "200/200" at 95, 245 in 512x448 units). The custom name goes there, with the weapon's own ammo under it.
 - 0.19.2: 0.19.0/0.19.1 read the hovered slot from 0x1B1900, which only changes when the pointer moves, so a reopened wheel kept the game's name, and the overlay only drew in the menu phase. Now the hover is HUD element 3's +0x74 while its fade (+0x70) is 1..8 (g_hud_elements relocated 0x255330, as EQS's native_wheel_visible), paused or not, and the name is drawn in both overlay phases.
+
+### 0.20.0 (18 Dec): no upgraded tint on every custom slot
+
+With an upgraded look bound (test-b: row 82, Gravity Bomb level 8), every custom wheel slot was drawn
+blue. The game colours an item's icon by its row's version byte (+0x04): decomp
+`shop_choose_item_colors` (00336A78-g16.c) picks `g_item_level_colors[row.level]`, by item id, so all
+item-33 slots take row 33's version, which is the bound look's. The colour can't differ per slot
+while they share an id, so while the wheel is shown (HUD element 3, as 0.19.2) row 33's version is
+set to 0 and put back when it closes: every custom slot is drawn in the base colour. Log: `wheel
+open: custom slots drawn in the base colour (row 33 version N -> 0)`.
+
+Not verified yet: that the gameplay wheel uses the same colour function as the editor ring and the
+Weapons grid (the decomp shows it for those two).

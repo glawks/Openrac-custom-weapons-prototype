@@ -148,7 +148,10 @@ public:
     // name; anything else puts the row's name back. Called each tick.
     static constexpr std::uint16_t kNoName = 0xFFFF;
     // `hover`: the slot the open wheel points at (-1: closed or none).
-    Handle wheel_names(const Registry& registry, int hover);
+    // 0.20.0: while the wheel is open, row 33's version byte is 0, so every custom slot's icon
+    // takes the base colour (the wheel colours an icon by its item's row version,
+    // shop_choose_item_colors), not the bound look's upgraded colour.
+    Handle wheel_names(const Registry& registry, bool open, int hover);
     Handle quick_weapon(int slot) const { return slot >= 0 && slot < 8 ? m_quick_weapon[slot] : kNoWeapon; }
     // The slot holding the proxy, or -1.
     int quick_slot_of_proxy() const;
@@ -250,6 +253,8 @@ private:
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
     std::uint32_t m_quick_rev = 0;
     bool m_name_blank = false;
+    bool m_version_zeroed = false;
+    std::uint8_t m_version_saved = 0;
     std::uint16_t m_name_saved = 0;
     bool m_quick_restore = false;
     std::array<std::string, 8> m_quick_restore_ids{};

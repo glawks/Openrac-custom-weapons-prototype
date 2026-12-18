@@ -808,7 +808,8 @@ bool g_wheel_logged = false;
 // 0x255330 on NTSC-U v1.01, 0x90 bytes each; EQS rac2.cpp native_wheel_visible): shown while its
 // fade (+0x70) is 1..8, pointing at slot +0x74 (decomp weapon_wheel_draw). Paused or not.
 // (0.19.0 read 0x1B1900, which is only set when the pointer moves, so a reopened wheel was missed.)
-int wheel_hover() {
+int wheel_hover(bool* open = nullptr) {
+    if (open) *open = false;
     if (std::string(g_disc->version) != "ntsc" || g_mod->loaded_level() < 0) return -1;
     const auto mem = g_mod->memory();
     const std::uint32_t slot = g_mod->relocate(0x00255330u) + 3 * 0x90;
@@ -818,12 +819,15 @@ int wheel_hover() {
                        mem.read<std::uint32_t>(slot + 0x18) == mem.read<std::uint32_t>(slot + 0x38);
     const int fade = mem.read<std::uint8_t>(slot + 0x70);
     if (!shown || fade <= 0 || fade > 8) return -1;
+    if (open) *open = true;
     const int s = mem.read<std::int32_t>(slot + 0x74);
     return s >= 0 && s < 8 ? s : -1;
 }
 
 void tick_wheel_names() {
-    const orw::Handle h = g_backend->wheel_names(g_registry, wheel_hover());
+    bool open = false;
+    const int hover = wheel_hover(&open);
+    const orw::Handle h = g_backend->wheel_names(g_registry, open, hover);
     if (h != orw::kNoWeapon && !g_wheel_logged) {
         g_wheel_logged = true;
         // What the game writes for a text id it does not have (decomp GetLocalizedString:
