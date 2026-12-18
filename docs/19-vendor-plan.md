@@ -173,3 +173,7 @@ The Blaster is listed at 2,500 and can be bought, and so can its ammo. Its previ
 - Setting `vendor_model_scale` (1.0) multiplies the scale; it applies the next time the cursor reaches the entry.
 
 Test: install both, open a vendor with the Blaster not owned, move to it. The preview should be RaC1's Blaster. If it is too big, too small or turned, say how and tune `vendor_model_scale`.
+
+### Run 6 (0.28.0 + Blaster 0.3.1, 18 Dec)
+
+The preview shows RaC1's Blaster. At scale 1 it is tiny; `vendor_model_scale` 4 looks about right. It is not upright. 0.28.1 adds `vendor_model_turn_x/y/z` (degrees, added to the weapon's own turn); the scale and turns now apply at once while the entry is shown, and the log line gives the values used. Once found, they go into the Blaster's `menu_model_scale`/`menu_model_rotation`.

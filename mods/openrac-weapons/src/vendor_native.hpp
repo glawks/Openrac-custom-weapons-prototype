@@ -119,10 +119,15 @@ struct Vendor {
     int preview_class = -1;       // the class whose menu pictures we draw with our model, -1 none
     orw::Handle preview_for = orw::kNoWeapon;
     float preview_tune = 1.0f;    // setting vendor_model_scale
+    float preview_turn[3] = {0.0f, 0.0f, 0.0f};  // 0.28.1: settings vendor_model_turn_x/y/z (degrees)
+    float applied_tune[4] = {1.0f, 0.0f, 0.0f, 0.0f};
     void preview(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
         orw::Handle want = weapon_at_cursor(mod);
         if (want != orw::kNoWeapon && registry.def(want)->menu_model.empty()) want = orw::kNoWeapon;
-        if (want == preview_for) return;
+        const float tune[4] = {preview_tune, preview_turn[0], preview_turn[1], preview_turn[2]};
+        const bool retune = !std::equal(tune, tune + 4, applied_tune);
+        if (want == preview_for && !(retune && want != orw::kNoWeapon)) return;
+        std::copy(tune, tune + 4, applied_tune);
         if (preview_class >= 0) mod.moby_model_class(preview_class, OPENRAC_MODEL_MENU, -1);
         preview_class = -1;
         preview_for = want;
@@ -138,13 +143,15 @@ struct Vendor {
         m.model_scale = d->menu_model_scale * preview_tune;
         for (int i = 0; i < 3; ++i) {
             m.model_offset[i] = d->menu_model_offset[i];
-            m.model_rotation[i] = d->menu_model_rotation[i];
+            m.model_rotation[i] = d->menu_model_rotation[i] + preview_turn[i];
         }
         float matrix[16];
         orw::rac2::ProxyBackend::model_matrix(m, matrix);
         const int r = mod.moby_model_class(cls, OPENRAC_MODEL_MENU, model, matrix);
         if (r == OPENRAC_HOOK_OK) preview_class = cls;
         log("vendor: preview of " + d->id + " drawn with " + d->menu_model + " on class " + std::to_string(cls) +
+            " (scale " + std::to_string(m.model_scale) + ", turn " + std::to_string(m.model_rotation[0]) + " " +
+            std::to_string(m.model_rotation[1]) + " " + std::to_string(m.model_rotation[2]) + ")" +
             (r == OPENRAC_HOOK_OK ? "" : r == OPENRAC_HOOK_TAKEN ? ": taken by another mod" : ": refused"));
     }
 

@@ -1010,7 +1010,12 @@ void play_menu_sound(int sound) {
 }
 
 void on_tick() {
-    if (g_vendor_hooked) s_vendor.preview_tune = static_cast<float>(g_mod->setting<double>("vendor_model_scale"));
+    if (g_vendor_hooked) {
+        s_vendor.preview_tune = static_cast<float>(g_mod->setting<double>("vendor_model_scale"));
+        s_vendor.preview_turn[0] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_x"));
+        s_vendor.preview_turn[1] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_y"));
+        s_vendor.preview_turn[2] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_z"));
+    }
     // 0.27.0: row 33 shows the ammo of a custom ammo entry under the vendor's cursor, else its own.
     if (g_vendor_hooked && g_vendor_on && g_backend && g_backend->ready()) s_vendor.update(*g_mod, g_registry, *g_backend);
     if (!g_registry.closed()) {
