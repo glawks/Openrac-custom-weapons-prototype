@@ -65,3 +65,9 @@ Open for 5b: the name and description shown for a custom cell are the bound weap
 
 - The icons were made (`icon 60004 / 60005 / 61515 made into overlay picture 4 / 5 / 6`), and the buttons and picks all worked, but nothing was drawn, not even the hint. The cause: a mod has **one** overlay callback (`on_overlay_phases` replaces `on_overlay`), so the later `on_overlay` for the HUD replaced the menu callback. **0.16.1** registers one callback for PLAYING and MENU and dispatches on `overlay->phase`.
 - The 0.16.0 dump was taken on the first frame of the screen (panel 250, 207; widget 254, 223), before the grid had been drawn. 0.16.1 instead measures when R2 is pressed. `item_grid_menu_draw` leaves the icon widget at the last owned cell it drew, so base = widget − panel − (53.5·col, 47·row). It logs `weapons grid measured: ...`. The settings are now a nudge on top of that (default 16, 16: half an icon, if the widget's position is the icon's corner).
+
+## 0.16.1 run: drawn, but in the wrong place (18 Dec)
+
+- The overlay draws now: the hint, the name and all three icons. But the icons were in a row near the middle right of the screen. The "measure" read the icon widget's position as (254, 223) at every open, which is a stale value and not the cell's.
+- From the screenshot (2560×1440): the overlay is 5 px a unit across and 3.21 px down. The icons came out exactly 53.5 units apart, so the overlay maths is right. The cells themselves, though, are 40 units apart across and 50.7 down on screen, and the first cell's centre is at about (101.4, 79.3). That is panel (250, 207) + (−148.6, −127.7).
+- **0.16.2** uses those numbers. The nudge settings now default to 0, and the size to 28.

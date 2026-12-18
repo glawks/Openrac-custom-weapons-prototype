@@ -50,7 +50,7 @@ struct Snapshot {
 struct Pages {
     std::mutex lock;
     Snapshot snap;
-    float off_x = 16.0f, off_y = 16.0f, size = 32.0f;  // settings page_icon_x/y/size: a nudge
+    float off_x = 0.0f, off_y = 0.0f, size = 28.0f;  // settings page_icon_x/y/size: a nudge
     // 0.16.1: the cell icon's offset from the panel, measured: item_grid_menu_draw leaves the icon
     // widget (menu +0x378, its first field) where it drew the last owned cell, at panel + base +
     // (53.5 col, 47 row), so base = widget - panel - that. Taken while page 1 is drawn.
@@ -283,8 +283,11 @@ struct Pages {
         const bool images_ok = openrac::overlay_has_images(o);
         for (int j = 0; j < kCells; ++j) {
             if (s.image[j] <= 0 || !images_ok) continue;
-            const float x = s.px + s.base_x + off_x + 53.5f * static_cast<float>(j % kColumns);
-            const float y = s.py + s.base_y + off_y + 47.0f * static_cast<float>(j / kColumns);
+            // 0.16.2: placed from the 0.16.1 screenshot (2560x1440: 5 px a unit across, 3.21 down).
+            // The cells' centres are 40 units apart across and 50.7 down, the first at panel
+            // (250, 207) + (-148.6, -127.7). The widget measure (0.16.1) read a stale position.
+            const float x = s.px - 148.6f + off_x + 40.0f * static_cast<float>(j % kColumns);
+            const float y = s.py - 127.7f + off_y + 50.7f * static_cast<float>(j / kColumns);
             o->image(o->context, s.image[j], x, y, size, size, 0.0f, 0xFFFFFFFFu);
         }
         if (!s.name.empty()) {
