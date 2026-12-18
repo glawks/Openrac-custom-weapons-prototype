@@ -405,9 +405,11 @@ struct Pages {
         if (!s.page2) return;
         const bool images_ok = openrac::overlay_has_images(o);
         // 0.21.0: the editor's grid is placed from its own panel; its nudge is on top (settings).
+        // 0.21.1: measured from the 0.21.0 screenshot, the editor's cells sit 3.6 across and 18.7
+        // down from where the Weapons screen's offsets put them.
         if (s.editor) {
-            s.px += editor_x;
-            s.py += editor_y;
+            s.px += 3.6f + editor_x;
+            s.py += 18.7f + editor_y;
         }
         for (int j = 0; j < kCells; ++j) {
             if (s.image[j] <= 0) continue;
@@ -445,10 +447,12 @@ struct Pages {
             // 0.16.3: the name and ammo where the game writes its own weapon's (measured from the
             // 18 Dec screenshots, from the panel: name centred at +48 +188, ammo at +84 +151).
             const float nh = 14.0f, nw = o->text_width(o->context, nh, s.name.c_str());
-            const float nx = s.px + 48.0f + text_x - nw / 2.0f, ny = s.py + 188.0f + text_y - nh / 2.0f;
+            // 0.21.1: in the editor, centred in the empty bar between Equip and Exit (screenshot).
+            const float name_x = s.editor ? 0.0f : 48.0f, name_y = s.editor ? 186.0f : 188.0f;
+            const float nx = s.px + name_x + text_x - nw / 2.0f, ny = s.py + name_y + text_y - nh / 2.0f;
             o->text(o->context, nx + 1.0f, ny + 1.0f, nh, 0x000000C0u, s.name.c_str());
             o->text(o->context, nx, ny, nh, 0xFFE082FFu, s.name.c_str());
-            if (s.cursor >= 0 && s.cursor < kCells) {
+            if (s.cursor >= 0 && s.cursor < kCells && !s.editor) {  // 0.21.1: no ammo in the editor
                 char a[48];
                 if (s.max_ammo[s.cursor] > 0)
                     std::snprintf(a, sizeof a, "Ammo: %d/%d", s.ammo[s.cursor], s.max_ammo[s.cursor]);
