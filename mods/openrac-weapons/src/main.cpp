@@ -1248,6 +1248,7 @@ void load(openrac::Mod& mod) {
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
         // 0.34.0 probe: row 33's +0x00 (exists) set while the editor shows page 2, put back after.
+        g_pages->slot_text = [](int slot, const std::string& t) { return s_vendor.slot_text(*g_mod, slot, t); };
         g_pages->probe_exists = [](bool mark) {
             static std::uint32_t saved = 0;
             if (!g_backend || !g_backend->ready()) return;
@@ -1371,7 +1372,9 @@ void load(openrac::Mod& mod) {
         }
         mod.hook<h::Text_ById>([ok](auto original, std::int32_t id) {
             const std::int32_t r = original(id);
-            return ok() ? s_vendor.text(*g_mod, g_registry, *g_backend, id, r) : r;
+            if (!g_backend || !g_backend->ready()) return r;
+            const std::int32_t v = ok() ? s_vendor.text(*g_mod, g_registry, *g_backend, id, r) : r;
+            return g_pages && v == r ? g_pages->text(g_registry, *g_backend, id, r) : v;
         });
         mod.hook<h::Item_Give>([ok](auto original, std::int32_t id) {
             if (ok() && s_vendor.give(*g_mod, g_registry, id)) return;

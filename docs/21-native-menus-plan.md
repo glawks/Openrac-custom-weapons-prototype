@@ -76,3 +76,29 @@ Log: `weapons page 2: ... (drawn by the game)`, `meter_set_value found`, `row 33
 - Open 1: the game's equipped highlight (stub_empty_19() == cell id, checked after Item_Colors) lights every custom cell, because they all use id 33. The overlay outline is drawn on top as well.
 - Open 2: name/ammo text is still overlay text drawn over the game's own (the game shows row 33's look name and ammo). Step 2 replaces this natively.
 - Quick Select editor (still overlay) looks right to the user.
+
+## Step 2 + highlight built: 0.36.0
+
+Correction to docs/20 step 10: the grid lights a cell (colour 0x80FFDE8D on the cell frame, menu+0x98)
+when `stub_empty_19() == id`. In 0.35.1 every custom cell lit while a custom weapon was in hand, so the
+compare behaves as "item in hand" at runtime (the decomp body of func_0026F7A0 returns 0; not
+investigated further). The cursor frame is a separate widget (menu+0xE4, pulsing), placed by
+UpdateItemGridMenu.
+
+- **Highlight**: inside Item_Colors, a custom cell that is not the active weapon (picked on page 2,
+  else in hand) gets a stand-in id for the rest of its draw: an unowned item (not 33) with no "new"
+  flags whose empty-ammo test (ammo[x] == 0 && row +0x88 != 0) matches the custom weapon's. Its id
+  is written back at the next Item_Colors call, each tick and on leaving page 2. Only the active cell
+  keeps 33, so only it lights. With no custom weapon in hand the game lights none, and the overlay
+  outline is drawn as before.
+- **Name**: Text_ById returns the cursor weapon's name (port text slot 0x7F12) for row 33's name id
+  while native page 2 shows on the Weapons screen.
+- **Ammo**: each tick, ammo[33], row 33 +0x88 (uses ammo, 0 for a weapon without ammo) and +0x8E
+  (max ammo) are the cursor weapon's, so the game writes "Ammo: a/b" itself. Each cell's draw sets
+  +0x88 for its own red backdrop. +0x88/+0x8C are put back on leaving page 2.
+- The overlay no longer draws the name or ammo text on native page 2.
+
+Test: Weapons screen, R2 to page 2, with a custom weapon in hand. Only that weapon's cell has the
+bright frame; moving the cursor shows each weapon's own name and "Ammo: a/b" in the game's text,
+with nothing drawn over it. Leave page 2 (L2 and Exit) and check page 1 names/ammo and play are normal.
+The log line "unlit cells drawn with stand-in id N" says which id was borrowed.
