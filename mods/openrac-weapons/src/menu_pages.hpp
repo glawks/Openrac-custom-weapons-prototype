@@ -232,6 +232,7 @@ struct Pages {
     struct SharpKey { orw::Handle h; std::uint64_t mask; bool operator<(const SharpKey& o) const { return h != o.h ? h < o.h : mask < o.mask; } };
     std::map<SharpKey, std::vector<std::uint8_t>> sharp_rgb;  // painted colours per (weapon, mask)
     std::vector<std::uint8_t> painting;                      // scratch: the texels to paint
+    std::map<std::int32_t, std::vector<std::uint8_t>> stock_clear;  // stock picture index -> its see-through texels
     bool send_sharp(openrac::Mod& mod) {
         if (!mod.has_sharp_cells() || !picture_of) return false;
         std::vector<openrac_sharp_cell> cells;
@@ -296,17 +297,28 @@ struct Pages {
             return;
         }
         if (painted_slot >= 0 && painted_slot != slot) unpaint(mod, "the game showed its other buffer");
-        // The stock picture's see-through texels (alpha under a quarter) stay see-through.
-        std::array<std::uint8_t, 256> stock_alpha{};
-        for (int i = 0; i < 256; ++i)
-            stock_alpha[static_cast<std::size_t>(i)] =
-                static_cast<std::uint8_t>(mem.read<std::uint32_t>(buf + 0x20 + 4 * static_cast<std::uint32_t>(weapon_picture::csm1(i))) >> 24);
+        // The stock picture's see-through texels (alpha under a quarter) stay see-through. 0.39.2:
+        // read only from a buffer that still holds the game's picture (once we painted it, it holds
+        // ours: 0.39.1 then copied the last weapon's see-through edges onto the next); kept per
+        // stock picture index for repaints.
         const std::size_t n = pic->pixels.size();
+        const bool ours = painted_slot == slot && painted_buffer == buf;
+        auto found = stock_clear.find(loaded);
+        if (!ours) {
+            std::array<std::uint8_t, 256> stock_alpha{};
+            for (int i = 0; i < 256; ++i)
+                stock_alpha[static_cast<std::size_t>(i)] =
+                    static_cast<std::uint8_t>(mem.read<std::uint32_t>(buf + 0x20 + 4 * static_cast<std::uint32_t>(weapon_picture::csm1(i))) >> 24);
+            std::vector<std::uint8_t> clear(n);
+            for (std::size_t i = 0; i < n; ++i)
+                clear[i] = stock_alpha[mem.read<std::uint8_t>(buf + 0x420 + static_cast<std::uint32_t>(i))] < 0x20 ? 1 : 0;
+            found = stock_clear.insert_or_assign(loaded, std::move(clear)).first;
+        }
         painting.resize(n);
         std::uint64_t mask = 1469598103934665603ull;
         std::size_t hidden = 0;
         for (std::size_t i = 0; i < n; ++i) {
-            const bool clear = stock_alpha[mem.read<std::uint8_t>(buf + 0x420 + static_cast<std::uint32_t>(i))] < 0x20;
+            const bool clear = found != stock_clear.end() && found->second[i] != 0;
             painting[i] = clear ? weapon_picture::kClear : pic->pixels[i];
             if (clear) {
                 ++hidden;

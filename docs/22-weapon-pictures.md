@@ -65,3 +65,7 @@ should give their own. Test pictures from the user (the Blaster's lives in blast
   255 is reserved for it; pictures now use 255 colours) and keys the port's sharper picture by the
   masked colours (one page per weapon and mask, sent before painting). The log says how many
   texels were kept see-through: 0 would mean the guess is wrong.
+- 0.39.1 run: the mask is right (6841 see-through texels in the stock picture), but after painting
+  the Blaster (letterboxed, see-through sides) the next weapon took the Blaster's mask (22460),
+  because the mask was read from a buffer that already held our picture. 0.39.2 reads the mask only
+  from a buffer still holding the game's picture and keeps it per stock picture index.
