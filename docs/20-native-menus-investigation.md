@@ -259,3 +259,11 @@ should be as before), send the `colors probe` lines, setting off.
 
 Expected: `colors probe [editor (+0x81C 0)]` with one `id 33` call per custom cell from the grid
 (caller differs from the ring's 8 calls), each with its own `icon(dx,dy)`.
+
+### Probe 3 results (0.34.0, 18 Dec): PASS
+
+Editor page 2 as 33 with row 33 marked existing: the grid (`@e00fff48`) calls `Item_Colors`
+once per custom cell, `id 33` at icon (-209,-130), (-155.5,-130), (-102,-130) (53.5 apart), next
+to the ring's 8 slot calls (`@e00ffff8`, one hidden bar each, the custom slot 3 as `id 33 bars0 08`).
+Row 33 went back to 0 on L2 and on leaving the screen; play went on normally afterwards (Blaster
+fired, wheel as before). All four menus are confirmed: the cell or slot can be told apart in each.
