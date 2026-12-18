@@ -224,6 +224,8 @@ private:
 
     bool m_quick_on = false;
     void follow_wheel(Registry& registry);
+    void act_on_wheel(Registry& registry, int sel);
+    int m_wheel_pending = -2, m_wheel_wait = 0, m_stamp_used = -2;
     void show_icons(const Registry& registry);
     bool m_icon_logged = false;
     struct OwnIcon {

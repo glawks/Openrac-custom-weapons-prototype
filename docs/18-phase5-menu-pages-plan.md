@@ -47,3 +47,9 @@ Test, with the three custom weapons owned:
 Test: Pause, Weapons, R2. You should see three cells with the Lancer, Gravity Bomb and Blaster icons. Move over them, Cross the Blaster, and resume: the Blaster comes out. Then check that L2 brings the stock page back, and that leaving the screen on page 2 does too. Look for `weapons page 2: ...`, `... picked` and `weapons page 2 pick: ... ok`.
 
 Open for 5b: the name and description shown for a custom cell are the bound weapon's row's text. The editor (5c) is not changed yet.
+
+## 5b run 1 (0.15.0, 18 Dec): pages switch, but every icon is the bound weapon's
+
+- R2/L2 work, and Cross on the Blaster put it in hand after resuming. There is no on-screen hint or page number.
+- **All three cells showed the bound weapon's icon.** The decomp's `item_grid_menu_draw` (src/game/003478F0-grid-g8.c) draws each cell from `owned[id]` and `table[record_of[id]].icon`, so the cell's own first field is not used for drawing. Every id-33 cell draws row 33. Risk 1 is not solved by the cell. Options are in the thread (display ids or an overlay).
+- After the pick, the game set the wheel's closed selection to the first slot of 33 (−1 → 3), and the framework switched to test-a. **0.15.1**: a selection change now only counts when the wheel's close stamp (relocated 0x1B18F8) moves within 10 ticks. Otherwise it is logged as `not from the wheel: ignored`.

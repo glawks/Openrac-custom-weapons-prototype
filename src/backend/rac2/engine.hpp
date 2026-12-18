@@ -82,6 +82,8 @@ public:
     virtual void set_quick_slot(int slot, int id) { (void)slot, (void)id; }
     // The quick select slot the wheel last closed on (0..7), -1 when not known on this disc.
     virtual int wheel_selection() const { return -1; }
+    // Changes each time the wheel closes (D_001B18F8, EQS's kWheelCloseFrame); -1 when not known.
+    virtual int wheel_close_stamp() const { return -1; }
     // The wheel's picture cache (D_00255170 on NTSC-U v1.01, weapon_menu_init_slots fills it from
     // each slot's row +0x3C): slot `slot`'s item and icon. False when not known or not set up.
     virtual bool quick_icon(int slot, int* item, std::uint32_t* icon) const {

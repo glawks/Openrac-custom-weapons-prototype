@@ -656,24 +656,51 @@ int ProxyBackend::quick_slot_of_proxy() const {
 
 void ProxyBackend::follow_wheel(Registry& registry) {
     // 0.10.1: the game's wheel does not call Item_Equip (NTSC-U run, 0.10.0), so follow the slot
-    // the wheel closed on. When it changes to a slot of a custom weapon: bind that weapon before
-    // the game makes the held moby, or, if the game has put the proxy in hand already with
-    // another weapon's row, switch to it through the wrench.
+    // the wheel closed on. 0.15.1: the game also moves that selection when something else equips
+    // an item (a pick on the Weapons screen set it to the first slot of 33, and the framework then
+    // switched to that slot's weapon), so a change counts only when the wheel's close stamp moves
+    // too (within 10 ticks). Where the stamp is not known, every change counts, as before.
     const int sel = m_engine.wheel_selection();
+    const int stamp = m_engine.wheel_close_stamp();
+    if (m_stamp_used == -2) m_stamp_used = stamp;
     if (sel != m_wheel_last) {
         if (m_wheel_last != -2) logf("wheel selection %d -> %d", m_wheel_last, sel);
+        const bool first = m_wheel_last == -2;
         m_wheel_last = sel;
-        const Handle h = quick_weapon(sel);
-        if (m_quick_on && h != kNoWeapon && m_engine.quick_slot(sel) == kProxyId && m_phase == Phase::Idle &&
-            registry.state(h)->owned && registry.state(h)->available &&
-            (h != m_bound || m_bound_look != registry.presentation(h))) {
-            if (m_engine.hand() == kProxyId) {
-                logf("wheel slot %d is %s: switching to it", sel, registry.def(h)->id.c_str());
-                request_hand(registry, h);
-            } else {
-                logf("wheel slot %d is %s: bound before the game equips it", sel, registry.def(h)->id.c_str());
-                prepare_row(registry, h);
-            }
+        if (!first) {
+            m_wheel_pending = sel;
+            m_wheel_wait = 10;
+        }
+    }
+    if (m_wheel_pending == -2) {
+        m_stamp_used = stamp;
+        return;
+    }
+    if (stamp == -1 || stamp != m_stamp_used) {
+        m_stamp_used = stamp;
+        const int pending = m_wheel_pending;
+        m_wheel_pending = -2;
+        act_on_wheel(registry, pending);
+    } else if (--m_wheel_wait <= 0) {
+        logf("wheel selection %d not from the wheel: ignored", m_wheel_pending);
+        m_wheel_pending = -2;
+    }
+}
+
+// The wheel closed on slot `sel`: when it is a custom weapon's slot, bind that weapon before the
+// game makes the held moby, or, if the proxy is in hand already with another weapon's row,
+// switch to it through the wrench.
+void ProxyBackend::act_on_wheel(Registry& registry, int sel) {
+    const Handle h = quick_weapon(sel);
+    if (m_quick_on && h != kNoWeapon && m_engine.quick_slot(sel) == kProxyId && m_phase == Phase::Idle &&
+        registry.state(h)->owned && registry.state(h)->available &&
+        (h != m_bound || m_bound_look != registry.presentation(h))) {
+        if (m_engine.hand() == kProxyId) {
+            logf("wheel slot %d is %s: switching to it", sel, registry.def(h)->id.c_str());
+            request_hand(registry, h);
+        } else {
+            logf("wheel slot %d is %s: bound before the game equips it", sel, registry.def(h)->id.c_str());
+            prepare_row(registry, h);
         }
     }
 }
