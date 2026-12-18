@@ -177,3 +177,7 @@ Test: install both, open a vendor with the Blaster not owned, move to it. The pr
 ### Run 6 (0.28.0 + Blaster 0.3.1, 18 Dec)
 
 The preview shows RaC1's Blaster. At scale 1 it is tiny; `vendor_model_scale` 4 looks about right. It is not upright. 0.28.1 adds `vendor_model_turn_x/y/z` (degrees, added to the weapon's own turn); the scale and turns now apply at once while the entry is shown, and the log line gives the values used. Once found, they go into the Blaster's `menu_model_scale`/`menu_model_rotation`.
+
+### Run 7 (0.28.1, 18 Dec): upright, but it orbits
+
+Upright at size 4, turn X -45, Y -90, Z 0. Stock previews spin on the spot, ours in a wide circle: the RaC1 mesh's origin is its grip (the hand's attach point), not its middle. 0.28.2 reads the middle of the .glb's vertices (the min/max of its 3-number accessors; node transforms not applied) at registration and moves it to the moby's origin after the turn and scale. Blaster 0.3.2 bakes in scale 4 and turn (-45, -90, 0), so the tuning settings go back to 1 and 0.

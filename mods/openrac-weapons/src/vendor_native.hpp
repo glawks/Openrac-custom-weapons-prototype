@@ -147,10 +147,16 @@ struct Vendor {
         }
         float matrix[16];
         orw::rac2::ProxyBackend::model_matrix(m, matrix);
+        // 0.28.2: spin about the mesh's middle, not its origin (the grip): move the turned and
+        // scaled centre to the moby's origin, then the offset.
+        const float* c = d->menu_model_centre;
+        for (int r = 0; r < 3; ++r)
+            matrix[12 + r] -= matrix[r] * c[0] + matrix[4 + r] * c[1] + matrix[8 + r] * c[2];
         const int r = mod.moby_model_class(cls, OPENRAC_MODEL_MENU, model, matrix);
         if (r == OPENRAC_HOOK_OK) preview_class = cls;
         log("vendor: preview of " + d->id + " drawn with " + d->menu_model + " on class " + std::to_string(cls) +
-            " (scale " + std::to_string(m.model_scale) + ", turn " + std::to_string(m.model_rotation[0]) + " " +
+            " (centre " + std::to_string(d->menu_model_centre[0]) + " " + std::to_string(d->menu_model_centre[1]) + " " +
+            std::to_string(d->menu_model_centre[2]) + ", scale " + std::to_string(m.model_scale) + ", turn " + std::to_string(m.model_rotation[0]) + " " +
             std::to_string(m.model_rotation[1]) + " " + std::to_string(m.model_rotation[2]) + ")" +
             (r == OPENRAC_HOOK_OK ? "" : r == OPENRAC_HOOK_TAKEN ? ": taken by another mod" : ": refused"));
     }

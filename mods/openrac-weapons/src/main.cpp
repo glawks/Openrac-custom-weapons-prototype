@@ -171,6 +171,46 @@ std::vector<std::string> glb_uris(const std::vector<char>& glb) {
     return uris;
 }
 
+// 0.28.2: the centre of a .glb's vertices, from the min/max of its 3-number accessors (positions;
+// normals stay within -1..1 and barely widen it). Node transforms are not applied. Used to spin the
+// vendor's preview about the model's middle rather than its origin (the grip).
+bool glb_centre(const std::vector<char>& glb, float out[3]) {
+    if (glb.size() < 20 || std::memcmp(glb.data(), "glTF", 4) != 0) return false;
+    std::uint32_t len = 0;
+    std::memcpy(&len, glb.data() + 12, 4);
+    if (len > glb.size() - 20 || std::memcmp(glb.data() + 16, "JSON", 4) != 0) return false;
+    const std::string json(glb.data() + 20, len);
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    bool any = false;
+    const auto read3 = [&](std::size_t at, float v[3]) {
+        const std::size_t open = json.find('[', at);
+        const std::size_t close = open == std::string::npos ? open : json.find(']', open);
+        if (close == std::string::npos || close - open > 200) return false;
+        float a = 0, b = 0, c = 0;
+        char extra = 0;
+        const std::string body = json.substr(open + 1, close - open - 1);
+        if (std::sscanf(body.c_str(), "%f , %f , %f %c", &a, &b, &c, &extra) != 3) return false;
+        v[0] = a, v[1] = b, v[2] = c;
+        return true;
+    };
+    std::size_t at = 0;
+    while ((at = json.find("\"min\"", at)) != std::string::npos) {
+        float mn[3], mx[3];
+        const std::size_t end = json.find('}', at);
+        const std::size_t mpos = json.find("\"max\"", json.rfind('{', at));
+        if (mpos != std::string::npos && mpos < end && read3(at, mn) && read3(mpos, mx)) {
+            for (int i = 0; i < 3; ++i) lo[i] = std::min(lo[i], mn[i]), hi[i] = std::max(hi[i], mx[i]);
+            any = true;
+        }
+        at += 5;
+    }
+    if (!any) return false;
+    for (int i = 0; i < 3; ++i) out[i] = 0.5f * (lo[i] + hi[i]);
+    return true;
+}
+float g_model_centre[3] = {0, 0, 0};
+bool g_model_centre_ok = false;
+
 // Copies a model from an installed game's prepared data (port/<version>/<source>, the first
 // version that has it) into this mod's folder, with the pictures its .glb names, where prop_create
 // reads it: models/<game>/<source>. Returns that path, or "" (g_model_status says why).
@@ -229,6 +269,7 @@ std::string prepare_model(openrac::Mod& mod, const std::string& game, const std:
         }
         ++pictures;
     }
+    g_model_centre_ok = glb_centre(glb, g_model_centre);
     g_model_status = "from " + source.u8string() + " (" + std::to_string(glb.size()) + " bytes, " +
                      std::to_string(pictures) + " pictures)";
     return "models/" + game + "/" + rel.generic_u8string();
@@ -674,6 +715,8 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     if (d->size >= offsetof(orw_weapon_desc, price) + sizeof d->price && d->price > 0) def.price = d->price;
     if (d->model_game && d->model_source && *d->model_game && *d->model_source) {
         def.model = prepare_model(*g_mod, d->model_game, d->model_source);
+        if (!def.model.empty() && g_model_centre_ok)
+            for (int i = 0; i < 3; ++i) def.menu_model_centre[i] = g_model_centre[i];
         log(std::string("model of ") + d->id + ": " + (def.model.empty() ? "none: " : def.model + " ") + g_model_status);
     }
     def.model_scale = d->model_scale > 0.0f ? d->model_scale : 1.0f;
@@ -685,6 +728,8 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     if (d->size >= offsetof(orw_weapon_desc, menu_model_rotation) + sizeof d->menu_model_rotation) {
         if (d->menu_model_game && d->menu_model_source && *d->menu_model_game && *d->menu_model_source) {
             def.menu_model = prepare_model(*g_mod, d->menu_model_game, d->menu_model_source);
+            if (!def.menu_model.empty() && g_model_centre_ok)
+                for (int i = 0; i < 3; ++i) def.menu_model_centre[i] = g_model_centre[i];
             log(std::string("menu model of ") + d->id + ": " +
                 (def.menu_model.empty() ? "none: " : def.menu_model + " ") + g_model_status);
         }

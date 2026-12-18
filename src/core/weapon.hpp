@@ -99,6 +99,7 @@ struct WeaponDef {
     float menu_model_scale = 1.0f;
     float menu_model_offset[3] = {0.0f, 0.0f, 0.0f};
     float menu_model_rotation[3] = {0.0f, 0.0f, 0.0f};
+    float menu_model_centre[3] = {0.0f, 0.0f, 0.0f};  // 0.28.2: the mesh's middle, spun about
 };
 
 // A weapon's state, kept by the registry per weapon. Nothing here is shared between weapons, so
