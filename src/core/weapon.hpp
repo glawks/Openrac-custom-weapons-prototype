@@ -80,6 +80,8 @@ struct WeaponDef {
     float xp_scale = 1.0f;
     // Bolts per round when ammo is bought (0: it can't be bought).
     std::int32_t ammo_price = 0;
+    // 0.24.0: bolts to buy the weapon at the vendor's custom page; 0 not sold there.
+    std::int32_t price = 0;
 
     // ---- a model of its own (since phase 4b) ----
     // A mesh the backend shows in place of the presentation's held model ("" for none): a path

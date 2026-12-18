@@ -48,3 +48,18 @@ The vendor draws each entry from its item's row, and every custom weapon shows a
 ## Next (needs approval)
 
 Vendor page step: `price` at the end of `orw_weapon_desc`; R2 shows the custom page and L2 goes back. While it is shown, Left/Right and Cross are kept from the game. The overlay covers the native name, cost, description and carousel with its own, and shows the weapon's icon large in place of the 3D model. Cross buys it (or its ammo when owned), with the vendor's own purchase and refusal sounds.
+
+## Vendor page (openrac-weapons 0.24.0, approved 18 Dec)
+
+- `orw_weapon_desc` gains `reserved0` and then `price` at its end. `reserved0` covers the first release's tail padding: its sizeof (184) already counted 4 bytes past `model_rotation`, which old mods leave unset, so `price` starts at 184 and is only read when `size` reaches 188. Old mods (the Blaster example) keep registering, and their weapons are not sold.
+- `vendor_page.hpp`: R2 at an open vendor (no purchase dialog) shows the custom page, and L2 goes back. The page lists weapons with a price that are not owned, and owned weapons with an `ammo_price` (their ammo). While it is shown, Left/Right move our cursor and Cross buys; the game gets none of the three. Bolts go through `mod.bolts()`, the weapon through `Registry::grant`, ammo through `Registry::buy_ammo`. Sounds are the vendor's own (7 bought, 2 refused).
+- The overlay covers the vendor's description bar, middle panel, name panel and carousel with the panel blue, and draws ours: name and description at the top, the icon large with "Cost: N" (red when unaffordable) or the ammo line, the name, and a carousel with the selected weapon centred in a yellow box. Places are from the probe's screenshot.
+- Test weapons: Test Rifle 5,000 bolts, Test Lobber 15,000 bolts. The vendor probe is now off by default.
+
+### Test (NTSC-U)
+
+1. Use the OpenRAC menu to take away Test Rifle (or use a save where it is not owned), then open a vendor. "Custom weapons > R2" shows at the top.
+2. Press R2. Check that the page covers the vendor's own name, model and carousel (send a screenshot), and that Left/Right move between custom weapons.
+3. Press Cross with too few bolts (refusal sound), then with enough: bolts go down and the weapon is owned.
+4. On an owned weapon with ammo missing, Cross fills its ammo.
+5. L2 goes back to the vendor's own page, and buying a stock weapon still works.

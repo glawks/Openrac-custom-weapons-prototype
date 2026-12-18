@@ -120,9 +120,13 @@ if (orw->size >= offsetof(orw_service_v1, add_ammo) + sizeof orw->add_ammo) { /*
 - `find(id, &handle)` looks a weapon up by its id string.
 - `count()` and `describe(weapon, &entry)` list every registered weapon (id, name, icon, owned, in hand, and the game item it shows as). These are for mods that show weapons rather than add them, such as a weapon wheel. Remember that every custom weapon shows as the same game item (33), so a wheel must not treat that item as a stock weapon.
 
+## 7. Selling it at the vendor
+
+Since 0.24.0, `orw_weapon_desc` has a `price` field (bolts). Set it, with `size = sizeof(orw_weapon_desc)`, and the weapon appears on the vendor's custom page (R2 at any vendor, NTSC-U for now). A price of 0 means not sold. Once a player owns it, the page sells its ammo at `ammo_price` instead. Mods built against an older `service.h` pass a smaller size, and their weapons are simply not sold.
+
 ## Service stability
 
-Version 1 of the service is stable since 0.22.0. Calls and fields already in `service.h` keep their meaning, type and place. New ones are only added at the end of a table or struct, marked with the version that added them. A change that can't be made that way becomes version 2, offered beside version 1. The framework itself is still 0.x and changes inside freely.
+Version 1 of the service is stable since 0.22.0. Calls and fields already in `service.h` keep their meaning, type and place. New ones are only added at the end of a table or struct, marked with the version that added them, and never in the old struct's tail padding. A change that can't be made that way becomes version 2, offered beside version 1. The framework itself is still 0.x and changes inside freely.
 
 ## Limits today
 

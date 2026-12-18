@@ -18,7 +18,9 @@
  *
  * Stability (v1): nothing in this file changes meaning, type or place. New calls and new struct
  * fields are only ever added at the END, so check a table's or struct's `size` before using a
- * field added after the first release (each says "Since openrac-weapons x.y.z"). A change that
+ * field added after the first release (each says "Since openrac-weapons x.y.z"). A field is only
+ * read when `size` reaches its end, and a new field starts at or after the struct's old sizeof
+ * (never in its tail padding, which old mods leave unset). A change that
  * cannot be made that way becomes version 2, offered beside version 1.
  *
  * RaC2 only: `look` and `post_hit`'s victim are RaC2's item ids and moby slots.
@@ -82,6 +84,9 @@ typedef struct orw_weapon_desc {
     float model_scale;        /* 0 means 1 */
     float model_offset[3];
     float model_rotation[3];  /* degrees, x then y then z */
+    /* ---- since openrac-weapons 0.24.0 (older mods pass a smaller `size`) ---- */
+    int32_t reserved0;        /* 0: the first release's padding (its sizeof included it) */
+    int32_t price;            /* bolts at the vendor's custom page; 0 not sold there */
 } orw_weapon_desc;
 
 /* What the trigger callback is told each tick the weapon is in hand. */

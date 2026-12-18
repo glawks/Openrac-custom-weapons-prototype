@@ -26,6 +26,7 @@
 #include <array>
 
 #include "menu_pages.hpp"
+#include "vendor_page.hpp"
 #include "vendor_probe.hpp"
 #include <filesystem>
 #include <fstream>
@@ -51,6 +52,7 @@ constexpr int kCirclePressure = 11;
 openrac::Mod* g_mod = nullptr;
 float g_wheel_name_x = 0.0f, g_wheel_name_y = 0.0f;  // settings wheel_name_x/y (0.19.0)
 std::unique_ptr<menu_pages::Pages> g_pages;  // NTSC-U v1.01 only
+std::unique_ptr<vendor_page::Page> g_vendor;  // NTSC-U v1.01 only (0.24.0)
 std::unique_ptr<vendor_probe::Probe> g_vendor_probe;  // NTSC-U v1.01 only (0.23.0)
 const r2::Disc* g_disc = nullptr;
 orw::Registry g_registry;
@@ -251,6 +253,7 @@ void register_test_weapons() {
     a.level_xp = {3000, 9000, 20000};
     a.level_max_ammo = {120, 150, 180, 200};
     a.ammo_price = 10;
+    a.price = 5000;  // 0.24.0: sold at the vendor's custom page
 
     orw::WeaponDef b;
     b.id = "openrac-weapons/test-b";
@@ -265,6 +268,7 @@ void register_test_weapons() {
     b.level_max_ammo = {12, 16, 20};
     b.level_presentation = {0, 0, ProxyBackend::look(42, ProxyBackend::kMaxVersions)};  // its last row
     b.ammo_price = 100;
+    b.price = 15000;
 
     for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}}) {
         if (!ProxyBackend::valid_presentations(*def)) {
@@ -616,7 +620,7 @@ int32_t to_orw(orw::Result r) {
 }
 
 int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* user, uint32_t* out) {
-    if (d == nullptr || d->size < sizeof(orw_weapon_desc) || d->owner == nullptr || d->id == nullptr ||
+    if (d == nullptr || d->size < offsetof(orw_weapon_desc, reserved0) || d->owner == nullptr || d->id == nullptr ||
         d->name == nullptr) {
         log("service register: a short or empty description");
         return ORW_E_INVALID;
@@ -646,6 +650,8 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     }
     def.xp_scale = d->xp_scale > 0.0f ? d->xp_scale : 1.0f;
     def.ammo_price = d->ammo_price;
+    // 0.24.0: the price is read only from a description that has it (v1 grows at the end).
+    if (d->size >= offsetof(orw_weapon_desc, price) + sizeof d->price && d->price > 0) def.price = d->price;
     if (d->model_game && d->model_source && *d->model_game && *d->model_source) {
         def.model = prepare_model(*g_mod, d->model_game, d->model_source);
         log(std::string("model of ") + d->id + ": " + (def.model.empty() ? "none: " : def.model + " ") + g_model_status);
@@ -1003,6 +1009,12 @@ void on_pad(int port, std::uint8_t* report, int size) {
         report[0] = static_cast<std::uint8_t>(given & 0xFF);
         report[1] = static_cast<std::uint8_t>(given >> 8);
     }
+    if (g_vendor) {
+        const std::uint16_t now = static_cast<std::uint16_t>(report[0] | (report[1] << 8));
+        const std::uint16_t given = g_vendor->pad(*g_mod, now);
+        report[0] = static_cast<std::uint8_t>(given & 0xFF);
+        report[1] = static_cast<std::uint8_t>(given >> 8);
+    }
     // 0.11.2: only in play. In a menu Circle is the game's (the save screen's answer: 0.11.1 held
     // it up there whenever a custom-fire weapon was in hand, and saving could not be confirmed).
     const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
@@ -1143,6 +1155,9 @@ void load(openrac::Mod& mod) {
         g_vendor_probe = std::make_unique<vendor_probe::Probe>();
         g_vendor_probe->log = [](const std::string& l) { log(l); };
         g_vendor_probe->enabled = g_mod->setting<bool>("vendor_probe");
+        g_vendor = std::make_unique<vendor_page::Page>();
+        g_vendor->log = [](const std::string& l) { log(l); };
+        g_vendor->image_for = [](std::uint32_t key) { return g_pages ? g_pages->image_for(*g_mod, key) : 0; };
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->log = [](const std::string& l) { log(l); };
         g_pages->beep = [](int sound) { play_menu_sound(sound); };
@@ -1224,9 +1239,11 @@ void load(openrac::Mod& mod) {
         if (o != nullptr && o->size >= offsetof(openrac_overlay, phase) + sizeof o->phase &&
             o->phase == OPENRAC_OVERLAY_MENU) {
             if (g_pages) g_pages->draw(o);
+            if (g_vendor) g_vendor->draw(o);
             draw_wheel_name(o);
         } else {
             draw_hud(o);
+            if (g_vendor) g_vendor->draw(o);
             draw_wheel_name(o);  // the unpaused wheel is drawn in play
         }
     };
@@ -1246,6 +1263,7 @@ void load(openrac::Mod& mod) {
         // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only.
         if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
         if (g_vendor_probe) g_vendor_probe->tick(*g_mod);
+        if (g_vendor && g_backend->ready()) g_vendor->tick(*g_mod, g_registry, *g_backend);
     });
     mod.on_pad([](int port, std::uint8_t* report, int size) { on_pad(port, report, size); });
     make_menu(mod);
