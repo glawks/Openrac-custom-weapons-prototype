@@ -110,3 +110,6 @@ The log line "unlit cells drawn with stand-in id N" says which id was borrowed.
 - 0.36.1: the stand-in must have an XP max and use ammo, and be unowned with ammo 0; while a custom
   cell with ammo is drawn its ammo is set to 1 (no red backdrop) and put back at the next call/tick.
   A custom weapon at its top level gets the full bar set by the hook.
+- 0.36.0 run 2 (user, 18 Dec): native name and "Ammo: a/b" PASS (Test Rifle 120/120, Blaster
+  172/200, no doubled text). Still open: the preview model in the top right is row 33's (the bound
+  look's) for every custom cell, not each weapon's.
