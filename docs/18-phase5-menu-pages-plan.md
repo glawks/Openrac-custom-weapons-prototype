@@ -108,3 +108,4 @@ the bar in each cell's bottom slot is the weapon's XP, not ammo.
   on page 2 before play resumes.
 - The bottom-slot bar shows progress to the next level (Registry::level_progress); empty at the top
   level or with no XP yet. Ammo stays as the "Ammo: a/b" text for the highlighted weapon.
+- 0.16.6: XP bar sized to the game's slot (115 px of 2560 = 23 units wide, centred under the icon).

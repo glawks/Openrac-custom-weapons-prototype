@@ -344,7 +344,7 @@ struct Pages {
             if (images_ok) o->image(o->context, s.image[j], cx, cy, size, size, 0.0f, 0xFFFFFFFFu);
             // 0.16.5: the cell's bottom slot is the game's XP bar: progress to the next level.
             if (s.xp[j] > 0.0f) {
-                const float bw = 29.4f, bh = 4.5f, bx = cx + 4.2f - bw / 2.0f, by = cy + 22.7f - bh / 2.0f;
+                const float bw = 23.0f, bh = 4.0f, bx = cx + 0.5f - bw / 2.0f, by = cy + 22.7f - bh / 2.0f;  // the slot: 115 px of 2560
                 o->rect(o->context, bx, by, bw * std::min(1.0f, s.xp[j]), bh, 0x4FC3F7FFu);
             }
         }
