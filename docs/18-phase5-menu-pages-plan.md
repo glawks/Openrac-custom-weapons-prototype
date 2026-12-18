@@ -111,3 +111,4 @@ the bar in each cell's bottom slot is the weapon's XP, not ammo.
 - 0.16.6: XP bar sized to the game's slot (115 px of 2560 = 23 units wide, centred under the icon).
 - 0.16.7: XP slot drawn black with the progress fill (black only at max level, like the game's maxed Lancer); bar 23 x 4.6 centred under the icon at +22.4; highlight outline thicker (4 texels) with smaller corner cut (9), closer to the game's.
 - 0.16.8: highlight outline also fills the bottom band round the XP slot (11 texels), and the equipped weapon's icon is tinted teal (0xB4FFF0), as the game lights its whole cell.
+- 0.16.9 (user: bar is XP, empty at none, fills blue to max; extra levels need extra colours): level 1 fills blue over black; each later level fills in its own colour (green, yellow, orange, red, purple, pink, white) over the previous level's full bar; at the top level the bar is full in the colour that filled it.

@@ -49,6 +49,7 @@ struct Snapshot {
     int cursor = -1;           // page 2: the highlighted cell
     std::array<int, kCells> ammo{}, max_ammo{};  // page 2: each cell's (max 0: endless or none)
     std::array<float, kCells> xp{};  // page 2: each cell's progress to its next level, 0 to 1
+    std::array<int, kCells> level{}, top{};  // page 2: each cell's level (1 up) and its last level
     int active = -1;           // page 2: the cell of the weapon in hand (or just picked)
     int highlight = 0;         // the highlighted cell's bright outline (overlay picture)
 };
@@ -284,6 +285,8 @@ struct Pages {
                         std::uint32_t into = 0, span = 0;
                         registry.level_progress(cell[j], &into, &span);
                         s.xp[j] = span > 0 ? static_cast<float>(into) / static_cast<float>(span) : 0.0f;
+                        s.level[j] = registry.state(cell[j])->level;
+                        s.top[j] = 1 + static_cast<int>(registry.def(cell[j])->level_xp.size());
                     }
                 // 0.16.5: the outline marks the weapon in hand (or the one just picked), as the
                 // game marks its equipped weapon; not the cursor.
@@ -350,7 +353,17 @@ struct Pages {
             {
                 const float bw = 23.0f, bh = 4.6f, bx = cx - bw / 2.0f, by = cy + 22.4f - bh / 2.0f;
                 o->rect(o->context, bx, by, bw, bh, 0x000000FFu);
-                if (s.xp[j] > 0.0f) o->rect(o->context, bx, by, bw * std::min(1.0f, s.xp[j]), bh, 0x4FC3F7FFu);
+                // 0.16.9: empty at no XP, filling to the next level; each level past the first fills
+                // in its own colour over the last one's full bar; full at the top level.
+                static constexpr std::uint32_t kLevelColour[8] = {0x4FC3F7FFu, 0x66E07AFFu, 0xFFD54FFFu, 0xFF9A3CFFu,
+                                                                   0xFF5A5AFFu, 0xC07BFFFFu, 0xFF7AD9FFu, 0xFFFFFFFFu};
+                const int lv = std::max(1, std::min(8, s.level[j]));
+                if (s.top[j] > 1 && s.level[j] >= s.top[j]) {
+                    o->rect(o->context, bx, by, bw, bh, kLevelColour[std::max(0, lv - 2)]);  // maxed
+                } else {
+                    if (lv >= 2) o->rect(o->context, bx, by, bw, bh, kLevelColour[lv - 2]);
+                    if (s.xp[j] > 0.0f) o->rect(o->context, bx, by, bw * std::min(1.0f, s.xp[j]), bh, kLevelColour[lv - 1]);
+                }
             }
         }
         if (!s.name.empty()) {
