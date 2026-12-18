@@ -185,3 +185,14 @@ Upright at size 4, turn X -45, Y -90, Z 0. Stock previews spin on the spot, ours
 ### Run 8 (0.28.2 + Blaster 0.3.2, 18 Dec): still orbits
 
 Upright and the right size, but it still spins in a wide circle. Log: centre found (1.18, -1.82, -0.08) in mesh units. The vendor's weapon preview is not the object-preview sequence (that one adds a turning offset, `g_preview_basis_scale_a/b`, to spin grip-origin models on the spot); the vendor loads a disc model per entry (`load_start_disc_entry_by_id(resource)`), and how it places it each frame is not traced yet. 0.28.3 adds live `vendor_model_shift_x/y/z` (game units, after the turn) to find the spin point by eye; the log prints the offset used, to be baked into the Blaster's `menu_model_offset`.
+
+### Root cause of the orbit (18 Dec) and 0.29.0
+
+Vanilla (level code `L00_00374C18`, the vendor's preview update, each frame for the preview moby):
+1. Position from the item's pose (`g_preview_pose_table[item]`, `BindVendorPreviewModel` `L00_0037A2E8`) in camera space; scale = class scale (`cls+0x24`) times the pose's; Z rotation (`+0xF8`) advanced a little (the turntable).
+2. `func_002A0F48` rebuilds the matrix from the angles and puts the world centre of the **class's bounding sphere** for the current animation frame (`*(cls + 0x48 + frame*4)`, scaled by the moby's scale, in 1/1024 units) at moby `+0x00`.
+3. The moby is moved by `position - sphere centre` and rebuilt, so the sphere's centre stays on the pivot: vanilla models spin about their class's sphere centre, not their origin.
+
+Ours: `moby_model_class` only replaces the mesh drawn. Step 3 still uses the borrowed class's (3299) sphere, so the game holds the Gravity Bomb's centre still and our mesh, whose middle is elsewhere, circles it. 0.28.2 put our middle on the moby origin, which is not the pivot; 0.28.3's shift sliders were an arbitrary offset and are removed.
+
+0.29.0: while our entry is shown and the vendor has bound its preview moby (`state+0x88`), `Vendor::pivot` reads the moby (`state+0x2C`), its class (`+0x24`) and the sphere for its frame (`+0x42`), and the override's matrix puts the mesh's middle (from the .glb) at sphere.xyz / 1024 in model space. The game's own correction then holds our middle still, as for a stock weapon. The override is reapplied when that point changes (a new entry bound, an animated class's frame).

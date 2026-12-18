@@ -120,13 +120,40 @@ struct Vendor {
     orw::Handle preview_for = orw::kNoWeapon;
     float preview_tune = 1.0f;    // setting vendor_model_scale
     float preview_turn[3] = {0.0f, 0.0f, 0.0f};  // 0.28.1: settings vendor_model_turn_x/y/z (degrees)
-    float preview_shift[3] = {0.0f, 0.0f, 0.0f};  // 0.28.3: settings vendor_model_shift_x/y/z
+    // 0.29.0: the point the vendor holds still while it spins the preview (see pivot()).
     float applied_tune[7] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    // The point (in the preview moby's model space) that the vendor keeps still while the model
+    // spins. Each frame the vendor's preview update (level code L00_00374C18) turns the moby about
+    // its own z, rebuilds its matrix (func_002A0F48, which also puts the world centre of the class's
+    // bounding sphere for the current animation frame at moby +0x00, in 1/1024 units), then moves
+    // the moby by (position - that centre) and rebuilds it: the sphere's centre stays on the pivot.
+    // Our mesh only replaces what is drawn, so that sphere is still the borrowed class's: in model
+    // space its centre is sphere.xyz / 1024 (func_002A0F48 scales it by the moby's scale, as the
+    // vertices are). False until the vendor has bound its preview moby.
+    static bool pivot(openrac::Mod& mod, float out[3]) {
+        const auto mem = mod.memory();
+        const std::uint32_t v = state(mod);
+        if (!valid(v) || mem.read<std::int32_t>(v + 0x88) == 0) return false;  // modelActive
+        const std::uint32_t moby = mem.read<std::uint32_t>(v + 0x2C);
+        if (!valid(moby)) return false;
+        const std::uint32_t cls = mem.read<std::uint32_t>(moby + 0x24);
+        if (!valid(cls)) return false;
+        const std::uint8_t frame = mem.read<std::uint8_t>(moby + 0x42);
+        std::uint32_t sphere = moby + 0x80;  // the cached one (frame 255 is a blend the game keeps)
+        if (frame != 255) {
+            const std::uint32_t p = mem.read<std::uint32_t>(cls + 0x48 + 4u * frame);
+            if (valid(p)) sphere = p;
+        }
+        for (int i = 0; i < 3; ++i) out[i] = mem.read<float>(sphere + 4u * static_cast<std::uint32_t>(i)) / 1024.0f;
+        return true;
+    }
+
     void preview(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
         orw::Handle want = weapon_at_cursor(mod);
         if (want != orw::kNoWeapon && registry.def(want)->menu_model.empty()) want = orw::kNoWeapon;
-        const float tune[7] = {preview_tune, preview_turn[0], preview_turn[1], preview_turn[2],
-                               preview_shift[0], preview_shift[1], preview_shift[2]};
+        float pv[3] = {0.0f, 0.0f, 0.0f};
+        if (want != orw::kNoWeapon && !pivot(mod, pv)) return;  // the preview model is not bound yet
+        const float tune[7] = {preview_tune, preview_turn[0], preview_turn[1], preview_turn[2], pv[0], pv[1], pv[2]};
         const bool retune = !std::equal(tune, tune + 7, applied_tune);
         if (want == preview_for && !(retune && want != orw::kNoWeapon)) return;
         std::copy(tune, tune + 7, applied_tune);
@@ -144,20 +171,21 @@ struct Vendor {
         orw::WeaponDef m;
         m.model_scale = d->menu_model_scale * preview_tune;
         for (int i = 0; i < 3; ++i) {
-            m.model_offset[i] = d->menu_model_offset[i] + preview_shift[i];
+            m.model_offset[i] = d->menu_model_offset[i] + pv[i];
             m.model_rotation[i] = d->menu_model_rotation[i] + preview_turn[i];
         }
         float matrix[16];
         orw::rac2::ProxyBackend::model_matrix(m, matrix);
-        // 0.28.2: spin about the mesh's middle, not its origin (the grip): move the turned and
-        // scaled centre to the moby's origin, then the offset.
+        // 0.29.0: the mesh's middle (turned and scaled) goes on the class's bounding-sphere centre,
+        // the point the vendor keeps still each frame, so it spins on the spot as a stock one does.
         const float* c = d->menu_model_centre;
         for (int r = 0; r < 3; ++r)
             matrix[12 + r] -= matrix[r] * c[0] + matrix[4 + r] * c[1] + matrix[8 + r] * c[2];
         const int r = mod.moby_model_class(cls, OPENRAC_MODEL_MENU, model, matrix);
         if (r == OPENRAC_HOOK_OK) preview_class = cls;
         log("vendor: preview of " + d->id + " drawn with " + d->menu_model + " on class " + std::to_string(cls) +
-            " (centre " + std::to_string(d->menu_model_centre[0]) + " " + std::to_string(d->menu_model_centre[1]) + " " +
+            " (pivot " + std::to_string(pv[0]) + " " + std::to_string(pv[1]) + " " + std::to_string(pv[2]) +
+            ", centre " + std::to_string(d->menu_model_centre[0]) + " " + std::to_string(d->menu_model_centre[1]) + " " +
             std::to_string(d->menu_model_centre[2]) + ", scale " + std::to_string(m.model_scale) + ", turn " + std::to_string(m.model_rotation[0]) + " " +
             std::to_string(m.model_rotation[1]) + " " + std::to_string(m.model_rotation[2]) + ", offset " +
             std::to_string(m.model_offset[0]) + " " + std::to_string(m.model_offset[1]) + " " +

@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.28.3",
+  "version": "0.29.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -138,42 +138,6 @@
       "step": 15.0,
       "section": "Vendor",
       "description": "Turns a custom weapon's own model in the vendor's preview about z (up), in degrees, added to the weapon mod's own turn. For tuning; applies at once."
-    },
-    {
-      "key": "vendor_model_shift_x",
-      "multiplayer": "own",
-      "name": "Vendor preview model shift X",
-      "type": "float",
-      "default": 0.0,
-      "min": -10.0,
-      "max": 10.0,
-      "step": 0.1,
-      "section": "Vendor",
-      "description": "Moves a custom weapon's own model in the vendor's preview along x, after its turn, added to the weapon mod's own offset. For tuning the point it spins about; applies at once."
-    },
-    {
-      "key": "vendor_model_shift_y",
-      "multiplayer": "own",
-      "name": "Vendor preview model shift Y",
-      "type": "float",
-      "default": 0.0,
-      "min": -10.0,
-      "max": 10.0,
-      "step": 0.1,
-      "section": "Vendor",
-      "description": "Moves a custom weapon's own model in the vendor's preview along y, after its turn, added to the weapon mod's own offset. For tuning the point it spins about; applies at once."
-    },
-    {
-      "key": "vendor_model_shift_z",
-      "multiplayer": "own",
-      "name": "Vendor preview model shift Z",
-      "type": "float",
-      "default": 0.0,
-      "min": -10.0,
-      "max": 10.0,
-      "step": 0.1,
-      "section": "Vendor",
-      "description": "Moves a custom weapon's own model in the vendor's preview along z, after its turn, added to the weapon mod's own offset. For tuning the point it spins about; applies at once."
     },
     {
       "key": "log_hits",
