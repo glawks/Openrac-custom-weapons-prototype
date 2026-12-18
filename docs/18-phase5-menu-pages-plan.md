@@ -145,3 +145,7 @@ Cross on a custom weapon put it in the ring, one slot before the highlighted one
 ### 5c result (0.21.2, 18 Dec): PASS on NTSC-U
 
 Custom weapons go into the highlighted ring slot from the editor's page 2, and the user confirmed it works.
+
+## Decision (18 Dec): wheel pages stay in EQS
+
+The user decided that extra wheel (ring) pages are not copied into the framework. This replaces the earlier plan to copy EQS's page code. Players who want one wheel get the framework's 8 slots. Players who want more install EQS, which will read the custom weapons through an optional catalog service from the framework (Phase 6, on the EQS side). The framework still never depends on EQS. L3/R3 in the editor stay unused by the framework.
