@@ -87,3 +87,14 @@ and the name sat lower than the game's own weapon names.
   on its Weapons screen. The framework writes a short blip (plugins/openrac-weapons/sounds/pick.wav)
   the first time and plays it with sound_play on a page-2 Cross pick. Cursor moves keep the game's
   own sound (the native cursor still moves).
+
+### 0.16.4 (18 Dec): highlight like the game's
+
+The 0.16.3 glow was wrong: the game does not glow or pulse the chosen cell, it draws that cell's
+octagon outline bright light blue. Also found from the 0.16.3 screenshot: the SDK's `o->image` is
+centred on (x, y) and its sizes are in units down, while `o->rect` is top-left in units across and
+down, so the 0.16.3 glow and ammo bars sat down and right of the icons.
+
+- The pulse, glow and dimming are gone. The chosen cell gets a bright outline picture (64x52, made
+  once with overlay_image_create) drawn over the cell: centre icon + (1, 4), 57.6 x 46.7 units.
+- The ammo bar is now inside the cell's bottom slot: centre icon + (4.2, 22.7), 29.4 x 4.5.

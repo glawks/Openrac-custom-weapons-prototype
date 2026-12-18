@@ -48,7 +48,7 @@ struct Snapshot {
     std::string name;          // the highlighted custom weapon
     int cursor = -1;           // page 2: the highlighted cell
     std::array<int, kCells> ammo{}, max_ammo{};  // page 2: each cell's (max 0: endless or none)
-    std::uint32_t frame = 0;   // for the highlight's pulse
+    int highlight = 0;         // the highlighted cell's bright outline (overlay picture)
 };
 
 struct Pages {
@@ -57,7 +57,7 @@ struct Pages {
     float off_x = 0.0f, off_y = 0.0f, size = 28.0f;  // settings page_icon_x/y/size: a nudge
     float text_x = 0.0f, text_y = 0.0f;              // settings page_text_x/y: name and ammo nudge
     std::function<void()> beep;                      // 0.16.3: a pick's sound (main.cpp)
-    std::uint32_t frames = 0;
+    int highlight = 0;  // 0 not made yet, -1 failed
     // 0.16.1: the cell icon's offset from the panel, measured: item_grid_menu_draw leaves the icon
     // widget (menu +0x378, its first field) where it drew the last owned cell, at panel + base +
     // (53.5 col, 47 row), so base = widget - panel - that. Taken while page 1 is drawn.
@@ -225,6 +225,31 @@ struct Pages {
         return id;
     }
 
+    // 0.16.4: the game marks the chosen cell by drawing its octagon outline bright; this is that
+    // outline as a picture (64 by 52 texels, the cell's shape), drawn over the cell.
+    int highlight_image(openrac::Mod& mod) {
+        if (highlight != 0) return std::max(0, highlight);
+        constexpr int W = 64, H = 52, cut = 11, thick = 3;
+        std::vector<std::uint8_t> rgba(W * H * 4, 0);
+        auto inside = [&](int x, int y, int inset) {
+            const int x0 = inset, y0 = inset, x1 = W - 1 - inset, y1 = H - 1 - inset, c = cut - inset / 2;
+            if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+            const int dx = std::min(x - x0, x1 - x), dy = std::min(y - y0, y1 - y);
+            return dx + dy >= c;
+        };
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                if (inside(x, y, 0) && !inside(x, y, thick)) {
+                    std::uint8_t* t = &rgba[4 * (y * W + x)];
+                    t[0] = 0x8F; t[1] = 0xD8; t[2] = 0xF5; t[3] = 0xFF;
+                }
+        openrac_overlay_image spec{sizeof spec, W, H, rgba.data(), OPENRAC_OVERLAY_IMAGE_SMOOTH};
+        highlight = mod.api().overlay_image_create(mod.handle(), &spec);
+        if (highlight <= 0) highlight = -1;
+        log(highlight > 0 ? "cell highlight made" : "cell highlight not made");
+        return std::max(0, highlight);
+    }
+
     // Each frame.
     void tick(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         tick_pages(mod, registry, backend);
@@ -276,7 +301,7 @@ struct Pages {
                 log(std::string("weapons screen: panel at ") + p + ", icon widget" + w + f);
             }
         }
-        s.frame = ++frames;
+        if (s.weapons && on) s.highlight = highlight_image(mod);
         std::lock_guard<std::mutex> g(lock);
         snap = s;
     }
@@ -295,36 +320,22 @@ struct Pages {
         o->text(o->context, 256.0f - tw / 2.0f, 21.0f, th, 0xFFFFFFFFu, hint);
         if (!s.page2) return;
         const bool images_ok = openrac::overlay_has_images(o);
-        // 0.16.3: the highlighted cell pulses as the game's own do; the others are a little dimmer.
-        const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(s.frame) * 0.12f);
         for (int j = 0; j < kCells; ++j) {
             if (s.image[j] <= 0) continue;
-            // 0.16.2: placed from the 0.16.1 screenshot (2560x1440: 5 px a unit across, 3.21 down).
-            // The cells' centres are 40 units apart across and 50.7 down, the first at panel
-            // (250, 207) + (-148.6, -127.7). The widget measure (0.16.1) read a stale position.
-            const float x = s.px - 148.6f + off_x + 40.0f * static_cast<float>(j % kColumns);
-            const float y = s.py - 127.7f + off_y + 50.7f * static_cast<float>(j / kColumns);
-            const float cx = x + size / 2.0f, cy = y + size / 2.0f;
-            const bool lit = j == s.cursor;
-            if (lit) {
-                // A soft glow: layers of faint warm light behind the icon, breathing.
-                for (int k = 3; k >= 1; --k) {
-                    const float r = size / 2.0f + 2.0f + 2.5f * static_cast<float>(k) * (0.7f + 0.3f * pulse);
-                    const auto a = static_cast<std::uint32_t>((22.0f + 26.0f * pulse) / static_cast<float>(k));
-                    o->rect(o->context, cx - r, cy - r, 2.0f * r, 2.0f * r, 0xFFE08200u | a);
-                }
-            }
-            if (images_ok) {
-                const float grow = lit ? 1.0f + 0.08f * pulse : 1.0f;
-                const float w = size * grow;
-                o->image(o->context, s.image[j], cx - w / 2.0f, cy - w / 2.0f, w, w, 0.0f,
-                         lit ? 0xFFFFFFFFu : 0xB8B8B8FFu);
-            }
-            // The ammo bar under the cell, where the game draws its own.
+            // The icon's centre (o->image draws centred). Placed from the 0.16.1 screenshot
+            // (2560x1440: 5 px a unit across, 3.21 down): 40 units apart across, 50.7 down.
+            const float cx = s.px - 148.6f + off_x + 40.0f * static_cast<float>(j % kColumns);
+            const float cy = s.py - 127.7f + off_y + 50.7f * static_cast<float>(j / kColumns);
+            // 0.16.4: the chosen cell's outline bright, as the game does (no glow, no pulse). The
+            // cell is about 57.6 by 46.7 units (image sizes are in units down), centred 1 across
+            // and 4 down from the icon (0.16.3 screenshot).
+            if (j == s.cursor && s.highlight > 0 && images_ok)
+                o->image(o->context, s.highlight, cx + 1.0f, cy + 4.0f, 57.6f, 46.7f, 0.0f, 0xFFFFFFFFu);
+            if (images_ok) o->image(o->context, s.image[j], cx, cy, size, size, 0.0f, 0xFFFFFFFFu);
+            // The ammo bar in the cell's bottom slot, where the game draws its own.
             if (s.max_ammo[j] > 0) {
-                const float bx = cx - 11.6f, by = cy + 20.0f, bw = 23.2f, bh = 3.5f;
+                const float bw = 29.4f, bh = 4.5f, bx = cx + 4.2f - bw / 2.0f, by = cy + 22.7f - bh / 2.0f;
                 const float f = std::min(1.0f, std::max(0.0f, static_cast<float>(s.ammo[j]) / static_cast<float>(s.max_ammo[j])));
-                o->rect(o->context, bx - 0.5f, by - 0.5f, bw + 1.0f, bh + 1.0f, 0x000000B0u);
                 if (f > 0.0f) o->rect(o->context, bx, by, bw * f, bh, 0x4FC3F7FFu);
             }
         }
