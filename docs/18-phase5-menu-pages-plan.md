@@ -137,3 +137,7 @@ Approved 18 Dec ("Build it as planned").
 4. Clear one custom slot with Square.
 5. Close the menu. Open the wheel and check that the slots and icons match, then equip each custom weapon from the wheel.
 6. Save, reload, and check the slots again.
+
+### 5c run 1 (0.21.1, 18 Dec)
+
+Cross on a custom weapon put it in the ring, one slot before the highlighted one. The game's `AddMenuItemToRing` writes entry (ed +0x7CC + 1) mod 8, not ed +0x7CC: the highlight is drawn one on from its index. 0.21.2 writes the same entry the game does. The icons and the name sit right after the 0.21.1 nudge.

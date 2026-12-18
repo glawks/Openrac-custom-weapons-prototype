@@ -504,11 +504,14 @@ struct Pages {
             // The game's AddMenuItemToRing, for a custom cell: the ring slot gets the weapon (or
             // the refusal sound), and the ring slot moves on either way.
             const auto mem = mod.memory();
-            const int slot = mem.read<std::int32_t>(menu + 0x7CC);
+            // 0.21.2: as AddMenuItemToRing does, the item goes in the ring entry after ed +0x7CC
+            // (the highlighted slot is drawn one on from its index); 0.21.1 put it one before.
+            const int ring = mem.read<std::int32_t>(menu + 0x7CC);
+            const int slot = ring >= 7 ? 0 : ring + 1;
             const orw::Result r = h ? backend.assign_quick(registry, slot, h) : orw::Result::Unknown;
             if (beep) beep(r == orw::Result::Ok ? 4 : 5);
             if (h) log("quick select editor page 2: " + registry.def(h)->id + " to slot " + std::to_string(slot) + ": " + orw::to_string(r));
-            if (slot >= 0 && slot < 8) mem.write<std::int32_t>(menu + 0x7CC, slot >= 7 ? 0 : slot + 1);
+            if (ring >= 0 && ring < 8) mem.write<std::int32_t>(menu + 0x7CC, slot);
             return;
         }
         if (!h) {
