@@ -30,3 +30,28 @@ should give their own. Test pictures from the user: `assets/weapon-pictures/blas
 3. Risks: the stock picture may show for the frames the read takes; the buffer may be reused
    between screens; `register_8bit_texture` from a mod tick must run where the game's own does
    (pause frame). The probe answers the first two.
+
+## Probe result (0.38.0, 18 Dec)
+
+- The Weapons screen's stream is **D_00259E70** (flags 0x21: index = +0x58 fixed = material, 0x20
+  packed). D_00259C78 and D_0025E2B8 stayed idle. g_map_overlay_state was not used.
+- It is UpdateMenuResourceStream (func_002DA328), double-buffered: 1/3/5 read and unpack, 6 -> 2;
+  state 2 shows buffer 0 (index +0x50), state 4 buffer 1 (+0x54); a new index is read into the
+  other buffer. Buffers 0x538000-ish, pictures 'PIF2' 256 x 256, format 0x13 (8-bit).
+
+## Built: 0.39.0
+
+- `orw_weapon_desc.menu_picture` (since 0.39.0, size-gated): a PNG, relative to the mod's own
+  folder. weapon_picture.hpp fits it into a 3:2 frame (see-through around), makes 1024 x 1024 RGB
+  (sharp) and 256 x 256 with a 256-colour median-cut palette (alpha 0..0x80) at registration (stb_image,
+  MIT/public domain, third_party/stb).
+- At registration close the framework gives the port one sharp page per picture (sharp_cells,
+  256 x 256, scale 4, keyed by the painted colours).
+- menu_pages tick_picture: on native page 2 with the cursor on a weapon with a picture, once the
+  shown buffer holds the wanted index (state 2/4), it writes the palette (CSM1 order) at +0x20 and
+  pixels at +0x420. Leaving (no picture, other cell, page 1, screen) sets that buffer's index to -1
+  so the game reads its own picture again.
+- Test weapons use assets/pictures/test-rifle.png and test-lobber.png (shipped in the package);
+  blaster-example 0.5.0 passes assets/blaster.png.
+- Risk: whether the game uploads the buffer every frame (else the painted picture shows only after
+  the next upload). The log says "picture of N painted into buffer B".

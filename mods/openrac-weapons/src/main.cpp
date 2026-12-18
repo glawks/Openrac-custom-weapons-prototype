@@ -30,6 +30,11 @@
 #include "vendor_native.hpp"
 #include "colors_probe.hpp"  // 0.32.0: read-only, remove with its hook below
 #include "picture_probe.hpp"  // 0.38.0: read-only, remove with its call in on_frame
+#include "weapon_picture.hpp"
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#include "stb/stb_image.h"
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -287,6 +292,79 @@ void apply_hide_mode() {
     g_engine->set_hide_mode(m);
     log("held weapon hide mode: " + mode);
 }
+// 0.39.0 (docs/22): each weapon's own Weapons-screen picture, made at registration.
+std::map<orw::Handle, weapon_picture::Picture> g_pictures;
+
+void load_picture(orw::Handle h, const std::string& owner, const std::string& path) {
+    namespace fs = std::filesystem;
+    fs::path p = fs::u8path(path);
+    if (p.is_relative()) {
+        const std::string plugins = g_mod->plugins_folder();
+        if (plugins.empty()) {
+            log("picture of " + std::to_string(h) + ": no plugins folder for " + path);
+            return;
+        }
+        p = fs::u8path(plugins) / fs::u8path(owner) / p;
+    }
+    std::ifstream in(p, std::ios::binary);
+    std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (bytes.empty()) {
+        log("picture " + p.string() + ": not found");
+        return;
+    }
+    int w = 0, hh = 0, n = 0;
+    unsigned char* px = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &hh, &n, 4);
+    if (px == nullptr) {
+        log("picture " + p.string() + ": not a PNG this can read");
+        return;
+    }
+    weapon_picture::Picture pic;
+    std::string why;
+    const bool ok = weapon_picture::make(px, w, hh, &pic, &why);
+    stbi_image_free(px);
+    if (!ok) {
+        log("picture " + p.string() + ": " + why);
+        return;
+    }
+    g_pictures[h] = std::move(pic);
+    log("picture of " + g_registry.def(h)->id + ": " + p.string() + " (" + std::to_string(w) + "x" + std::to_string(hh) + ")");
+}
+
+// Gives the port the sharper pictures, keyed by the colours the framework paints.
+void send_sharp_pictures() {
+    if (g_pictures.empty()) return;
+    if (!g_mod->has_sharp_cells()) {
+        log("pictures: this port has no sharper pictures (sharp_cells); the 256 by 256 ones are shown");
+        return;
+    }
+    std::vector<openrac_sharp_cell> cells;
+    cells.reserve(g_pictures.size());
+    for (auto& [h, pic] : g_pictures) {
+        openrac_sharp_cell c{};
+        c.size = sizeof c;
+        c.x = 0;
+        c.y = 0;
+        c.w = weapon_picture::kSize;
+        c.h = weapon_picture::kSize;
+        c.rgb = pic.rgb.data();
+        c.sharp = pic.sharp.data();
+        cells.push_back(c);
+    }
+    std::vector<openrac_sharp_page> pages;
+    for (auto& c : cells) {
+        openrac_sharp_page pg{};
+        pg.size = sizeof pg;
+        pg.width = weapon_picture::kSize;
+        pg.height = weapon_picture::kSize;
+        pg.scale = weapon_picture::kScale;
+        pg.cells = &c;
+        pg.count = 1;
+        pages.push_back(pg);
+    }
+    const bool ok = g_mod->sharp_cells(pages.data(), static_cast<int>(std::min<std::size_t>(pages.size(), 64)));
+    log(std::string("pictures: ") + std::to_string(pages.size()) + " sharper pictures " + (ok ? "given to the port" : "refused by the port"));
+}
+
 
 void register_test_weapons() {
     using r2::ProxyBackend;
@@ -329,6 +407,9 @@ void register_test_weapons() {
         const orw::Result r = g_registry.register_weapon(kModId, *def, out);
         log("register " + def->id + ": " + orw::to_string(r));
     }
+    // 0.39.0: the test weapons' pictures (the mod's assets/pictures).
+    if (g_weapon_a != orw::kNoWeapon) load_picture(g_weapon_a, kModId, "assets/pictures/test-rifle.png");
+    if (g_weapon_b != orw::kNoWeapon) load_picture(g_weapon_b, kModId, "assets/pictures/test-lobber.png");
 }
 
 // Saves the registry into the mod's save sidecar when anything in it changed.
@@ -764,6 +845,8 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     if (r != orw::Result::Ok) return to_orw(r);
     if (g_clients.size() < h) g_clients.resize(h);
     g_clients[h - 1] = Client{trigger, user};
+    if (d->size >= offsetof(orw_weapon_desc, menu_picture) + sizeof d->menu_picture && d->menu_picture && *d->menu_picture)
+        load_picture(h, d->owner, d->menu_picture);
     if (g_weapon_c == orw::kNoWeapon) g_weapon_c = h;
     if (out) *out = h;
     return ORW_OK;
@@ -1077,6 +1160,7 @@ void on_tick() {
     if (!g_registry.closed()) {
         g_registry.close();
         log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
+        send_sharp_pictures();
         // 0.22.0: the catalog, read back through the service's own calls (a check for testers).
         for (uint32_t h = 1; h <= svc_count(); ++h) {
             orw_catalog_entry e{};
@@ -1250,6 +1334,10 @@ void load(openrac::Mod& mod) {
         g_pages = std::make_unique<menu_pages::Pages>();
         // 0.34.0 probe: row 33's +0x00 (exists) set while the editor shows page 2, put back after.
         g_pages->set_item_ammo = [](int id, std::int32_t a) { if (g_backend) g_backend->set_item_ammo(id, a); };
+        g_pages->picture_of = [](orw::Handle h) -> const weapon_picture::Picture* {
+            const auto it = g_pictures.find(h);
+            return it == g_pictures.end() ? nullptr : &it->second;
+        };
         g_pages->slot_text = [](int slot, const std::string& t) { return s_vendor.slot_text(*g_mod, slot, t); };
         g_pages->probe_exists = [](bool mark) {
             static std::uint32_t saved = 0;

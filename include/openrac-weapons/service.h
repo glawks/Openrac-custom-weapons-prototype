@@ -108,6 +108,13 @@ typedef struct orw_weapon_desc {
     float menu_model_scale;       /* 0 means 1; used only when the look's stock mesh can't be measured */
     float menu_model_offset[3];
     float menu_model_rotation[3]; /* degrees, x then y then z */
+
+    /* Since openrac-weapons 0.39.0 (read only when `size` reaches it): its picture on the Weapons
+     * screen (optional), a PNG; a relative path is under the registering mod's own folder
+     * (<plugins folder>/<owner>/, e.g. "assets/my-gun.png"). Any size: it is fitted, kept in
+     * shape, into the picture's 3:2 frame (the rest see-through), drawn at the game's 256 by 256
+     * and given to the port at 1024 by 1024 so it shows sharp. Without it, the look's picture. */
+    const char* menu_picture;
 } orw_weapon_desc;
 
 /* What the trigger callback is told each tick the weapon is in hand. */

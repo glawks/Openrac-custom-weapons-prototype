@@ -19,6 +19,7 @@
 // ring pages later.
 // Facts from the 5a probe (18 Dec); the approach is RACRL's grid.h, written anew (no code copied).
 #pragma once
+#include "weapon_picture.hpp"
 #include <openrac/mod.hpp>
 
 #include "core/registry.hpp"
@@ -220,6 +221,57 @@ struct Pages {
     std::int32_t stand_in_ammo = 0;
     bool stand_in_raised = false;
     std::function<void(int, std::int32_t)> set_item_ammo;
+    // 0.39.0 (docs/22): each weapon's own picture (null: none). Set by main.cpp.
+    std::function<const weapon_picture::Picture*(orw::Handle)> picture_of;
+    int painted_slot = -1;                  // the stream buffer holding our picture (0 or 1)
+    std::uint32_t painted_buffer = 0;
+    orw::Handle painted = orw::kNoWeapon;
+    static constexpr std::uint32_t kPictureStream = 0x00259E70u;  // the Weapons screen's
+    // The stream's buffer we painted gets index -1, so the game reads its own picture again.
+    void unpaint(openrac::Mod& mod, const char* why) {
+        if (painted_slot < 0) return;
+        const auto mem = mod.memory();
+        const std::uint32_t s = mod.relocate(kPictureStream);
+        if (valid(s) && mem.read<std::uint32_t>(s + 0x48 + 4 * static_cast<std::uint32_t>(painted_slot)) == painted_buffer)
+            mem.write<std::int32_t>(s + 0x50 + 4 * static_cast<std::uint32_t>(painted_slot), -1);
+        log(std::string("weapons page 2: picture given back (") + why + ")");
+        painted_slot = -1;
+        painted_buffer = 0;
+        painted = orw::kNoWeapon;
+    }
+    void tick_picture(openrac::Mod& mod) {
+        const orw::Handle h = (on && shown_on == kWeapons && last_cursor >= 0 && last_cursor < kCells) ? cell[last_cursor] : orw::kNoWeapon;
+        const weapon_picture::Picture* pic = (h != orw::kNoWeapon && picture_of) ? picture_of(h) : nullptr;
+        if (pic == nullptr) {
+            unpaint(mod, h == orw::kNoWeapon ? "no custom weapon" : "no picture");
+            return;
+        }
+        const auto mem = mod.memory();
+        const std::uint32_t s = mod.relocate(kPictureStream);
+        if (!valid(s)) return;
+        const std::int32_t state = mem.read<std::int32_t>(s + 0x44);
+        if (state != 2 && state != 4) return;  // reading or idle: wait
+        const int slot = state == 2 ? 0 : 1;
+        const std::uint32_t buf = mem.read<std::uint32_t>(s + 0x48 + 4 * static_cast<std::uint32_t>(slot));
+        const std::int32_t loaded = mem.read<std::int32_t>(s + 0x50 + 4 * static_cast<std::uint32_t>(slot));
+        const std::int32_t wanted = mem.read<std::int32_t>(s + 0x58);
+        if (!valid(buf) || loaded != wanted || loaded < 0) return;
+        if (painted_slot == slot && painted_buffer == buf && painted == h) return;
+        if (mem.read<std::int32_t>(buf + 8) != weapon_picture::kSize || mem.read<std::int32_t>(buf + 0xC) != weapon_picture::kSize) {
+            if (painted != h) log("weapons page 2: the game's picture is not 256 by 256; left as it is");
+            painted = h;
+            return;
+        }
+        if (painted_slot >= 0 && painted_slot != slot) unpaint(mod, "the game showed its other buffer");
+        for (int i = 0; i < 256; ++i)
+            mem.write<std::uint32_t>(buf + 0x20 + 4 * static_cast<std::uint32_t>(weapon_picture::csm1(i)), pic->palette[static_cast<std::size_t>(i)]);
+        for (std::size_t i = 0; i < pic->pixels.size(); ++i) mem.write<std::uint8_t>(buf + 0x420 + static_cast<std::uint32_t>(i), pic->pixels[i]);
+        painted_slot = slot;
+        painted_buffer = buf;
+        painted = h;
+        log("weapons page 2: picture of " + std::to_string(h) + " painted into buffer " + std::to_string(slot) +
+            " (in place of picture " + std::to_string(loaded) + ")");
+    }
     // Port text slot writer (vendor_native's), for row 33's name on page 2. Set by main.cpp.
     std::function<std::int32_t(int, const std::string&)> slot_text;
     void unswap(openrac::Mod& mod) {
@@ -524,6 +576,7 @@ struct Pages {
     void tick(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         unswap(mod);
         tick_pages(mod, registry, backend);
+        tick_picture(mod);
         // 0.36.0 (step 2): the game writes the cursor cell's ammo from ammo[33] and row 33's
         // +0x88/+0x8E, so they are the cursor weapon's before its next update.
         if (native_live && on && shown_on == kWeapons && last_cursor >= 0 && last_cursor < kCells &&

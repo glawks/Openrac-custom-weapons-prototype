@@ -124,6 +124,10 @@ Set `price` (bolts) and the weapon appears in the vendor's own list as a native 
 
 The vendor's preview shows the weapon's own model. It uses `menu_model_game`/`menu_model_source` (a .glb in an installed game's prepared data, with `menu_model_scale`, `_offset`, `_rotation`), else `model_game`/`model_source`, else the look's model. A weapon that draws its own hand model (as the Blaster example does) passes only the `menu_model_*` fields. The framework sizes and places the preview itself: it scales the mesh to the size of the look weapon's own stock mesh (box diagonal) and raises or lowers it along the spin axis so its middle is as high as the stock weapon's would be. `menu_model_scale` is only a fallback for when the stock mesh cannot be found; authors give the turn (`menu_model_rotation`) so the model stands upright. The setting `vendor_model_scale` scales it for tuning.
 
+## 8. Its picture on the Weapons screen
+
+Set `menu_picture` (since 0.39.0) to a PNG in your mod's folder, for example `"assets/my-gun.png"` with `"assets": "assets"` in your manifest so the packager ships it. Any size works: the framework fits it into the picture's 3:2 frame (kept in shape, the rest see-through), paints a 256-colour 256 by 256 copy into the game's own picture while your weapon is under the cursor, and gives the port a 1024 by 1024 copy so it is drawn sharp. A picture already drawn at 3:2 with its own background (like the game's blue blueprints) fills the frame.
+
 ## Service stability
 
 Version 1 was laid out afresh in openrac-weapons 0.37.0, before any mod was published; a mod built against an older `service.h` must be rebuilt (its weapons are refused with "a short or empty description"). From 0.37.0 on, calls and fields already in `service.h` keep their meaning, type and place. New ones are only added at the end of a table or struct, marked with the version that added them, and never in the old struct's tail padding; check `size` before using them. A change that can't be made that way becomes version 2, offered beside version 1. The framework itself is still 0.x and changes inside freely.
