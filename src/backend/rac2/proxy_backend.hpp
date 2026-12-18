@@ -30,6 +30,10 @@ public:
     static constexpr int kStepTimeoutTicks = 90;
     // Ticks after a level starts before the weapon that was in hand is put back.
     static constexpr int kRestoreDelayTicks = 30;
+    // 0.18.0: a weapon put back after a level start (or a load) is tried again this often, so a
+    // long intro cutscene no longer loses it.
+    static constexpr int kRestoreRetryTicks = 60;
+    static constexpr int kRestoreTries = 10;
 
     // `enabled`: whether this disc's proxy id is verified (false on discs not probed yet: the
     // backend then does nothing and ready() is false).
@@ -188,6 +192,9 @@ private:
     int m_level = -100;
     int m_restore_in = 0;            // ticks until a weapon is put back after a level start
     Handle m_restore = kNoWeapon;
+    Handle m_restoring = kNoWeapon;  // the restore under way (tried again if the switch fails)
+    int m_restore_tries = 0;
+    bool m_settled = true;           // the player is in control (sync_quick_select's settled)
     int m_last_hand = -1;
     std::uint32_t m_bound_look = 0;  // the presentation the row was made from
     int m_bound_row = -1;

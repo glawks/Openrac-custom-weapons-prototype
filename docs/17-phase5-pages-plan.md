@@ -198,3 +198,15 @@ the framework's copy (...)`, `no data with the save and no copy for it (...)`.
 
 Test: load a save with custom weapons (log: copied), quit without saving, restart, load the same
 save: the weapons, XP and quick select slots are back (log: restored).
+
+### 0.18.0 (18 Dec): the weapon in hand comes back after a load
+
+The weapon in hand is already saved (the registry's active weapon) and put back after a level start,
+but only once: after a fixed 30 ticks, and lost if the level's intro cutscene was still running
+(the request or the switch failed). Now the put-back waits until the player is in control
+(play_status PLAYING), and if the request or the switch fails it is tried again every 60 ticks, up
+to 10 times. Log: `put <id> back in hand after the level start (hand N): ok`, or on a failed switch
+`will try <id> again (N tries left)`.
+
+Test: hold a custom weapon, save, restart, load (also on a planet with an intro cutscene): the
+weapon is back in hand once you have control.

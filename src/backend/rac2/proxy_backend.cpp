@@ -171,6 +171,12 @@ void ProxyBackend::fail(Registry& registry, const char* why) {
     logf("switch to %s FAILED: %s (hand %d, held class %d)",
          m_want != kNoWeapon ? registry.def(m_want)->id.c_str() : "none", why, m_engine.hand(),
          m_engine.held_class());
+    if (m_restoring != kNoWeapon && m_restoring == m_want && m_restore_tries > 0) {
+        m_restore = m_restoring;
+        m_restore_in = kRestoreRetryTicks;
+        logf("will try %s again (%d tries left)", registry.def(m_restore)->id.c_str(), m_restore_tries);
+    }
+    m_restoring = kNoWeapon;
     m_phase = Phase::Idle;
     m_want = kNoWeapon;
     registry.set_active(kNoWeapon);
@@ -214,6 +220,7 @@ void ProxyBackend::tick(Registry& registry) {
         // one to put back.
         if (registry.active() != kNoWeapon) m_restore = registry.active();
         m_restore_in = kRestoreDelayTicks;
+        m_restore_tries = kRestoreTries;
         registry.set_active(kNoWeapon);
         m_shots.clear();  // the level's mobys are gone
         if (m_bound != kNoWeapon) prepare_row(registry, m_bound);
@@ -241,15 +248,24 @@ void ProxyBackend::tick(Registry& registry) {
     // game has put either the wrench in hand (it swaps an inactive item for it) or, after a
     // flight, the proxy itself. Anything else (the ship's own weapon, an empty hand in a cutscene)
     // waits, through the next level change if need be.
+    // 0.18.0: only once the player is in control (an intro cutscene can outlast the delay), and
+    // tried again if the request or the switch fails.
     if (m_restore != kNoWeapon && m_phase == Phase::Idle) {
         if (m_restore_in > 0) {
             --m_restore_in;
-        } else if (hand == kProxyId || hand == kWrenchId) {
+        } else if (m_settled && (hand == kProxyId || hand == kWrenchId)) {
             const Handle h = m_restore;
             m_restore = kNoWeapon;
+            --m_restore_tries;
             const Result r = request_hand(registry, h);
             logf("put %s back in hand after the level start (hand %d): %s", registry.def(h)->id.c_str(), hand,
                  to_string(r));
+            if (r == Result::Ok) {
+                m_restoring = h;
+            } else if (m_restore_tries > 0) {
+                m_restore = h;
+                m_restore_in = kRestoreRetryTicks;
+            }
         }
     }
 
@@ -267,6 +283,7 @@ void ProxyBackend::tick(Registry& registry) {
     case Phase::Equip:
         if (hand == kProxyId) {
             m_phase = Phase::Idle;
+            m_restoring = kNoWeapon;
             const Result r = registry.set_active(m_want);
             logf("%s in hand (held class %d, row class %u, ammo %d): %s", registry.def(m_want)->id.c_str(),
                  m_engine.held_class(), m_engine.row_u32(kProxyId, record::kClass), m_engine.ammo(kProxyId),
@@ -415,6 +432,7 @@ void ProxyBackend::reset() {
     m_bound_row = -1;
     m_want = kNoWeapon;
     m_restore = kNoWeapon;
+    m_restoring = kNoWeapon;
     m_phase = Phase::Idle;
     m_level = -100;
     m_shots.clear();
@@ -746,6 +764,7 @@ void ProxyBackend::show_icons(const Registry& registry) {
 }
 
 void ProxyBackend::sync_quick_select(Registry& registry, bool settled) {
+    m_settled = settled;
     if (!m_enabled || m_in_save) return;
     if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
     // 0.11.4: outside play (menus, a load, a level change) the game empties and refills the slots
