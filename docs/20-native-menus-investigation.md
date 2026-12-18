@@ -237,3 +237,12 @@ send the `colors probe [weapons]` lines, then turn the setting off.
 
 Expected: one call per custom cell, each `id 33` with its own `icon(dx,dy)` (53.5 across,
 47 down).
+
+### Probe 2 results (0.33.1, 18 Dec): PASS
+
+With page 2 cells as 33 (test-a bound, test-b in the next cell):
+`id 33 icon(-216,-148)=60004 meter(-215,-115) max 280; id 33 icon(-162.5,-148)=60004 meter(-162,-115) max 280`.
+One call per custom cell, each at its own place (cells 0 and 1, 53.5 apart). Both hold row 33's
+icon (60004, test-a's look) and XP max (280, row 30's): the values the hook must replace for
+test-b's cell. Weapons grid: confirmed workable with the existing hook. Remaining unknown: the
+editor grid with row 33 marked as existing.
