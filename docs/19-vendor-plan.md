@@ -236,3 +236,5 @@ User's questions, answered:
    - Pivot fix (0.29.0) and the stock mesh measurement (0.30.0) are kept.
 
 Log: `vendor: euler_rotation_basis found`, `vendor: up in model space: as drawn ... ; item 42's own ...`, `vendor: stock mesh ... size ...`, and the preview line's `lift`, `own size`, `fitted scale`. Not found: height = pivot, scale = the weapon's own.
+
+Run 14 (0.31.0): PASS. The Blaster sits centred and sized like the stock weapon, clear of the Cost line, and spins on the spot.
