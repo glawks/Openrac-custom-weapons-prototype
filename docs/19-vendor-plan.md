@@ -113,3 +113,7 @@ Buying needs more bolts than the save has; not tested yet.
 ### Run 2 (0.26.0, 18 Dec): buying works
 
 With bolts added, both Test Rifle (5,000) and Test Lobber (15,000) were bought. Log: `vendor: bought openrac-weapons/test-a: ok`, bolts 90,000 to 85,000, the entry left the list (Test Lobber moved up to index 8), then `vendor: bought openrac-weapons/test-b: ok`. After each purchase the game calls `Item_Equip(33)`, so the bought weapon goes into hand as with a stock purchase. The purchase path through `Item_Give(33)` is confirmed. Still to check on 0.26.1: each entry's own icon and the description bar.
+
+### Run 3 (0.26.1, 18 Dec): PASS
+
+Test Rifle shows its own icon in the carousel, the description bar scrolls its text ("Phase 4 test: Lancer look, fast s…"), with the name, the Lancer model and the 5,000 price. Native vendor entries for custom weapons are complete on NTSC-U. Next (needs approval): ammo for owned custom weapons.
