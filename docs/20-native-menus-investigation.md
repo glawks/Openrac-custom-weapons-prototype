@@ -246,3 +246,16 @@ One call per custom cell, each at its own place (cells 0 and 1, 53.5 apart). Bot
 icon (60004, test-a's look) and XP max (280, row 30's): the values the hook must replace for
 test-b's cell. Weapons grid: confirmed workable with the existing hook. Remaining unknown: the
 editor grid with row 33 marked as existing.
+
+### Probe 3: 0.34.0 (editor grid)
+
+The same setting now also writes page 2 as 33 in the Quick Select editor, and while the editor
+shows page 2 it sets row 33 +0x00 (exists) to 1, putting the old value back when page 2 closes
+(L2, leaving the screen). Log: `colors probe: row 33 exists set (was 0)` / `put back to 0`.
+
+Test: setting on, a custom weapon bound, open the Quick Select editor, R2 to page 2, move over
+the custom cells, L2 back, leave the pause menu, play a moment (the held weapon and the wheel
+should be as before), send the `colors probe` lines, setting off.
+
+Expected: `colors probe [editor (+0x81C 0)]` with one `id 33` call per custom cell from the grid
+(caller differs from the ring's 8 calls), each with its own `icon(dx,dy)`.

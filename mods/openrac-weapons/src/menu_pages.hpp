@@ -170,6 +170,10 @@ struct Pages {
     void restore(openrac::Mod& mod, const char* why) {
         if (!on) return;
         on = false;
+        if (exists_marked) {
+            exists_marked = false;
+            if (probe_exists) probe_exists(false);
+        }
         shown_on = kNone;
         if (valid(grid)) {
             const auto mem = mod.memory();
@@ -182,6 +186,11 @@ struct Pages {
     // page 2's weapon cells hold id 33 instead of 0, so the game draws them (row 33's look, under
     // the overlay) and calls Item_Colors for each; colors_probe.hpp logs where. Remove with it.
     bool probe_cells33 = false;
+    // 0.34.0 probe: in the editor the grid (DrawItemGrid) calls Item_Colors only for a row that
+    // exists (+0x00), so with the probe on, row 33 is marked existing while the editor shows page 2
+    // and put back when page 2 closes. Set by main.cpp (true: mark, false: put back).
+    std::function<void(bool)> probe_exists;
+    bool exists_marked = false;
     bool show(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend, Screen screen) {
         const auto mem = mod.memory();
         // Only over the stock grid as the probe saw it.
@@ -206,12 +215,17 @@ struct Pages {
             const orw::Handle h = j < static_cast<int>(list.size()) ? list[j] : orw::kNoWeapon;
             cell[j] = h;
             mem.write<std::uint32_t>(at, 0u);
-            const bool probe33 = probe_cells33 && screen == kWeapons && h != orw::kNoWeapon;
+            const bool probe33 = probe_cells33 && h != orw::kNoWeapon;
             mem.write<std::uint16_t>(at + 6, probe33 ? 33 : 0);  // 0: drawn empty, the overlay draws the weapon
             if (h) names += (names.empty() ? "" : ", ") + registry.def(h)->id;
         }
         on = true;
-        log("weapons page 2: " + names + (probe_cells33 && screen == kWeapons ? " (probe: cells hold 33)" : ""));
+        if (probe_cells33 && screen == kEditor && probe_exists) {
+            probe_exists(true);
+            exists_marked = true;
+        }
+        log("weapons page 2: " + names +
+            (probe_cells33 ? std::string(" (probe: cells hold 33") + (exists_marked ? ", row 33 marked existing)" : ")") : ""));
         return true;
     }
 

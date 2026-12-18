@@ -1246,6 +1246,18 @@ void load(openrac::Mod& mod) {
     g_mod = &mod;
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
+        // 0.34.0 probe: row 33's +0x00 (exists) set while the editor shows page 2, put back after.
+        g_pages->probe_exists = [](bool mark) {
+            static std::uint32_t saved = 0;
+            if (!g_backend || !g_backend->ready()) return;
+            if (mark) {
+                saved = g_backend->proxy_row_u32(0x00);
+                g_backend->set_proxy_row_u32(0x00, 1);
+            } else {
+                g_backend->set_proxy_row_u32(0x00, saved);
+            }
+            log(std::string("colors probe: row 33 exists ") + (mark ? "set (was " + std::to_string(saved) + ")" : "put back to " + std::to_string(saved)));
+        };
         g_pages->log = [](const std::string& l) { log(l); };
         g_pages->beep = [](int sound) { play_menu_sound(sound); };
     }
