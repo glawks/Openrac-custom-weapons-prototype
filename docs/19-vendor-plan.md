@@ -208,3 +208,7 @@ The log showed item 42's "pose" as place (0, 0.008, 0), size 0.008 and item 33's
 ### Run 11 (0.29.2): poses read right; higher but tilted. 0.29.3
 
 Log: item 42's pose place (-10, 0.2, 2.4) size 2.4; item 33's own place (-10, -0.1, 2.5) size 3.6. So item 33 does have a usable pose; the gun covered the text mostly because of item 33's bigger size (3.6 against the Gravity Bomb's 2.4). Copying the whole look pose also brought the Gravity Bomb's first turn, which is posed for its own model and tilted ours. 0.29.3 copies only the look's place and size; the turn stays item 33's (the one the Blaster's menu_model_rotation was tuned against).
+
+### Run 12 (0.29.3 + Blaster 0.3.2, 18 Dec): PASS
+
+The Blaster's preview is upright, spins on the spot and sits clear of the Cost line, at the Gravity Bomb's place and size. Vendor step 3 (own model in the preview) is done on NTSC-U. Offered next: automatic size (fit the mesh to the borrowed class's bounding sphere) so authors only give a turn.
