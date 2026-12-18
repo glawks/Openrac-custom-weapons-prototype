@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <string>
 
@@ -148,8 +149,45 @@ struct Vendor {
         return true;
     }
 
+    // 0.29.1: the preview's pose. BindVendorPreviewModel (L00_0037A2E8) takes the preview's place
+    // (camera space), size (w) and first turn from g_preview_pose_table[entry item] (level data
+    // L00_0028D900, 64 bytes an item: rotation, position, then the upgraded version's two, picked
+    // by the item row's +0x04). Our entries are item 33, which has no pose of its own, so while one
+    // is under the cursor row 33 holds the look's own pose (both halves the look's first), as a
+    // stock entry of that weapon would get. Put back when the cursor leaves.
+    static constexpr std::uint32_t kPoseTable = 0x0028D900u;
+    orw::Handle posed = orw::kNoWeapon;
+    std::array<std::uint32_t, 16> pose_saved{};
+    void pose(openrac::Mod& mod, const orw::Registry& registry, orw::Handle want) {
+        if (want == posed) return;
+        const auto mem = mod.memory();
+        const std::uint32_t table = mod.relocate(kPoseTable);
+        if (!valid(table)) return;
+        const std::uint32_t row33 = table + 64u * static_cast<std::uint32_t>(kProxy);
+        if (posed != orw::kNoWeapon)
+            for (std::uint32_t i = 0; i < 16; ++i) mem.write<std::uint32_t>(row33 + 4 * i, pose_saved[i]);
+        posed = want;
+        if (want == orw::kNoWeapon) return;
+        for (std::uint32_t i = 0; i < 16; ++i) pose_saved[i] = mem.read<std::uint32_t>(row33 + 4 * i);
+        const int item = orw::rac2::ProxyBackend::look_item(registry.presentation(want));
+        const std::uint32_t from = table + 64u * static_cast<std::uint32_t>(item);
+        for (std::uint32_t half = 0; half < 2; ++half)
+            for (std::uint32_t i = 0; i < 8; ++i) mem.write<std::uint32_t>(row33 + 32 * half + 4 * i, mem.read<std::uint32_t>(from + 4 * i));
+        log("vendor: preview pose of item " + std::to_string(item) + " for " + registry.def(want)->id + " (place " +
+            std::to_string(mem.read<float>(from + 16)) + " " + std::to_string(mem.read<float>(from + 20)) + " " +
+            std::to_string(mem.read<float>(from + 24)) + ", size " + std::to_string(mem.read<float>(from + 28)) +
+            "; item 33's own: place " + std::to_string(as_float(pose_saved[4])) + " " + std::to_string(as_float(pose_saved[5])) +
+            " " + std::to_string(as_float(pose_saved[6])) + ", size " + std::to_string(as_float(pose_saved[7])) + ")");
+    }
+    static float as_float(std::uint32_t u) {
+        float f;
+        std::memcpy(&f, &u, 4);
+        return f;
+    }
+
     void preview(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
         orw::Handle want = weapon_at_cursor(mod);
+        pose(mod, registry, want);
         if (want != orw::kNoWeapon && registry.def(want)->menu_model.empty()) want = orw::kNoWeapon;
         float pv[3] = {0.0f, 0.0f, 0.0f};
         if (want != orw::kNoWeapon && !pivot(mod, pv)) return;  // the preview model is not bound yet
