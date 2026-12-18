@@ -120,6 +120,9 @@ struct Vendor {
     int preview_class = -1;       // the class whose menu pictures we draw with our model, -1 none
     orw::Handle preview_for = orw::kNoWeapon;
     float preview_tune = 1.0f;    // setting vendor_model_scale
+    // 0.30.0: the middle of a stock class's own mesh (its .glb as the port draws it), in model
+    // space; false when not found. Set by main.cpp.
+    std::function<bool(int cls, float out[3])> native_centre;
     float preview_turn[3] = {0.0f, 0.0f, 0.0f};  // 0.28.1: settings vendor_model_turn_x/y/z (degrees)
     // 0.29.0: the point the vendor holds still while it spins the preview (see pivot()).
     float applied_tune[7] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
@@ -196,6 +199,18 @@ struct Vendor {
         if (want != orw::kNoWeapon && registry.def(want)->menu_model.empty()) want = orw::kNoWeapon;
         float pv[3] = {0.0f, 0.0f, 0.0f};
         if (want != orw::kNoWeapon && !pivot(mod, pv)) return;  // the preview model is not bound yet
+        // 0.30.0: the height, separately from the pivot. The game holds the borrowed class's sphere
+        // centre still (x, y and z); a stock weapon's mesh is drawn about its own middle, which
+        // need not be that centre. Ours keeps the pivot across (so it does not orbit) and takes
+        // the stock mesh's middle for its height (model z, the spin axis, along which a shift
+        // cannot make it orbit), so it sits as high as the stock model of its look would.
+        float native[3] = {0.0f, 0.0f, 0.0f};
+        bool have_native = false;
+        if (want != orw::kNoWeapon && native_centre) {
+            const int cls = backend.look_class(registry, want);
+            have_native = cls > 0 && native_centre(cls, native);
+            if (have_native) pv[2] = native[2];
+        }
         const float tune[7] = {preview_tune, preview_turn[0], preview_turn[1], preview_turn[2], pv[0], pv[1], pv[2]};
         const bool retune = !std::equal(tune, tune + 7, applied_tune);
         if (want == preview_for && !(retune && want != orw::kNoWeapon)) return;
@@ -227,7 +242,10 @@ struct Vendor {
         const int r = mod.moby_model_class(cls, OPENRAC_MODEL_MENU, model, matrix);
         if (r == OPENRAC_HOOK_OK) preview_class = cls;
         log("vendor: preview of " + d->id + " drawn with " + d->menu_model + " on class " + std::to_string(cls) +
-            " (pivot " + std::to_string(pv[0]) + " " + std::to_string(pv[1]) + " " + std::to_string(pv[2]) +
+            " (place " + std::to_string(pv[0]) + " " + std::to_string(pv[1]) + " " + std::to_string(pv[2]) +
+            (have_native ? ", stock mesh middle " + std::to_string(native[0]) + " " + std::to_string(native[1]) + " " +
+                               std::to_string(native[2])
+                         : std::string(", stock mesh not found (height = pivot)")) +
             ", centre " + std::to_string(d->menu_model_centre[0]) + " " + std::to_string(d->menu_model_centre[1]) + " " +
             std::to_string(d->menu_model_centre[2]) + ", scale " + std::to_string(m.model_scale) + ", turn " + std::to_string(m.model_rotation[0]) + " " +
             std::to_string(m.model_rotation[1]) + " " + std::to_string(m.model_rotation[2]) + ", offset " +

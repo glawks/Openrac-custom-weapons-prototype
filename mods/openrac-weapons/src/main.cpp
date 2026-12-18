@@ -30,6 +30,7 @@
 #include "vendor_native.hpp"
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -1278,6 +1279,36 @@ void load(openrac::Mod& mod) {
         g_vendor_on = g_mod->setting<bool>("vendor_shop");
         g_vendor_hooked = true;
         s_vendor.log = [](const std::string& l) { log(l); };
+        // 0.30.0: a stock class's mesh middle, from the port's own .glb of it
+        // (rac2 data: port/<version>/level_NN/mobys/moby_<class>.glb), found once per class.
+        s_vendor.native_centre = [](int cls, float out[3]) {
+            static std::map<int, std::array<float, 4>> cache;  // [3] = 1 when found
+            auto it = cache.find(cls);
+            if (it == cache.end()) {
+                std::array<float, 4> got{0, 0, 0, 0};
+                std::string data;
+                std::error_code ec;
+                if (g_mod->game_data_dir("rac2", data) > 0) {
+                    const fs::path port = fs::u8path(data) / "port" / g_disc->version;
+                    const std::string name = "moby_" + std::to_string(cls) + ".glb";
+                    for (const auto& level : fs::directory_iterator(port, ec)) {
+                        const fs::path glb = level.path() / "mobys" / name;
+                        if (!fs::exists(glb, ec)) continue;
+                        float c[3];
+                        if (glb_centre(read_file(glb), c)) {
+                            got = {c[0], c[1], c[2], 1.0f};
+                            log("vendor: stock mesh of class " + std::to_string(cls) + " from " + glb.u8string() +
+                                ", middle " + std::to_string(c[0]) + " " + std::to_string(c[1]) + " " + std::to_string(c[2]));
+                            break;
+                        }
+                    }
+                }
+                if (got[3] == 0.0f) log("vendor: no stock mesh found for class " + std::to_string(cls));
+                it = cache.emplace(cls, got).first;
+            }
+            for (int i = 0; i < 3; ++i) out[i] = it->second[i];
+            return it->second[3] != 0.0f;
+        };
         const auto ok = [] { return g_backend && g_backend->ready() && g_vendor_on; };
         mod.hook<h::Vendor_BuildList>([ok](auto original, std::int32_t hide) {
             if (ok()) s_vendor.before_build(g_registry, *g_backend);

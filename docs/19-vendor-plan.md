@@ -212,3 +212,13 @@ Log: item 42's pose place (-10, 0.2, 2.4) size 2.4; item 33's own place (-10, -0
 ### Run 12 (0.29.3 + Blaster 0.3.2, 18 Dec): PASS
 
 The Blaster's preview is upright, spins on the spot and sits clear of the Cost line, at the Gravity Bomb's place and size. Vendor step 3 (own model in the preview) is done on NTSC-U. Offered next: automatic size (fit the mesh to the borrowed class's bounding sphere) so authors only give a turn.
+
+### Height, separately from the pivot: 0.30.0 (18 Dec)
+
+User: the Blaster is not centred vertically the way vanilla weapons are; compare visual centres, keep pivot and placement separate.
+
+Findings:
+- The port draws a mod model "rigid, as stored" (skinned meshes in bind pose, vertices as stored: `scene/level.cpp` `add_node`), so our .glb's POSITION bounds are its drawn bounds; the exporter writes min/max only on POSITION (`extractor/gltf.py`), so `glb_centre` is the drawn box's middle.
+- A stock preview is the class's own mesh (the port draws class 3299 from `moby_3299.glb`), drawn about the moby; the game holds the class's **sphere** centre on the pivot. Nothing says a stock mesh's middle is its sphere centre, so the stock weapon's visual middle can sit above or below the pivot. 0.29.x put our middle exactly on the pivot, so heights differ by (stock middle - sphere centre).
+
+0.30.0: the framework (now reading `rac2` data too) finds the look class's own mesh, `port/<version>/level_NN/mobys/moby_<class>.glb`, once per class, and takes its middle. Ours keeps the pivot across (x, y: no orbit) and takes the stock mesh's middle for height (model z, the spin axis: a shift along it cannot make it orbit). So it sits as high as the stock model of its look. Log: `vendor: stock mesh of class ... middle ...` and the preview line's `place` and `stock mesh middle`. Not found: height stays the pivot's.
