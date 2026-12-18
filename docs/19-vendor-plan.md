@@ -200,3 +200,7 @@ Ours: `moby_model_class` only replaces the mesh drawn. Step 3 still uses the bor
 ### Run 9 (0.29.0): spins on the spot; sits too low. 0.29.1
 
 Rotation now matches vanilla. Height: `BindVendorPreviewModel` (L00_0037A2E8) places the preview from `g_preview_pose_table[entry item]` (L00_0028D900, 64 bytes an item: rotation, position (w = size), then the upgraded version's pair, picked by the item row's +0x04). Our entries are item 33, which has no tuned pose, so the preview sat where item 33's row put it. 0.29.1 writes the look item's pose (first pair, into both halves) into row 33 while one of our weapon entries is under the cursor, and puts row 33 back when it leaves, so the preview gets the place, size and first turn a stock entry of the look weapon gets. The log prints both poses. The pose's size may differ from item 33's, so `menu_model_scale` (tuned to 4 against item 33's pose) may need tuning again.
+
+### Run 10 (0.29.1): pose read from the wrong place. 0.29.2
+
+The log showed item 42's "pose" as place (0, 0.008, 0), size 0.008 and item 33's as NaN: `g_preview_pose_table` is a level-program global (`D_L00_0028D900`), which needs `relocate_level(0, ...)`; `relocate` (executable globals) gave another address. 0.29.2 uses `relocate_level`. (0.29.1 wrote item 42's bytes over 64 bytes at that other address while our entry was shown and put them back after.)

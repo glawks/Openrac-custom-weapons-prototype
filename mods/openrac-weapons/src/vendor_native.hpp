@@ -161,7 +161,8 @@ struct Vendor {
     void pose(openrac::Mod& mod, const orw::Registry& registry, orw::Handle want) {
         if (want == posed) return;
         const auto mem = mod.memory();
-        const std::uint32_t table = mod.relocate(kPoseTable);
+        // A level-program global (D_L00_...): relocate_level, not relocate (0.29.1 read the wrong place).
+        const std::uint32_t table = mod.relocate_level(0, kPoseTable);
         if (!valid(table)) return;
         const std::uint32_t row33 = table + 64u * static_cast<std::uint32_t>(kProxy);
         if (posed != orw::kNoWeapon)
