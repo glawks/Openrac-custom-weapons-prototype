@@ -181,3 +181,7 @@ The preview shows RaC1's Blaster. At scale 1 it is tiny; `vendor_model_scale` 4 
 ### Run 7 (0.28.1, 18 Dec): upright, but it orbits
 
 Upright at size 4, turn X -45, Y -90, Z 0. Stock previews spin on the spot, ours in a wide circle: the RaC1 mesh's origin is its grip (the hand's attach point), not its middle. 0.28.2 reads the middle of the .glb's vertices (the min/max of its 3-number accessors; node transforms not applied) at registration and moves it to the moby's origin after the turn and scale. Blaster 0.3.2 bakes in scale 4 and turn (-45, -90, 0), so the tuning settings go back to 1 and 0.
+
+### Run 8 (0.28.2 + Blaster 0.3.2, 18 Dec): still orbits
+
+Upright and the right size, but it still spins in a wide circle. Log: centre found (1.18, -1.82, -0.08) in mesh units. The vendor's weapon preview is not the object-preview sequence (that one adds a turning offset, `g_preview_basis_scale_a/b`, to spin grip-origin models on the spot); the vendor loads a disc model per entry (`load_start_disc_entry_by_id(resource)`), and how it places it each frame is not traced yet. 0.28.3 adds live `vendor_model_shift_x/y/z` (game units, after the turn) to find the spin point by eye; the log prints the offset used, to be baked into the Blaster's `menu_model_offset`.

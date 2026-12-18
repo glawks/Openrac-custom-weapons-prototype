@@ -1060,6 +1060,9 @@ void on_tick() {
         s_vendor.preview_turn[0] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_x"));
         s_vendor.preview_turn[1] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_y"));
         s_vendor.preview_turn[2] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_z"));
+        s_vendor.preview_shift[0] = static_cast<float>(g_mod->setting<double>("vendor_model_shift_x"));
+        s_vendor.preview_shift[1] = static_cast<float>(g_mod->setting<double>("vendor_model_shift_y"));
+        s_vendor.preview_shift[2] = static_cast<float>(g_mod->setting<double>("vendor_model_shift_z"));
     }
     // 0.27.0: row 33 shows the ammo of a custom ammo entry under the vendor's cursor, else its own.
     if (g_vendor_hooked && g_vendor_on && g_backend && g_backend->ready()) s_vendor.update(*g_mod, g_registry, *g_backend);
