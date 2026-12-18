@@ -221,6 +221,8 @@ private:
 
     bool m_quick_on = false;
     void follow_wheel(Registry& registry);
+    void show_icons(const Registry& registry);
+    bool m_icon_logged = false;
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
     std::uint32_t m_quick_rev = 0;
     bool m_quick_restore = false;

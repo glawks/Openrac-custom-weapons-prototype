@@ -152,3 +152,14 @@ copied from EQS (step 3, later).
 - 0.11.4: the slots are only forgotten, restored or given, and the save data only set, while `play_status` is PLAYING. In menus, loads and level changes only the wheel is followed. Slots of a load not yet put back are saved as the save's own.
 - Test: give slots, save, quit the game, start it, load. Look for `save data now ... quick select ...` and `quick select slots read from the save: ...`.
 - 0.11.4 PASS (NTSC-U, 17 Dec): save, full restart, load gave `quick select slots read from the save: 3=test-a, 4=test-b, 5=blaster`, all three back and each slot switches to its own weapon. Known small issue: the Blaster that was in hand at the save did not come back in hand at level start ("the proxy never reached the hand (hand 10)"); the player starts with the wrench and the slots still work.
+
+## Step 4: per-slot icons (0.12.0, 18 Dec)
+
+Approach: the wheel draws from a picture cache that `weapon_menu_init_slots` (decomp src/game/0028BCE8-g8.c) fills from each slot's item row +0x3C. Every slot of 33 gets the proxy row's icon, which is the bound weapon's look. Each tick the framework finds the live cache the way EQS does (page list 0x1B18D4, slot count 0x1B18D0 = 8, page index 0x1A8D48 = 0; all relocated; entries 0x1C bytes, icon u32 at +0, item s32 at +0x18). For each slot whose cache item is 33 and that has a custom weapon, it writes the icon of that weapon's look row. Stock slots are never written. NTSC-U v1.01 only for now.
+
+Risks:
+- Two weapons with the same look (test-b and the Blaster both use the Gravity Bomb) still share a picture. Custom pictures would need a new icon id or texture, which the SDK does not offer for the wheel. A later step could let a weapon name an `icon_item` to borrow any game icon.
+- EQS checks the cache icons against each native item's row before it projects its extra pages. With a changed icon on a 33 slot, EQS may log "HUD cache mismatch" and skip its extra page. The framework does not depend on or change EQS. If this happens, a setting can turn the icons off.
+- If the game redraws from the cache in the same frame that it rebuilds it, the bound weapon's icon may flash for one frame.
+
+Test: give the three weapons slots and open the wheel. Slot 3 (test-a) should show the Lancer, and slots 4 and 5 the Gravity Bomb, whatever is in hand. Look for `quick select: slot N shows the icon of ...`.

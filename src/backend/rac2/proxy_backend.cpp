@@ -673,6 +673,29 @@ void ProxyBackend::follow_wheel(Registry& registry) {
     }
 }
 
+// Phase 5 step 4: the wheel draws every slot of 33 with the proxy row's icon (the bound weapon's).
+// Give each such slot the icon of its own weapon's look row instead, in the wheel's cache, which
+// the game fills again whenever it sets the wheel up, so this runs each tick.
+void ProxyBackend::show_icons(const Registry& registry) {
+    if (!m_quick_on) return;
+    for (int i = 0; i < Engine::kQuickSlots; ++i) {
+        const Handle h = m_quick_weapon[i];
+        if (h == kNoWeapon || !registry.valid(h)) continue;
+        int item = 0;
+        std::uint32_t icon = 0;
+        if (!m_engine.quick_icon(i, &item, &icon) || item != kProxyId) continue;
+        const int row = look_row(registry.presentation(h));
+        if (row < 0) continue;
+        const std::uint32_t want = m_engine.table_u16(row, 0x3C);
+        if (want == 0 || want == 0xEA7E || want == icon) continue;
+        m_engine.set_quick_icon(i, want);
+        if (!m_icon_logged) {
+            m_icon_logged = true;
+            logf("quick select: slot %d shows the icon of %s (%u, was %u)", i, registry.def(h)->id.c_str(), want, icon);
+        }
+    }
+}
+
 void ProxyBackend::sync_quick_select(Registry& registry, bool settled) {
     if (!m_enabled || m_in_save) return;
     if (m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return;
@@ -680,6 +703,7 @@ void ProxyBackend::sync_quick_select(Registry& registry, bool settled) {
     // by itself. Only the wheel is followed then: a slot is never forgotten, restored or given.
     if (!settled) {
         follow_wheel(registry);
+        show_icons(registry);
         return;
     }
     if (m_quick_restore) {
@@ -716,6 +740,7 @@ void ProxyBackend::sync_quick_select(Registry& registry, bool settled) {
         if (h == m_bound) bound_has_slot = true;
     }
     follow_wheel(registry);
+    show_icons(registry);
     // 0.11.1: the wheel draws a slot of an item that is not owned as empty, and 33 is only owned
     // while something is bound. After a load nothing is, so the restored slots looked empty until
     // a weapon was put in hand from the menu. Bind the first slot's weapon (row only, nothing is

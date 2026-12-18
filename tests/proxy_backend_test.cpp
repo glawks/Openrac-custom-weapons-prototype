@@ -92,6 +92,13 @@ public:
     std::array<int, 8> m_quick{};
     int wheel_selection() const override { return m_wheel; }
     int m_wheel = -1;
+    bool quick_icon(int slot, int* item, std::uint32_t* icon) const override {
+        *item = m_quick[slot];
+        *icon = m_icon[slot];
+        return true;
+    }
+    void set_quick_icon(int slot, std::uint32_t icon) override { m_icon[slot] = icon; }
+    std::array<std::uint32_t, 8> m_icon{};
     std::int32_t xp(int id) const override { return m_xp[id]; }
     void set_xp(int id, std::int32_t x) override { m_xp[id] = x; }
     int equip(int id) override {
@@ -165,6 +172,7 @@ private:
         case kProxy: put32(rec::kClass, 2076); put32(rec::kDamage, 0x40400000); break;
         default: break;
         }
+        if (id != kProxy && row[rec::kExists] != 0) put16(0x3C, static_cast<std::uint16_t>(1000 + id));  // icon
     }
 
     int m_level = 0;
@@ -662,6 +670,12 @@ void test_quick_select_per_slot() {
     // From A in hand to B's slot: the backend switches itself.
     f.game.m_wheel = 3;
     CHECK(!f.backend.on_game_equip(f.reg, kProxy));
+    // Step 4: each slot of 33 shows its own weapon's look icon; stock slots are left alone.
+    f.game.m_icon = {7, 0, 7, 0, 0, 0, 0, 0};
+    f.backend.sync_quick_select(f.reg);
+    CHECK(f.game.m_icon[1] >= 1000 && f.game.m_icon[3] >= 1000);
+    CHECK(f.game.m_icon[1] != f.game.m_icon[3]);
+    CHECK(f.game.m_icon[0] == 7 && f.game.m_icon[2] == 7);
     // Step 2b: the ids go to the save data and come back into empty slots after a load.
     const auto ids = f.backend.quick_ids(f.reg);
     CHECK(ids[1] == f.reg.def(f.a)->id && ids[3] == f.reg.def(f.b)->id && ids[0].empty());

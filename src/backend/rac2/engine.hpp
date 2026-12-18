@@ -82,6 +82,13 @@ public:
     virtual void set_quick_slot(int slot, int id) { (void)slot, (void)id; }
     // The quick select slot the wheel last closed on (0..7), -1 when not known on this disc.
     virtual int wheel_selection() const { return -1; }
+    // The wheel's picture cache (D_00255170 on NTSC-U v1.01, weapon_menu_init_slots fills it from
+    // each slot's row +0x3C): slot `slot`'s item and icon. False when not known or not set up.
+    virtual bool quick_icon(int slot, int* item, std::uint32_t* icon) const {
+        (void)slot, (void)item, (void)icon;
+        return false;
+    }
+    virtual void set_quick_icon(int slot, std::uint32_t icon) { (void)slot, (void)icon; }
     // The item held before the one in hand (D_001A7A04, saved; RACRL's session.h swaps it too),
     // -1 when not known on this disc.
     virtual int last_held() const { return -1; }

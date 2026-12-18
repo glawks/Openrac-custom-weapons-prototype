@@ -82,6 +82,32 @@ public:
         if (std::string(m_disc.version) != "ntsc") return -1;
         return mem().read<std::int32_t>(0x001A7A04u);
     }
+    // EQS's live_cache (glawks/expanded-quick-select src/rac2.cpp): the page list's first page,
+    // only while the wheel is set up with 8 slots on page 0. Entries 0x1C bytes: icon u32 at +0,
+    // item s32 at +0x18. NTSC-U v1.01 addresses; level program globals, so relocated.
+    openrac::gaddr quick_cache() const {
+        if (std::string(m_disc.version) != "ntsc") return 0;
+        const openrac::gaddr count = m_mod.relocate(0x001B18D0u);
+        const openrac::gaddr index = m_mod.relocate(0x001A8D48u);
+        const openrac::gaddr pages = m_mod.relocate(0x001B18D4u);
+        if (!valid(count) || !valid(index) || !valid(pages)) return 0;
+        if (mem().read<std::int32_t>(count) != 8 || mem().read<std::int32_t>(index) != 0) return 0;
+        const openrac::gaddr list = mem().read<std::uint32_t>(pages);
+        if (!valid(list) || list % 4 != 0) return 0;
+        const openrac::gaddr cache = mem().read<std::uint32_t>(list);
+        return valid(cache) && cache % 4 == 0 ? cache : 0;
+    }
+    bool quick_icon(int slot, int* item, std::uint32_t* icon) const override {
+        const openrac::gaddr cache = quick_cache();
+        if (cache == 0 || slot < 0 || slot >= kQuickSlots) return false;
+        *icon = mem().read<std::uint32_t>(cache + 0x1C * u(slot));
+        *item = mem().read<std::int32_t>(cache + 0x1C * u(slot) + 0x18);
+        return true;
+    }
+    void set_quick_icon(int slot, std::uint32_t icon) override {
+        const openrac::gaddr cache = quick_cache();
+        if (cache != 0 && slot >= 0 && slot < kQuickSlots) mem().write<std::uint32_t>(cache + 0x1C * u(slot), icon);
+    }
     void set_last_held(int id) override {
         if (std::string(m_disc.version) == "ntsc") mem().write<std::int32_t>(0x001A7A04u, id);
     }
