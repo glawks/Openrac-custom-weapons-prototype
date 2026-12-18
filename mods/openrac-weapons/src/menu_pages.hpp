@@ -178,7 +178,11 @@ struct Pages {
         log(std::string("weapons page 1 back (") + why + ")");
     }
 
-    bool show(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend) {
+    // 0.33.0 probe (setting colors_probe_cells33, off by default): on the Weapons screen only,
+    // page 2's weapon cells hold id 33 instead of 0, so the game draws them (row 33's look, under
+    // the overlay) and calls Item_Colors for each; colors_probe.hpp logs where. Remove with it.
+    bool probe_cells33 = false;
+    bool show(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend, Screen screen) {
         const auto mem = mod.memory();
         // Only over the stock grid as the probe saw it.
         for (int j = 0; j < kCells; ++j)
@@ -202,11 +206,12 @@ struct Pages {
             const orw::Handle h = j < static_cast<int>(list.size()) ? list[j] : orw::kNoWeapon;
             cell[j] = h;
             mem.write<std::uint32_t>(at, 0u);
-            mem.write<std::uint16_t>(at + 6, 0);  // drawn empty: the overlay draws the weapon
+            const bool probe33 = probe_cells33 && screen == kWeapons && h != orw::kNoWeapon;
+            mem.write<std::uint16_t>(at + 6, probe33 ? 33 : 0);  // 0: drawn empty, the overlay draws the weapon
             if (h) names += (names.empty() ? "" : ", ") + registry.def(h)->id;
         }
         on = true;
-        log("weapons page 2: " + names);
+        log("weapons page 2: " + names + (probe_cells33 && screen == kWeapons ? " (probe: cells hold 33)" : ""));
         return true;
     }
 
@@ -489,7 +494,7 @@ struct Pages {
         const int index = cursor_cell(mod, screen, menu);
         if (!on && (p & kR2) && index >= 0) {
             grid = g;
-            if (show(mod, registry, backend)) shown_on = screen;
+            if (show(mod, registry, backend, screen)) shown_on = screen;
         } else if (on && (p & kL2) && index >= 0) {
             restore(mod, "L2");
         }

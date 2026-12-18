@@ -223,3 +223,17 @@ Conclusion of the probe: ring and wheel can tell repeated 33 slots apart now. Bo
 every call its own cell place, but they only call for 33 once the page-2 cells hold 33 (Weapons)
 and row 33 is marked as existing while the editor is open (editor grid). Those two preconditions
 are the remaining tests.
+
+### Probe 2: 0.33.0 (setting `colors_probe_cells33`, off by default)
+
+With it on, page 2 of the **Weapons screen only** writes its weapon cells as id 33 instead of 0
+(empty cells stay 0; the editor is untouched). The game then draws those cells itself (row 33's
+look, the bound weapon's icon, under the overlay's icons: expect it to look doubled) and should
+call `Item_Colors` for each. Cross on them is still kept from the game by the page code. Needs a
+custom weapon bound (owned[33] = 1), or the game skips 33 cells as unowned.
+
+Test: turn the setting on, open Weapons, R2 to page 2, move the cursor over the custom cells,
+send the `colors probe [weapons]` lines, then turn the setting off.
+
+Expected: one call per custom cell, each `id 33` with its own `icon(dx,dy)` (53.5 across,
+47 down).

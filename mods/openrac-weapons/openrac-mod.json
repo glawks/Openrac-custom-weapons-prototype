@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -90,6 +90,15 @@
       "default": true,
       "section": "Vendor",
       "description": "Logs each call the menus make to the item colour function (Weapons screen, Quick Select editor, the wheel) to find out which menus call it and how their cells can be told apart. Reads only; changes nothing. Applies at the next start."
+    },
+    {
+      "key": "colors_probe_cells33",
+      "multiplayer": "own",
+      "name": "Item colours probe: page 2 cells as 33",
+      "type": "bool",
+      "default": false,
+      "section": "Vendor",
+      "description": "Test only. On the Weapons screen, page 2's weapon cells hold item 33 instead of 0, so the game draws them itself (the bound weapon's look, under the framework's icons) and the colours probe can log each one. Turn off after the test. Applies the next time page 2 is opened."
     },
     {
       "key": "vendor_shop",

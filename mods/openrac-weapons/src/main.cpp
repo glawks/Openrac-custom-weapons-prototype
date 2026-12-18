@@ -944,6 +944,7 @@ void read_page_settings() {
     g_pages->text_y = static_cast<float>(g_mod->setting<double>("page_text_y"));
     g_pages->editor_x = static_cast<float>(g_mod->setting<double>("editor_page_x"));
     g_pages->editor_y = static_cast<float>(g_mod->setting<double>("editor_page_y"));
+    g_pages->probe_cells33 = g_mod->setting<bool>("colors_probe_cells33");  // 0.33.0 probe
     g_wheel_name_x = static_cast<float>(g_mod->setting<double>("wheel_name_x"));
     g_wheel_name_y = static_cast<float>(g_mod->setting<double>("wheel_name_y"));
 }
