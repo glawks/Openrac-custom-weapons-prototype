@@ -210,3 +210,4 @@ to 10 times. Log: `put <id> back in hand after the level start (hand N): ok`, or
 
 Test: hold a custom weapon, save, restart, load (also on a planet with an intro cutscene): the
 weapon is back in hand once you have control.
+- 0.17.0 + 0.18.0 PASS (NTSC-U, 18 Dec): restart + load said "restored from the framework's copy", slots and weapons back; test-b back in hand on the second try after the intro cutscene. Open: every custom quick select slot is item 33, so the wheel shows the bound weapon's name (test-b's look row 82 = Ultra Mini-Nuke) for any custom slot and tints all of them as equipped.
