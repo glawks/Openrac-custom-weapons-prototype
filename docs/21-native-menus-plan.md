@@ -180,3 +180,9 @@ ring should show each custom slot's own XP bar, the same as on the Weapons page 
 2. Then play on: kill something with a custom weapon (its XP should still rise), check the
 vendor still doesn't list item 33 by itself, save and load.
 Log: `ring/wheel: custom slots get their own weapon's colour and XP bar (slot ...)`.
+
+### 0.45.0 result (19 Dec): PASS (user: "that worked well").
+
+Tabled for later (user, 19 Dec): letting a mod give XP itself (a service `add_xp(weapon,
+amount)`, or a per-kill callback choosing the amount). Today a kill gives the game's own XP for
+that enemy times the weapon's `xp_scale`.
