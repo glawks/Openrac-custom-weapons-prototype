@@ -357,7 +357,8 @@ struct Vendor {
     void tick_text_ids(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         std::int32_t kind = -1;
         const orw::Handle h = at_cursor(mod, &kind);
-        const bool want = h != orw::kNoWeapon && kind == 0 && registry.valid(h);
+        // 0.52.6: its ammo entry too (the prompt writes "<name> <Ammo>" from row +0x08).
+        const bool want = h != orw::kNoWeapon && (kind == 0 || kind == 1) && registry.valid(h);
         if (ids_swapped && (!want || h != ids_for)) {
             if (backend.proxy_row_u32(0x08) == static_cast<std::uint32_t>(kTextSlot))
                 backend.set_proxy_row_u32(0x08, saved_08);

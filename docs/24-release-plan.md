@@ -295,3 +295,4 @@ chosen entry (inside the Text_ById hook) and answers that ask with the descripti
 set once per entry; the name box is drawn again next frame).
 0.52.4 run (PAL): still a flash, so the first ask is the name box: 0.52.5 answers it with the name.
 0.52.5 run (PAL): PASS, name box right with no flash, description in the top bar.
+PAL: buying and ammo work, framework icon shows in quick select. The ammo entry showed the description in place of "<name> Ammo" (the prompt builds it from row +0x08 too); 0.52.6 swaps the ids for our ammo entries as well.
