@@ -153,3 +153,9 @@ Test (NTSC-U, 24 icon slots, Test Rifle + Test Lobber + Blaster owned, Lobber at
 Log: `quick select editor page 2: row 33 exists set (was 0)` / `put back`, `quick select editor
 page 2: the game draws cell 0 as ...`, `ring/wheel: custom slots coloured by their own weapon's
 look version`. A line `a 33 call off the cells` means the editor's spacing guess is wrong.
+
+### 0.44.0 result (19 Dec): PASS
+
+Editor page 2 is drawn by the game and matches the ring: each weapon has the same icon and tint
+in both (the top-level Lobber in its look's colour on both), with game-drawn XP bars (user:
+"looks good").
