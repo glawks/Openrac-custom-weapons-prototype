@@ -160,8 +160,8 @@ and XP bars need only kUiWheel), Text_ById on kUiVendor or kUiPages. PAL and v2.
 The disc check keeps running on any disc without every group on.
 
 Test (PAL, then v2.00; a save with two or more custom weapons owned):
-1. Put two custom weapons in quick select slots (OpenRAC menu, or the editor's page 1 ring as
-   before). Open the wheel: each custom slot shows its own name, ammo, colour and XP bar.
+1. Equip two custom weapons from the OpenRAC menu, one after the other: each goes into an empty
+   quick select slot (editor page 2 is group 2, still off). Open the wheel: each custom slot shows its own name, ammo, colour and XP bar.
 2. Pick each custom slot: that weapon comes to hand and fires as itself.
 3. Save, load, then restart the game and load: the slots keep their weapons, no load error.
 4. Send the log (lines with "wheel", "quick select", "ring/wheel" and "disc check").
