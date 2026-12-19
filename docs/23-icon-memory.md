@@ -199,3 +199,24 @@ What to check: (1) the game draws the stand-ins at full icon size (wheel, HUD, p
 - 8x8 FAILS: the port does not swap in the picture, so the stand-in's colour pattern shows,
   smoothly scaled (user screenshot). The cause isn't known; perhaps the port does not match
   textures that small. 16x16 stays the default; 32x32 was not tried (it can only cost more).
+
+## Milestones 5 and 6: fixed icon slots that follow the game (0.43.0)
+
+User chose (19 Dec) to build both. In stand-in mode (16x16, the default) a level gets K icon
+slots, K = min(setting "Custom icon slots a level" (default 24), weapons with icons, what fits in
+the HUD pool). Slot s has key 61600 + s and its own 16x16 texture; all share the one palette.
+
+- Milestone 5: the batch puts in K empty (see-through) slots instead of one texture per weapon.
+  Memory is capped by K, not by how many weapons are installed: 1 KB + 256 B a slot, plus the
+  table copy and 24 B a slot of table entries.
+- Milestone 6: every tick (in play and in menus) the framework gives the slots to the most
+  wanted weapons: quick select slots, the weapon in hand, the vendor's shown entries
+  (cursor-5..+6), owned weapons (the order page 2 lists them), then the rest. A weapon keeps its
+  slot while it stays wanted. Changing a slot rewrites its 256 texels and tells the quick select,
+  HUD row and menus the new key; a weapon without a slot shows its look's icon. Because the game
+  uploads these textures again every frame (SetupGifPaging clears their VRAM places), the new
+  picture shows at the next frame, and the port swaps in the sharp picture by its colours.
+  Weapons granted mid-level now get their icon at once.
+
+Test: set the slots to 2 with three owned weapons (all in quick select or not) and watch the
+`icon slot` lines and the icons on the wheel, HUD, page 2 and vendor; then 24 (all keep a slot).

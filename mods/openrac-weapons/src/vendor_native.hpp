@@ -71,6 +71,14 @@ struct Vendor {
         if (kind) *kind = mod.memory().read<std::int32_t>(e + 4);
         return entry[c];
     }
+    // 0.43.0: our entries the vendor shows now (cursor-5 .. cursor+6), for the icon slots.
+    void visible(openrac::Mod& mod, std::vector<orw::Handle>& out) const {
+        const std::uint32_t v = state(mod);
+        if (!valid(v) || !open(mod)) return;
+        const int c = mod.memory().read<std::int32_t>(v + 0x80), n = mod.memory().read<std::int32_t>(v + 0x740);
+        for (int i = std::max(0, c - 5); i <= c + 6 && i < n && i < 64; ++i)
+            if (entry[static_cast<std::size_t>(i)] != orw::kNoWeapon) out.push_back(entry[static_cast<std::size_t>(i)]);
+    }
     // Ours under the cursor when it is a weapon (kind 0) entry.
     orw::Handle weapon_at_cursor(openrac::Mod& mod) const {
         std::int32_t kind = -1;

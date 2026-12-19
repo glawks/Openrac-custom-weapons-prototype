@@ -187,6 +187,50 @@ struct Store {
     // 8, 16 or 32 = stand-ins of that size sharing one palette, drawn by the port from a 128 by 128
     // picture (sharp_cells). Set before the first level load.
     int standin = 0;
+    // 0.43.0: the most stand-in slots a level gets (setting icon_slots; fewer when memory is short).
+    int max_slots = 24;
+    static constexpr std::uint32_t kSlotKey = 61600;  // slot s has key kSlotKey + s
+
+    // Milestone 6: gives the slots to the first weapons of `order` that have icons (most wanted
+    // first), keeping a weapon in its slot while it stays wanted. A weapon that loses its slot
+    // shows its look's icon (installed(h, 0)).
+    void assign(openrac::Mod& mod, const std::vector<orw::Handle>& order) {
+        const std::size_t n = slot_owner.size();
+        std::vector<orw::Handle> want;
+        for (orw::Handle h : order)
+            if (want.size() < n && has(h) && std::find(want.begin(), want.end(), h) == want.end()) want.push_back(h);
+        bool changed = false;
+        for (std::size_t s2 = 0; s2 < n; ++s2) {
+            const orw::Handle h = slot_owner[s2];
+            if (h != orw::kNoWeapon && std::find(want.begin(), want.end(), h) == want.end()) {
+                slot_owner[s2] = orw::kNoWeapon;
+                std::memset(mod.memory().pointer(slot_tex[s2]), 0, slot_bytes);
+                if (installed) installed(h, 0);
+                if (log && slot_logs < 200) {
+                    log("icon slot " + std::to_string(s2) + ": handle " + std::to_string(h) + " leaves it (its look's icon)");
+                    ++slot_logs;
+                }
+                changed = true;
+            }
+        }
+        for (orw::Handle h : want) {
+            if (std::find(slot_owner.begin(), slot_owner.end(), h) != slot_owner.end()) continue;
+            const auto free_slot = std::find(slot_owner.begin(), slot_owner.end(), orw::kNoWeapon);
+            if (free_slot == slot_owner.end()) break;
+            const std::size_t s2 = static_cast<std::size_t>(free_slot - slot_owner.begin());
+            slot_owner[s2] = h;
+            const std::vector<std::uint8_t> tex = standin_texels(h);
+            std::memcpy(mod.memory().pointer(slot_tex[s2]), tex.data(), std::min<std::size_t>(tex.size(), slot_bytes));
+            if (installed) installed(h, kSlotKey + static_cast<std::uint32_t>(s2));
+            if (log && slot_logs < 200) {
+                log("icon slot " + std::to_string(s2) + ": handle " + std::to_string(h) + " (key " +
+                    std::to_string(kSlotKey + s2) + ")");
+                ++slot_logs;
+            }
+            changed = true;
+        }
+        (void)changed;
+    }
 
     // The stand-ins' sharper pictures, one page per icon (S by S, scale 128 / S), for sharp_cells.
     // The data stays owned by the store.
@@ -231,12 +275,25 @@ struct Store {
     // Once per level load, in play: one batch for every icon that fits, in `order` (most wanted
     // first; handles without an icon are skipped).
     void tick(openrac::Mod& mod, std::uint32_t loads, bool playing, int level, const std::vector<orw::Handle>& order) {
-        if (!playing || level < 0 || loads == done || count() == 0) return;
+        if (level < 0 || count() == 0) return;
+        // 0.43.0 (milestone 6): the slots follow what is wanted now, in menus too (the game uploads
+        // these textures again every frame, so new texels show at the next frame).
+        if (loads == done) {
+            if (slot_loads == loads && !slot_owner.empty()) assign(mod, order);
+            return;
+        }
+        if (!playing) return;
         done = loads;
+        loads_now = loads;
+        slot_owner.clear();
         install(mod, level, order);
     }
 
 private:
+    std::vector<orw::Handle> slot_owner;  // by slot (stand-in mode), this level
+    std::vector<std::uint32_t> slot_tex;  // each slot's texels
+    std::uint32_t slot_bytes = 0, slot_loads = ~0u, loads_now = 0;
+    int slot_logs = 0;
     std::vector<std::vector<std::uint8_t>> sharp_rgb, sharp_big;  // by handle (stand-in mode)
 
     // The shared palette: index (alpha level << 4) | colour, 16 levels of see-through (0..0x80) by
@@ -319,6 +376,7 @@ private:
                 last = i;
                 break;
             }
+            if (id >= kSlotKey && id < kSlotKey + 64) return fail("slots already in the tables (kept)");
             if (id >= kFirstKey && id - kFirstKey < icons.size() && have[id - kFirstKey]) present.push_back(id - kFirstKey);
         }
         if (!present.empty()) {
@@ -347,7 +405,10 @@ private:
         const auto tables_bytes = [&](std::uint32_t k) { return 8u * (n + k) + 4u * (p + k) + 8u * (t + k) + 8u * (c + pals(k)); };
         const std::uint32_t pool = mem.read<std::uint32_t>(pool_at), pool_end = mem.read<std::uint32_t>(pool_end_at);
         const std::int64_t free_before = static_cast<std::int64_t>(pool_end) - static_cast<std::int64_t>(pool);
+        // 0.43.0 (milestone 5): in stand-in mode the textures are fixed slots, at most max_slots,
+        // that weapons take turns in (assign); otherwise one picture per weapon.
         std::uint32_t k = static_cast<std::uint32_t>(want.size());
+        if (S) k = std::min<std::uint32_t>(k, static_cast<std::uint32_t>(std::max(1, max_slots)));
         while (k > 0 && static_cast<std::int64_t>(pictures_bytes(k) + tables_bytes(k) + kSpare) > free_before) --k;
         if (k == 0) {
             std::snprintf(b, sizeof b, "the HUD pool has %lld bytes free; one icon needs %u (tables %u + pictures %u) + %u spare",
@@ -366,10 +427,7 @@ private:
         if (S) {
             const std::vector<std::uint8_t> pal = shared_palette();
             std::memcpy(mem.pointer(block), pal.data(), 1024);
-            for (std::uint32_t j = 0; j < k; ++j) {
-                const std::vector<std::uint8_t> tex = standin_texels(want[j]);
-                std::memcpy(mem.pointer(texture_at(j)), tex.data(), tex.size());
-            }
+            for (std::uint32_t j = 0; j < k; ++j) std::memset(mem.pointer(texture_at(j)), 0, tex_bytes);  // empty: see-through
         } else {
             for (std::uint32_t j = 0; j < k; ++j)
                 std::memcpy(mem.pointer(block + kPictureBytes * j), icons[want[j]].planes.data(), kPictureBytes);
@@ -403,7 +461,7 @@ private:
             mem.write<std::uint32_t>(b0 + 8u * (cp + j) + 4, 0);
         }
         for (std::uint32_t j = 0; j < k; ++j) {
-            mem.write<std::uint32_t>(e + 8u * (last + j), key_of(want[j]) | (1u << 16));  // id, 1 frame
+            mem.write<std::uint32_t>(e + 8u * (last + j), (S ? kSlotKey + j : key_of(want[j])) | (1u << 16));  // id, 1 frame
             mem.write<std::uint32_t>(e + 8u * (last + j) + 4, static_cast<std::uint32_t>(p) + j);  // its first frame
             mem.write<std::uint16_t>(q + 4u * (p + j), static_cast<std::uint16_t>(cp + static_cast<int>(S ? 0 : j)));
             mem.write<std::uint16_t>(q + 4u * (p + j) + 2, static_cast<std::uint16_t>(tp + static_cast<int>(j)));
@@ -430,6 +488,15 @@ private:
                       k, want.size(), bytes, block, pictures_bytes(k), tables_bytes(k), n, p, c, t,
                       static_cast<long long>(free_before), static_cast<long long>(free_after));
         if (log) log(b);
+        if (S) {
+            slot_owner.assign(k, orw::kNoWeapon);
+            slot_tex.resize(k);
+            for (std::uint32_t j = 0; j < k; ++j) slot_tex[j] = texture_at(j);
+            slot_bytes = tex_bytes;
+            slot_loads = loads_now;
+            assign(mod, order);
+            return;
+        }
         for (std::uint32_t j = 0; j < k; ++j)
             if (installed) installed(want[j], key_of(want[j]));
         if (k < want.size() && log) {

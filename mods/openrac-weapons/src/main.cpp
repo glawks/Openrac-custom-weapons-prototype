@@ -1191,11 +1191,14 @@ void on_tick() {
     g_backend->sync_quick_select(g_registry, playing);
     // 0.41.0 (docs/23): this level's custom icons, in one batch, most wanted first: the weapons
     // in quick select, the one bound, the owned ones, then the rest.
-    if (playing && g_icons.installed && g_icons.count() > 0) {  // NTSC-U only (set up with the vendor)
+    // 0.43.0 (milestone 6): with stand-in slots, every tick (menus too): the vendor's shown entries
+    // come right after quick select and the bound weapon.
+    if (g_icons.installed && g_icons.count() > 0) {  // NTSC-U only (set up with the vendor)
         std::vector<orw::Handle> order;
         for (const std::string& id : g_backend->quick_ids(g_registry))
             if (!id.empty()) order.push_back(g_registry.find(id));
         order.push_back(g_backend->bound());
+        if (g_vendor_hooked && g_vendor_on) s_vendor.visible(*g_mod, order);
         for (orw::Handle h = 1; h <= g_registry.size(); ++h)
             if (g_registry.state(h)->owned) order.push_back(h);
         for (orw::Handle h = 1; h <= g_registry.size(); ++h) order.push_back(h);
@@ -1417,6 +1420,7 @@ void load(openrac::Mod& mod) {
         {
             const std::string m = g_mod->setting<std::string>("icon_standin");
             g_icons.standin = m == "8" ? 8 : m == "16" ? 16 : m == "32" ? 32 : 0;
+            g_icons.max_slots = static_cast<int>(std::lround(g_mod->setting<double>("icon_slots")));
             if (g_pages) g_pages->extra_sharp = [](std::vector<icon_store::Store::SharpPage>& v) { g_icons.sharp_pages(v); };
             log("icons: " + (g_icons.standin ? "stand-ins of " + m + " by " + m + " drawn sharp by the port" : std::string("full 32 by 32 pictures")) +
                 (g_icons.standin && !g_mod->has_sharp_cells() ? " (this OpenRAC has no sharp_cells: stand-ins show as they are)" : ""));
