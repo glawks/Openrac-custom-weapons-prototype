@@ -129,8 +129,10 @@ Memory, from the log (the same tables on both levels: 90 icons, 222 frames, 75 p
 The old way (each icon with its own table copy, RACRL's) would have used 3 x ~5.9 KB = ~17.8 KB
 on level 9, which does not fit; Endako fitted 1.
 
-Bug: on Weapons page 2 the Test Rifle and Test Lobber showed their own icons, but the Blaster
-showed a crosshair (the terminator's frame). The header's icon count (+0 u16) was left as it
+Bug (in the framework's own overlay lookup, not the game's draw): the overlay could not find the
+Blaster's key. The crosshair seen on page 2 is RACRL's real Blaster icon (its `hud_icon`, a
+reticle), drawn correctly by the game; the game's scan (`hud_find_entry_index`) runs to the
+0xFFFF terminator, without the count. The header's icon count (+0 u16) was left as it
 was; `Hud_GetIconIndex` scans only that many entries, so the third new entry (past the old
 count) was not found. RACRL's single icon took the old terminator's place, inside the count.
 Fixed in 0.41.1: the count goes up by k.
@@ -142,3 +144,8 @@ Level 9: 3 of 3 installed (same 10108 bytes); all three keys are now found in th
 again (the Blaster was not in quick select at the load). Taking the Blaster away and granting it
 again on Endako put it in quick select slot 4, but it keeps its look's icon until the next level
 load: the batch is made once per load (milestone 6 would follow quick select changes).
+
+The user confirmed (19 Dec) that the crosshair is the Blaster's own icon: milestones 1 to 3
+PASS on NTSC-U. (A suspected 64-uploads-a-frame limit in GetFrameTexture, func_0028E640, was
+not the cause; it is still worth knowing for milestone 4: paged HUD textures are uploaded again
+each frame, at most 64, and SetupGifPaging clears their VRAM places each frame.)
