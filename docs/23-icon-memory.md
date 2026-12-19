@@ -99,6 +99,21 @@ before and after. Real figures go in the test results below.
   repainted as the quick select changes, possibly with small stand-in textures in game memory
   and the full picture drawn by the port (`sharp_cells`).
 
+## How to test (milestone 3)
+
+Needs openrac-weapons 0.41.0 and blaster-example 0.6.0 (blaster-example PR 9).
+
+1. Own all three custom weapons (Test Rifle, Test Lobber, Blaster: Custom weapons tab, grant)
+   and put them in quick select.
+2. On a roomy planet (Oozla, Barlow): the log shows `icons for level N: 3 of 3 installed in one
+   block of ... bytes` with the pool free before and after. Each wheel slot, the HUD and Weapons
+   page 2 show each weapon's own icon (the test weapons' are small copies of their pictures).
+3. On Endako (level 3): expected `2 of 3 installed` and `no room for handles ...`. By the
+   figures above, three icons need about 3.9 KB + 6 KB + 512 spare, which is more than the
+   9648 bytes free. The weapon that did not fit shows its look's icon; weapons in quick select
+   are put in first.
+4. Load a save on Endako and change level: icons come back each level (one batch per load).
+
 ## Test results
 
 (filled in after the in-game test)
