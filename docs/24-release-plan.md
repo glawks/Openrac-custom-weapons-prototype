@@ -294,3 +294,4 @@ each tick, after the first frame drew). 0.52.4 swaps at the first text the game 
 chosen entry (inside the Text_ById hook) and answers that ask with the description (the top bar is
 set once per entry; the name box is drawn again next frame).
 0.52.4 run (PAL): still a flash, so the first ask is the name box: 0.52.5 answers it with the name.
+0.52.5 run (PAL): PASS, name box right with no flash, description in the top bar.
