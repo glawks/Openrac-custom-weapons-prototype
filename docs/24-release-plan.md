@@ -126,3 +126,9 @@ FAIL: preview pose table, but the check was wrong: it read the turn's w (+0x0C, 
 the size (+0x1C). Fixed in 0.46.1. Not yet seen: the Quick Select editor (not opened).
 Also seen: on PAL the core already shows custom weapons in the wheel (Phase 3/4 work), with the
 Phase 5 extras off, as expected.
+
+### A2 run 2: PAL (19 Dec, 0.46.1): every check PASS
+
+Editor recognised (relocated page 0x284F38), editor panel (250, 200, as NTSC-U), fields (side 0,
+ring 0, cursor 0,0, item 30), ring XP bars 8/8; preview pose table (Lancer size 2.8, Gravity Bomb
+2.4). Together with run 1, all PAL addresses in Disc::Ui are confirmed. v2.00 next.
