@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.39.3",
+  "version": "0.40.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -128,6 +128,18 @@
       "default": true,
       "section": "Vendor",
       "description": "Adds each custom weapon that has a price and is not owned yet to the vendor's own list (NTSC-U). Applies at the next start."
+    },
+    {
+      "key": "test_lobber_planet",
+      "multiplayer": "own",
+      "name": "Test Lobber: sold from planet",
+      "type": "float",
+      "default": 7,
+      "min": 0,
+      "max": 63,
+      "step": 1,
+      "section": "Vendor",
+      "description": "Test of vendor_planet: the RaC2 level id from which the vendor sells the Test Lobber (it is sold once you have visited that planet). 0 sells it from the start; 7 is Siberius. Applies at the next start."
     },
     {
       "key": "vendor_model_scale",

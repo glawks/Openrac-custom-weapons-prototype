@@ -364,6 +364,8 @@ void register_test_weapons() {
     b.level_presentation = {0, 0, ProxyBackend::look(42, ProxyBackend::kMaxVersions)};  // its last row
     b.ammo_price = 100;
     b.price = 15000;
+    // 0.40.0: test of vendor_planet (setting test_lobber_planet, 7 = Siberius).
+    b.vendor_planet = static_cast<std::int32_t>(std::lround(g_mod->setting<double>("test_lobber_planet")));
 
     for (auto [def, out] : {std::pair{&a, &g_weapon_a}, std::pair{&b, &g_weapon_b}}) {
         if (!ProxyBackend::valid_presentations(*def)) {
