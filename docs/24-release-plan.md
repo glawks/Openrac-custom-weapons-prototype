@@ -165,3 +165,27 @@ Test (PAL, then v2.00; a save with two or more custom weapons owned):
 2. Pick each custom slot: that weapon comes to hand and fires as itself.
 3. Save, load, then restart the game and load: the slots keep their weapons, no load error.
 4. Send the log (lines with "wheel", "quick select", "ring/wheel" and "disc check").
+
+### A3 group 1 run: PAL (19 Dec, 0.47.0): PASS
+
+Two custom weapons in slots 2 and 3; picking each from the wheel switches to it and it fires;
+save, load and a restart keep both slots and put the weapon back in hand; colour and XP bars per
+slot (a max-level weapon's bar shows full). The early "wheel cache" FAIL right after the load is the
+cache being rebuilt, as on v2.00; it passes a moment later. Seen: the wheel's name and ammo were
+overlay text (on NTSC-U too, since 0.19).
+
+### 0.48.0: wheel name and ammo written by the game (all discs with the wheel group)
+
+weapon_wheel_draw (0028BDB0-wheel-g8.c) writes the slot's name with GetLocalizedString(row
++0x48) and, only for a row that is active (+0x00) and uses ammo (+0x88), "ammo[n]/row +0x8E".
+Row 33 is inactive (kept out of vendor and menus), which is why the game never wrote ammo for a
+custom slot. Now, while the wheel points at a custom slot:
+- the name id is no longer blanked; the Text_ById hook answers row 33's name id with the slot's
+  weapon's name (text slot 0x7F13);
+- row 33 is active, +0x88/+0x8E say the weapon's ammo and max, ammo[33] its ammo;
+- all of it is put back at the start of the next tick, before the backend's tick (a choice made
+  as the wheel closes rebinds row 33 there).
+Setting wheel_native_text (default on); off gives the old overlay text.
+Test (any disc): open the wheel over each custom slot and a stock one: the game's own font and
+layout, right name and ammo, red ammo at 0; pick a slot and check the weapon in hand has its own ammo
+(no ammo carried over from the slot that was hovered).

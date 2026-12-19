@@ -884,7 +884,7 @@ void ProxyBackend::after_game_save(Registry& registry) {
 
 namespace orw::rac2 {
 
-Handle ProxyBackend::wheel_names(const Registry& registry, bool open, int hover) {
+Handle ProxyBackend::wheel_names(const Registry& registry, bool open, int hover, bool hide_name) {
     (void)open;
     if (!m_enabled || m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return kNoWeapon;
     // 0.44.0: the icons' colour is no longer zeroed here while the wheel is open; the mod's
@@ -892,6 +892,12 @@ Handle ProxyBackend::wheel_names(const Registry& registry, bool open, int hover)
     const int s = hover;
     const Handle h = s >= 0 && s < 8 && m_engine.quick_slot(s) == kProxyId ? m_quick_weapon[s] : kNoWeapon;
     const auto name = static_cast<std::uint16_t>(m_engine.row_u32(kProxyId, record::kName) & 0xFFFFu);
+    if (h != kNoWeapon && m_bound != kNoWeapon && !hide_name) {
+        // 0.48.0: the game writes the name itself (the mod answers Text_ById for it).
+        if (m_name_blank && name == kNoName) m_engine.set_row_u16(kProxyId, record::kName, m_name_saved);
+        m_name_blank = false;
+        return h;
+    }
     if (h != kNoWeapon && m_bound != kNoWeapon) {
         if (name != kNoName) {  // first time, or the row was prepared again since
             m_name_saved = name;

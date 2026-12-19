@@ -150,7 +150,7 @@ public:
     // `hover`: the slot the open wheel points at (-1: closed or none).
     // (0.20.0 zeroed row 33's version byte while the wheel was open; 0.44.0 colours each custom
     // slot by its own weapon instead, in the mod's Item_Colors hook.)
-    Handle wheel_names(const Registry& registry, bool open, int hover);
+    Handle wheel_names(const Registry& registry, bool open, int hover, bool hide_name = true);
     // 0.21.0 (5c): the Quick Select editor's page 2 put `h` in ring slot `slot`: the slot holds
     // the proxy for h, and any other slot that held h is emptied (as the game moves an item that
     // is already on the ring). Works on the editor's ring (the wheel cache) and on the slots, so

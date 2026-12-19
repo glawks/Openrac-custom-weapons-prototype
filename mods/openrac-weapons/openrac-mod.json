@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -329,6 +329,15 @@
       "step": 0.5,
       "section": "Weapons menu pages (phase 5)",
       "description": "Moves the highlighted custom weapon's name and ammo text down (negative: up)."
+    },
+    {
+      "key": "wheel_native_text",
+      "multiplayer": "own",
+      "name": "Wheel name and ammo drawn by the game",
+      "type": "bool",
+      "default": true,
+      "section": "Weapons menu pages (phase 5)",
+      "description": "The quick select wheel writes a custom slot's own name and ammo itself (needs a restart). Off: the overlay writes them, moved by the two nudges below."
     },
     {
       "key": "wheel_name_x",

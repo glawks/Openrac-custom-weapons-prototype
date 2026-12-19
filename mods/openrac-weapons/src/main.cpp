@@ -1152,10 +1152,57 @@ int wheel_hover(bool* open = nullptr) {
     return s >= 0 && s < 8 ? s : -1;
 }
 
+// 0.48.0: the game writes the hovered custom slot's name and ammo itself (weapon_wheel_draw):
+// the name through GetLocalizedString of row 33's +0x48 (the Text_ById hook answers with the
+// slot's weapon's name), the ammo from ammo[33] and row 33's +0x8E, only for a row that is active
+// (+0x00) and uses ammo (+0x88). So while the wheel points at a custom slot, row 33 is active and
+// holds that weapon's ammo; all of it is put back at the start of the next tick, before the
+// backend's own tick (a choice made as the wheel closes rebinds row 33 there).
+bool g_wheel_native = false;               // setting wheel_native_text, wheel group on
+orw::Handle g_wheel_text_h = orw::kNoWeapon;  // the hovered custom slot's weapon (native text)
+struct WheelSwap {
+    bool on = false;
+    std::uint32_t exists = 0, w88 = 0, w8c = 0;
+    std::int32_t ammo = 0;
+};
+WheelSwap g_wheel_swap;
+void wheel_unswap() {
+    if (!g_wheel_swap.on) return;
+    g_wheel_swap.on = false;
+    if (!g_backend || !g_backend->ready()) return;
+    g_backend->set_proxy_row_u32(0x00, g_wheel_swap.exists);
+    g_backend->set_proxy_row_u32(0x88, g_wheel_swap.w88);
+    g_backend->set_proxy_row_u32(0x8C, g_wheel_swap.w8c);
+    g_backend->set_proxy_ammo(g_wheel_swap.ammo);
+}
+void wheel_swap(orw::Handle h) {
+    g_wheel_swap.on = true;
+    g_wheel_swap.exists = g_backend->proxy_row_u32(0x00);
+    g_wheel_swap.w88 = g_backend->proxy_row_u32(0x88);
+    g_wheel_swap.w8c = g_backend->proxy_row_u32(0x8C);
+    g_wheel_swap.ammo = g_backend->proxy_ammo();
+    const int mx = std::max(0, std::min(g_registry.max_ammo(h), 0xFFFF));
+    g_backend->set_proxy_row_u32(0x00, 1);
+    // +0x88 (u16) non-zero: the game writes "ammo/max"; 0 for a weapon with no ammo.
+    g_backend->set_proxy_row_u32(0x88, mx > 0 ? ((g_wheel_swap.w88 & 0xFFFF0000u) | 1u) : (g_wheel_swap.w88 & 0xFFFF0000u));
+    g_backend->set_proxy_row_u32(0x8C, (g_wheel_swap.w8c & 0x0000FFFFu) | (static_cast<std::uint32_t>(mx) << 16));
+    g_backend->set_proxy_ammo(mx > 0 ? g_registry.state(h)->ammo : 0);
+}
+
 void tick_wheel_names() {
     bool open = false;
     const int hover = wheel_hover(&open);
-    const orw::Handle h = g_backend->wheel_names(g_registry, open, hover);
+    const orw::Handle h = g_backend->wheel_names(g_registry, open, hover, !g_wheel_native);
+    if (g_wheel_native) {
+        if (h != g_wheel_text_h && h != orw::kNoWeapon)
+            log("wheel over " + g_registry.def(h)->id + ": name and ammo written by the game");
+        g_wheel_text_h = h;
+        if (h != orw::kNoWeapon) wheel_swap(h);
+        std::lock_guard<std::mutex> g(g_wheel_lock);
+        g_wheel_name.clear();
+        g_wheel_ammo.clear();
+        return;
+    }
     if (h != orw::kNoWeapon && !g_wheel_logged) {
         g_wheel_logged = true;
         // What the game writes for a text id it does not have (decomp GetLocalizedString:
@@ -1227,6 +1274,7 @@ void play_menu_sound(int sound) {
 
 void on_tick() {
     slot_unswap();
+    wheel_unswap();  // 0.48.0
     if (g_vendor_hooked) {
         s_vendor.preview_tune = static_cast<float>(g_mod->setting<double>("vendor_model_scale"));
         s_vendor.preview_turn[0] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_x"));
@@ -1471,6 +1519,7 @@ void load(openrac::Mod& mod) {
     apply_hide_mode();
     g_backend->set_quick_select(mod.setting<bool>("quick_select"));
     read_page_settings();
+    g_wheel_native = r2::ui_on(r2::kUiWheel) && mod.setting<bool>("wheel_native_text");
     if (mod.has_settings_set()) {
         mod.on_settings([] {
             g_hud = g_mod->setting<bool>("hud");
@@ -1590,10 +1639,16 @@ void load(openrac::Mod& mod) {
             if (s_probe) log("colors probe: on");
         }
     }
-    if (r2::ui_on(r2::kUiVendor | r2::kUiPages)) {
+    if (r2::ui_on(r2::kUiWheel | r2::kUiVendor | r2::kUiPages)) {
         mod.hook<h::Text_ById>([ok](auto original, std::int32_t id) {
             const std::int32_t r = original(id);
             if (!g_backend || !g_backend->ready()) return r;
+            // 0.48.0: the wheel's name for a custom slot (row 33's name id, u16 at +0x48).
+            if (g_wheel_native && g_wheel_text_h != orw::kNoWeapon && g_registry.valid(g_wheel_text_h) &&
+                id == static_cast<std::int16_t>(g_backend->proxy_row_u32(0x48) & 0xFFFF)) {
+                const std::int32_t at = s_vendor.slot_text(*g_mod, 3, g_registry.def(g_wheel_text_h)->name);
+                if (at != 0) return at;
+            }
             const std::int32_t v = ok() ? s_vendor.text(*g_mod, g_registry, *g_backend, id, r) : r;
             return g_pages && v == r ? g_pages->text(g_registry, *g_backend, id, r) : v;
         });
