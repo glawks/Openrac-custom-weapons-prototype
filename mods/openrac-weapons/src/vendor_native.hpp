@@ -479,14 +479,18 @@ struct Vendor {
         const orw::WeaponDef* d = registry.def(h);
         // 0.52.1: PAL showed the description in the name box too: which ids the vendor asks while
         // our entry is under the cursor, once each (16 at most).
-        if (asked_logged.size() < 16 && asked_logged.insert(id).second) {
+        if (asked_logged.size() < 16 && asked_logged.insert(id | (drawing ? 0x100000 : 0)).second) {
             char b[160];
-            std::snprintf(b, sizeof b, "vendor: text id 0x%X asked for %s (row 33 name id 0x%X, text id 0x%X; game's text at %08x)",
-                          static_cast<unsigned>(id & 0xFFFF), d->id.c_str(), static_cast<unsigned>(name_id & 0xFFFF),
+            std::snprintf(b, sizeof b, "vendor: text id 0x%X asked for %s%s (row 33 name id 0x%X, text id 0x%X; game's text at %08x)",
+                          static_cast<unsigned>(id & 0xFFFF), d->id.c_str(), drawing ? " in the list's draw" : "", static_cast<unsigned>(name_id & 0xFFFF),
                           static_cast<unsigned>(text_id & 0xFFFF), static_cast<unsigned>(got));
             if (log) log(b);
         }
         if (id == name_id) return slot_text(mod, 0, d->name);
+        // 0.52.2: on PAL the look's row has no description id (+0x46 is 0) and the vendor asks id 0
+        // for its name box too (the PAL 0.52.1 log: 0xA55, the name id, was never asked). The name
+        // box is drawn in the list's draw (Vendor_DrawList); the description outside it.
+        if (text_id == 0 && id == 0 && drawing) return slot_text(mod, 0, d->name);
         if (id == text_id) {
             std::string t = name_open ? std::string(1, name_open) + d->name + std::string(1, name_close) : d->name;
             return slot_text(mod, 1, t + ": " + d->description);

@@ -277,3 +277,8 @@ Bomb 2.4) right. The Text_ById slots are the port's on PAL too (rac2-pal librari
 func_002898E8 with host/options.c), so either the PAL name box asks another id or the two slots
 share a buffer. 0.52.1 logs, once each, the text ids the vendor asks while our entry is under the
 cursor and each slot's address.
+0.52.1 PAL log: row 33 (copy of the Lancer's row) has name id 0xA55 and description id (+0x46) 0;
+the vendor asked ids 0, 0x114E, 0x1125, 0xB60, 0xBDA, never 0xA55. So the PAL name box asks id 0
+as well, and our answer to the description id (0) went to both. Slots are distinct (slot 1 at
+e02e3a50). 0.52.2 (a guess to confirm): when the description id is 0, id 0 asked inside the list's
+draw (Vendor_DrawList) gets the name, outside it the description; the log line now says which.
