@@ -196,4 +196,6 @@ What to check: (1) the game draws the stand-ins at full icon size (wheel, HUD, p
 - Gap: the framework's own overlay page 2 (setting native_pages off) reads only 32x32 pictures
   from the tables, so it shows no custom icon picture in stand-in mode (`icon ... not made:
   format 4040000`). It should read the store's own pixels instead.
-- 8x8 and 32x32 not tried.
+- 8x8 FAILS: the port does not swap in the picture, so the stand-in's colour pattern shows,
+  smoothly scaled (user screenshot). The cause isn't known; perhaps the port does not match
+  textures that small. 16x16 stays the default; 32x32 was not tried (it can only cost more).
