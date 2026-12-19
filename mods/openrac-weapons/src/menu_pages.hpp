@@ -193,6 +193,7 @@ struct Pages {
             for (int i = 0; i < kCells * kCellSize; ++i) mem.write<std::uint8_t>(grid + static_cast<std::uint32_t>(i), stock[i]);
         }
         log(std::string("weapons page 1 back (") + why + ")");
+        if (unbind_menu) unbind_menu();  // 0.52.7
     }
 
     // 0.33.0 probe (setting colors_probe_cells33, off by default): on the Weapons screen only,
@@ -399,6 +400,8 @@ struct Pages {
     // only for a row that exists (+0x00), so row 33 is marked existing while the editor shows page 2
     // natively and put back when page 2 closes. Set by main.cpp (true: mark, false: put back).
     std::function<void(bool)> mark_exists;
+    std::function<void(orw::Handle)> bind_for_menu;  // 0.52.7, set by main.cpp
+    std::function<void()> unbind_menu;
     bool exists_marked = false;
     bool show(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend, Screen screen) {
         const auto mem = mod.memory();
@@ -418,6 +421,9 @@ struct Pages {
         }
         for (int i = 0; i < kCells * kCellSize; ++i) stock[i] = mem.read<std::uint8_t>(grid + static_cast<std::uint32_t>(i));
         cell.fill(orw::kNoWeapon);
+        // 0.52.7: row 33 must be owned for the grid to draw its cells (PAL run: a weapon bought at
+        // the vendor, nothing bound, page 2 empty until it was equipped).
+        if (native && bind_for_menu) bind_for_menu(list.front());
         std::string names;
         for (int j = 0; j < kCells; ++j) {
             const std::uint32_t at = grid + static_cast<std::uint32_t>(kCellSize * j);

@@ -156,6 +156,11 @@ public:
     // is already on the ring). Works on the editor's ring (the wheel cache) and on the slots, so
     // it holds whether or not the game copies the ring back when the editor closes.
     Result assign_quick(Registry& registry, int slot, Handle h);
+    // 0.52.7: with nothing bound, row 33 is unowned and the pause grids draw its cells empty: bind h
+    // (as after a load) so page 2 shows. True if bound now.
+    bool bind_for_menu(const Registry& registry, Handle h);
+    // And unbound again when page 2 closes, unless it was equipped since (no quick select slot given).
+    void unbind_menu();
     // 0.26.0 (vendor): the held class of h's look (the vendor's preview model), 0 when unknown;
     // and row 33's words, for the vendor to show each custom entry's icon and texts.
     int look_class(const Registry& registry, Handle h) const;
@@ -266,6 +271,7 @@ private:
 
     // What the save hook took away from the proxy's bytes.
     bool m_saved_owned = false;
+    bool m_menu_bound = false;  // 0.52.7: bound only for page 2
     std::int32_t m_saved_ammo = 0;
     int m_saved_hand_slot = 0;
     bool m_saved_last_held = false;

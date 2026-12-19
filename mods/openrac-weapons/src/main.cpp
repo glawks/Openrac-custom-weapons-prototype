@@ -1497,6 +1497,8 @@ void load(openrac::Mod& mod) {
             }
             log(std::string("quick select editor page 2: row 33 exists ") + (mark ? "set (was " + std::to_string(saved) + ")" : "put back to " + std::to_string(saved)));
         };
+        g_pages->bind_for_menu = [](orw::Handle h) { if (g_backend) g_backend->bind_for_menu(g_registry, h); };
+        g_pages->unbind_menu = [] { if (g_backend) g_backend->unbind_menu(); };
         g_pages->log = [](const std::string& l) { log(l); };
         g_pages->beep = [](int sound) { play_menu_sound(sound); };
     }

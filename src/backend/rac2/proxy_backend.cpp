@@ -73,6 +73,7 @@ void ProxyBackend::prepare_row(const Registry& registry, Handle h) {
     const std::uint32_t look = registry.presentation(h);
     const int from = look_row(look);
     m_engine.copy_table_row(from, kProxyId);
+    m_menu_bound = false;  // 0.52.7: a real bind
     m_engine.set_row_u32(kProxyId, record::kExists, 0);
     m_engine.set_row_u16(kProxyId, record::kNext, 0);
     m_engine.set_row_u16(kProxyId, record::kPrev, 0);
@@ -912,6 +913,23 @@ Handle ProxyBackend::wheel_names(const Registry& registry, bool open, int hover,
         m_name_blank = false;
     }
     return kNoWeapon;
+}
+
+bool ProxyBackend::bind_for_menu(const Registry& registry, Handle h) {
+    if (!m_enabled || !registry.valid(h) || m_engine.level() < 0 || !m_engine.row_ready(kProxyId)) return false;
+    if (m_bound != kNoWeapon) return true;
+    if (m_phase != Phase::Idle || m_engine.hand() == kProxyId) return false;
+    prepare_row(registry, h);
+    m_menu_bound = true;
+    logf("%s bound so the pause menu's page 2 shows", registry.def(h)->id.c_str());
+    return true;
+}
+
+void ProxyBackend::unbind_menu() {
+    if (!m_menu_bound) return;
+    m_menu_bound = false;
+    if (m_bound == kNoWeapon || m_phase != Phase::Idle || m_engine.hand() == kProxyId) return;
+    unbind();
 }
 
 Result ProxyBackend::assign_quick(Registry& registry, int slot, Handle h) {

@@ -296,3 +296,9 @@ set once per entry; the name box is drawn again next frame).
 0.52.4 run (PAL): still a flash, so the first ask is the name box: 0.52.5 answers it with the name.
 0.52.5 run (PAL): PASS, name box right with no flash, description in the top bar.
 PAL: buying and ammo work, framework icon shows in quick select. The ammo entry showed the description in place of "<name> Ammo" (the prompt builds it from row +0x08 too); 0.52.6 swaps the ids for our ammo entries as well.
+0.52.6 run (PAL): ammo entry reads "<name> Ammo": PASS. New: page 2 sometimes empty (no icon, no
+"the game draws cell" line) though Cross still picks. Cause: nothing bound (the weapon was bought
+and not equipped, none in quick select), so row 33 was unowned and the grid draws unowned cells
+empty; once equipped it showed. Not PAL-specific. 0.52.7: page 2 binds its first weapon for show
+when nothing is bound (ProxyBackend::bind_for_menu) and unbinds it when page 2 closes unless it was
+equipped since, so no quick select slot is handed out for just looking.
