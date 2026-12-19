@@ -735,7 +735,7 @@ struct Pages {
     void tick(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
         unswap(mod);
         tick_pages(mod, registry, backend);
-        tick_picture(mod);
+        if (orw::rac2::ui_on(orw::rac2::kUiPictures)) tick_picture(mod);  // 0.47.0: per disc
         // 0.36.0 (step 2): the game writes the cursor cell's ammo from ammo[33] and row 33's
         // +0x88/+0x8E, so they are the cursor weapon's before its next update.
         if (native_live && on && shown_on == kWeapons && last_cursor >= 0 && last_cursor < kCells &&

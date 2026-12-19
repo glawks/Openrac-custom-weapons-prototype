@@ -1071,7 +1071,7 @@ void slot_unswap() {
     g_backend->set_proxy_xp(g_slot_swap.xp);
 }
 void slot_colors(std::int32_t item, const std::function<void()>& recolour) {
-    if (item != 33 || !g_pages || !g_backend || !g_backend->ready()) return;
+    if (item != 33 || !r2::ui_on(r2::kUiWheel) || !g_backend || !g_backend->ready()) return;
     menu_pages::Pages::Screen screen = menu_pages::Pages::kNone;
     std::uint32_t menu = 0;
     if (menu_pages::Pages::find_grid(*g_mod, &screen, &menu) != 0 && screen == menu_pages::Pages::kWeapons) return;
@@ -1428,7 +1428,7 @@ void load(openrac::Mod& mod) {
     r2::g_current_disc = g_disc;  // 0.46.0: the menu code's addresses (discs.hpp Disc::Ui)
     // 0.46.0: was NTSC-U v1.01 only; now any disc whose feature groups are on (docs/24: PAL and
     // v2.00 get them group by group once the A2 check has passed there).
-    if (r2::ui().features != 0) {
+    if (r2::ui_on(r2::kUiPages)) {  // 0.47.0: per feature group (docs/24 A3)
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->set_item_ammo = [](int id, std::int32_t a) { if (g_backend) g_backend->set_item_ammo(id, a); };
         g_pages->picture_of = [](orw::Handle h) -> const weapon_picture::Picture* {
@@ -1487,10 +1487,9 @@ void load(openrac::Mod& mod) {
     // of the quick select slot first.
     // 0.26.0: custom weapons in the vendor's own list (vendor_native.hpp, docs/19). 0.46.0: on
     // any disc with feature groups on (NTSC-U v1.01 so far; docs/24).
-    if (r2::ui().features != 0) {
-        g_vendor_on = g_mod->setting<bool>("vendor_shop");
-        g_vendor_hooked = true;
-        s_vendor.log = [](const std::string& l) { log(l); };
+    // 0.47.0 (docs/24 A3): each part only on a disc whose group is on.
+    const auto ok = [] { return g_vendor_hooked && g_backend && g_backend->ready() && g_vendor_on; };
+    if (r2::ui_on(r2::kUiIcons)) {
         g_icons.log = [](const std::string& l) { log(l); };
         // 0.42.0 (docs/23 milestone 4): stand-in icons, for the probe.
         {
@@ -1508,6 +1507,11 @@ void load(openrac::Mod& mod) {
         g_icons.installed = [](orw::Handle h, std::uint32_t key) {
             if (g_backend) g_backend->set_icon(g_registry, h, key);
         };
+    }
+    if (r2::ui_on(r2::kUiVendor)) {
+        g_vendor_on = g_mod->setting<bool>("vendor_shop");
+        g_vendor_hooked = true;
+        s_vendor.log = [](const std::string& l) { log(l); };
         // 0.30.0: a stock class's mesh middle, from the port's own .glb of it
         // (rac2 data: port/<version>/level_NN/mobys/moby_<class>.glb), found once per class.
         // 0.31.0: and its size (out[3], the box's diagonal).
@@ -1540,7 +1544,6 @@ void load(openrac::Mod& mod) {
             for (int i = 0; i < 4; ++i) out[i] = it->second[i];
             return it->second[4] != 0.0f;
         };
-        const auto ok = [] { return g_backend && g_backend->ready() && g_vendor_on; };
         mod.hook<h::Vendor_BuildList>([ok](auto original, std::int32_t hide) {
             if (ok()) s_vendor.before_build(g_registry, *g_backend);
             original(hide);
@@ -1563,6 +1566,12 @@ void load(openrac::Mod& mod) {
             if (ok()) s_vendor.colour_asked(*g_mod, g_registry, *g_backend);
             return original(kind);
         });
+        mod.hook<h::Item_Give>([ok](auto original, std::int32_t id) {
+            if (ok() && s_vendor.give(*g_mod, g_registry, id)) return;
+            original(id);
+        });
+    }
+    if (r2::ui_on(r2::kUiWheel | r2::kUiPages)) {
         // 0.35.0: Item_Colors: page 2 of the Weapons screen drawn by the game (menu_pages.hpp
         // native_colors, docs/21), and the read-only probe (colors_probe.hpp, setting colors_probe).
         {
@@ -1572,23 +1581,21 @@ void load(openrac::Mod& mod) {
             mod.hook<h::Item_Colors>([](auto original, std::int32_t item, std::uint32_t a, std::uint32_t b, std::uint32_t c) {
                 slot_unswap();  // 0.45.0: the last slot's XP bar inputs back
                 original(item, a, b, c);
-                if (item == 33 && g_pages && g_backend && g_backend->ready()) {
-                    g_pages->native_colors(*g_mod, g_registry, *g_backend, [&] { original(item, a, b, c); });
+                if (item == 33 && g_backend && g_backend->ready()) {
+                    if (g_pages) g_pages->native_colors(*g_mod, g_registry, *g_backend, [&] { original(item, a, b, c); });
                     slot_colors(item, [&] { original(item, a, b, c); });
                 }
                 if (s_probe) s_colors.seen(*g_mod, item, c);
             });
             if (s_probe) log("colors probe: on");
         }
+    }
+    if (r2::ui_on(r2::kUiVendor | r2::kUiPages)) {
         mod.hook<h::Text_ById>([ok](auto original, std::int32_t id) {
             const std::int32_t r = original(id);
             if (!g_backend || !g_backend->ready()) return r;
             const std::int32_t v = ok() ? s_vendor.text(*g_mod, g_registry, *g_backend, id, r) : r;
             return g_pages && v == r ? g_pages->text(g_registry, *g_backend, id, r) : v;
-        });
-        mod.hook<h::Item_Give>([ok](auto original, std::int32_t id) {
-            if (ok() && s_vendor.give(*g_mod, g_registry, id)) return;
-            original(id);
         });
     }
     mod.hook<h::Item_Equip>([](auto original, std::int32_t id) {
@@ -1658,7 +1665,7 @@ void load(openrac::Mod& mod) {
         if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
         // 0.46.0 (docs/24 A2): the read-only address check, on a disc whose features are still off
         // (PAL, v2.00) or with the setting disc_check on (NTSC-U v1.01 as the comparison).
-        static bool s_check_on = r2::ui().features == 0 || g_mod->setting<bool>("disc_check");
+        static bool s_check_on = r2::ui().features != r2::kUiAll || g_mod->setting<bool>("disc_check");
         static disc_check::Check s_check;
         if (s_check_on) {
             if (!s_check.log) s_check.log = [](const std::string& l) { log(l); };

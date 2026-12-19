@@ -144,3 +144,24 @@ One early FAIL then PASS: "wheel cache = quick select" right after the save load
 held 33 from the core's slot restore while the game's wheel cache was still empty for them, since
 the Phase 5 extras that rebuild it are off on v2). Later it passed. Not an address problem.
 With runs 1 to 3, every Disc::Ui address is confirmed on PAL and v2.00. Next: A3.
+
+## A3 group 1: the wheel on PAL and v2.00 (0.47.0)
+
+Each part of the menu code now checks its own group (before, all of it hung on "any group on"):
+the Weapons/editor page 2 object on kUiPages, the weapon picture on kUiPictures, the vendor hooks on
+kUiVendor, framework icons on kUiIcons, the Item_Colors hook on kUiWheel or kUiPages (slot colours
+and XP bars need only kUiWheel), Text_ById on kUiVendor or kUiPages. PAL and v2.00 get kUiWheel:
+- custom weapons kept per quick select slot, the wheel's cache rebuilt for them (icons are still
+  the look's: framework icons are group 5);
+- the wheel follows the closed selection, so picking a custom slot binds that weapon;
+- the last held item is kept off 33 in saves;
+- the wheel shows the slot's own weapon's name and ammo (overlay) and its own colour and XP bar;
+  the ring in the Quick Select editor shows the colours and XP bars too.
+The disc check keeps running on any disc without every group on.
+
+Test (PAL, then v2.00; a save with two or more custom weapons owned):
+1. Put two custom weapons in quick select slots (OpenRAC menu, or the editor's page 1 ring as
+   before). Open the wheel: each custom slot shows its own name, ammo, colour and XP bar.
+2. Pick each custom slot: that weapon comes to hand and fires as itself.
+3. Save, load, then restart the game and load: the slots keep their weapons, no load error.
+4. Send the log (lines with "wheel", "quick select", "ring/wheel" and "disc check").
