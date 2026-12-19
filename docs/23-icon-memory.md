@@ -239,3 +239,16 @@ Test: set the slots to 2 with three owned weapons (all in quick select or not) a
 - Swaps both ways: picking the Blaster took slot 1 from the Lobber; moving the Lobber into
   quick select slot 4 in the editor gave it back. Wheel use and switching fine. No errors.
 - Still to check: slots 24 (all keep a slot), and a weapon granted mid-level.
+
+### Milestones 5-6 run 3 (19 Dec, 0.43.1, slots 24): PASS
+
+- Level 9: 3 of 3 slots, one block of 5740 bytes, HUD pool 11296 -> 5552 (same cost as
+  milestone 4 with 3 weapons, as expected: K = 3).
+- Editor page 2, the ring and the wheel show all three custom icons (user's screenshots).
+  The Blaster's icon looks blocky because its source pixels are only 32x32 (RACRL's own icon);
+  the two test weapons come from 64x64 pictures.
+- A weapon granted mid-level was not checked separately.
+
+Milestones 1-6 are done on NTSC-U. Limits: NTSC-U only; 8x8 stand-ins do not work; at most
+24 slots a level (and fewer if the HUD pool is short); a weapon without a slot shows its look's
+icon.
