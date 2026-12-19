@@ -159,3 +159,24 @@ look version`. A line `a 33 call off the cells` means the editor's spacing guess
 Editor page 2 is drawn by the game and matches the ring: each weapon has the same icon and tint
 in both (the top-level Lobber in its look's colour on both), with game-drawn XP bars (user:
 "looks good").
+
+## 0.45.0: per-slot XP bars on the ring and wheel (rest of step 4)
+
+User (19 Dec): the custom slots' XP bars were missing on the in-game wheel and the editor's ring.
+Right after `Item_Colors` both drawers set the slot's bar full (100/100) and then, only if the
+slot's row exists (+0x00), take its max from row +0x6C and its value from `xp[item] >> 5`. Row 33
+is kept inactive, so the wheel showed every custom bar full in the default colour; on editor
+page 2 (row 33 marked existing since 0.44.0) the ring read row 33's step and the discarded
+xp[33], so the bars came out empty.
+
+Now, for a custom slot's call (one hidden bar), the hook also sets row 33 +0x00 = 1, +0x6C = the
+weapon's span to its next level (0 at its top level: the bar stays full, as for a maxed weapon)
+and xp[33] = its progress << 5, and puts all three back at the next `Item_Colors` call (the
+wheel's trailing call for the selected item comes straight after its 8 slots), at each tick
+boundary and each frame.
+
+Test (NTSC-U): weapons at different XP (one at its top level). The in-game wheel and the editor's
+ring should show each custom slot's own XP bar, the same as on the Weapons page and editor page
+2. Then play on: kill something with a custom weapon (its XP should still rise), check the
+vendor still doesn't list item 33 by itself, save and load.
+Log: `ring/wheel: custom slots get their own weapon's colour and XP bar (slot ...)`.

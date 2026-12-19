@@ -554,7 +554,9 @@ void draw_hud(const openrac_overlay* o) {
 }
 
 // At the tick boundary: take the menu's presses, and refresh the rows that show state.
+void slot_unswap();  // 0.45.0, below
 void on_tick_boundary() {
+    slot_unswap();  // 0.45.0: a ring/wheel slot's XP bar inputs never outlive the draw
     if (!g_menu) return;
     std::uint32_t action;
     while ((action = g_mod->take_developer_menu_action()) != 0) {
@@ -1048,6 +1050,25 @@ void read_page_settings() {
 // version byte set to the slot's weapon's look version, as the Weapons screen's page 2 does per
 // cell, so a custom weapon has the same colour on every screen. The slot is the one XP bar the
 // game hid for the call (docs/20); not on the Weapons screen (its grid has no slots).
+// 0.45.0: and its XP bar. Right after this call the ring and the wheel set the slot's bar full,
+// then, if the row exists (+0x00), take its max from row +0x6C and its value from xp[item] >> 5
+// (0033F030-menu-g8.c, 0034CEA0-menu-g8.c). So for the slot's draw row 33 exists, +0x6C is the
+// weapon's span to its next level (0 at the top: the bar stays full, as for a maxed weapon) and
+// xp[33] its progress; all three are put back at the next Item_Colors call and each tick.
+struct SlotSwap {
+    bool on = false;
+    std::uint32_t exists = 0, step = 0;
+    std::int32_t xp = 0;
+};
+SlotSwap g_slot_swap;
+void slot_unswap() {
+    if (!g_slot_swap.on) return;
+    g_slot_swap.on = false;
+    if (!g_backend || !g_backend->ready()) return;
+    g_backend->set_proxy_row_u32(0x00, g_slot_swap.exists);
+    g_backend->set_proxy_row_u32(0x6C, g_slot_swap.step);
+    g_backend->set_proxy_xp(g_slot_swap.xp);
+}
 void slot_colors(std::int32_t item, const std::function<void()>& recolour) {
     if (item != 33 || !g_pages || !g_backend || !g_backend->ready()) return;
     menu_pages::Pages::Screen screen = menu_pages::Pages::kNone;
@@ -1059,15 +1080,33 @@ void slot_colors(std::int32_t item, const std::function<void()>& recolour) {
     if (h == orw::kNoWeapon || !g_registry.valid(h)) return;
     const std::uint32_t word4 = g_backend->proxy_row_u32(0x04);
     const auto version = static_cast<std::uint32_t>(g_backend->look_version(g_registry, h) & 0xFF);
-    if ((word4 & 0xFFu) == version) return;  // already the right colour
-    g_backend->set_proxy_row_u32(0x04, (word4 & 0xFFFFFF00u) | version);
-    recolour();
-    g_backend->set_proxy_row_u32(0x04, word4);
+    if ((word4 & 0xFFu) != version) {
+        g_backend->set_proxy_row_u32(0x04, (word4 & 0xFFFFFF00u) | version);
+        recolour();
+        g_backend->set_proxy_row_u32(0x04, word4);
+    }
+    // The XP bar's inputs, read by the game after this call.
+    std::uint32_t into = 0, span = 0;
+    g_registry.level_progress(h, &into, &span);
+    while (span > (1u << 25)) {  // xp[33] >> 5 must hold `into`
+        span >>= 1;
+        into >>= 1;
+    }
+    if (!g_slot_swap.on) {
+        g_slot_swap.on = true;
+        g_slot_swap.exists = g_backend->proxy_row_u32(0x00);
+        g_slot_swap.step = g_backend->proxy_row_u32(0x6C);
+        g_slot_swap.xp = g_backend->proxy_xp();
+    }
+    g_backend->set_proxy_row_u32(0x00, 1);
+    g_backend->set_proxy_row_u32(0x6C, span);
+    g_backend->set_proxy_xp(static_cast<std::int32_t>(std::min(into, span) << 5));
     static bool logged = false;
     if (!logged) {
         logged = true;
-        log("ring/wheel: custom slots coloured by their own weapon's look version (slot " + std::to_string(bar) + ": " +
-            g_registry.def(h)->id + ", version " + std::to_string(version) + ")");
+        log("ring/wheel: custom slots get their own weapon's colour and XP bar (slot " + std::to_string(bar) + ": " +
+            g_registry.def(h)->id + ", version " + std::to_string(version) + ", XP " + std::to_string(into) + "/" +
+            std::to_string(span) + ")");
     }
 }
 
@@ -1186,6 +1225,7 @@ void play_menu_sound(int sound) {
 }
 
 void on_tick() {
+    slot_unswap();
     if (g_vendor_hooked) {
         s_vendor.preview_tune = static_cast<float>(g_mod->setting<double>("vendor_model_scale"));
         s_vendor.preview_turn[0] = static_cast<float>(g_mod->setting<double>("vendor_model_turn_x"));
@@ -1525,6 +1565,7 @@ void load(openrac::Mod& mod) {
             static bool s_probe = g_mod->setting<bool>("colors_probe");
             s_colors.log = [](const std::string& l) { log(l); };
             mod.hook<h::Item_Colors>([](auto original, std::int32_t item, std::uint32_t a, std::uint32_t b, std::uint32_t c) {
+                slot_unswap();  // 0.45.0: the last slot's XP bar inputs back
                 original(item, a, b, c);
                 if (item == 33 && g_pages && g_backend && g_backend->ready()) {
                     g_pages->native_colors(*g_mod, g_registry, *g_backend, [&] { original(item, a, b, c); });

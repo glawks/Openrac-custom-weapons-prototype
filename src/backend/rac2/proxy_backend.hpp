@@ -172,6 +172,11 @@ public:
     // 0.27.0 (vendor ammo): row 33's ammo, and a pause of the ammo sync while the vendor shows
     // another weapon's ammo through it. Resuming rewrites the bound weapon's cap and ammo.
     std::int32_t proxy_ammo() const { return ready() ? m_engine.ammo(kProxyId) : 0; }
+    // 0.45.0: row 33's XP word (xp[33]), for a ring or wheel slot's XP bar while it is drawn.
+    std::int32_t proxy_xp() const { return ready() ? m_engine.xp(kProxyId) : 0; }
+    void set_proxy_xp(std::int32_t xp) {
+        if (ready()) m_engine.set_xp(kProxyId, xp);
+    }
     void set_proxy_ammo(std::int32_t ammo) {
         if (ready()) m_engine.set_ammo(kProxyId, ammo);
     }
