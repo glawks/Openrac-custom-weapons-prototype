@@ -239,3 +239,21 @@ cut corners kept), the stock picture back on page 1 and after leaving. Send line
 
 Pictures painted into whichever buffer is shown, 6841 see-through texels kept, sharp 1024 picture
 taken by the port, stock picture given back on page 1.
+
+### A3 group 3 run: v2.00 (19 Dec, 0.50.0): PASS
+
+Same as PAL (buffers 0 and 1, see-through texels kept, sharp picture, stock picture given back).
+
+## A3 group 4: vendor on PAL and v2.00 (0.51.0)
+
+PAL and v2.00 now have every group but icons. The vendor list, preview pose table and visited
+flags passed the disc check; the hooks (Vendor_BuildList, Price, DrawList, Item_VersionColor,
+Item_Give) are the SDK's own per disc; the preview's stock mesh is read from the port's
+port/<version>/level_NN/mobys.
+Test (a save that does not own one test weapon; the Lobber is gated to after Siberius by the
+test_lobber_planet setting):
+1. At a vendor: the custom weapon is in the list with its name, price, description and 3D preview
+   (upright, spinning on the spot, clear of the text).
+2. Buy it: bolts taken, the entry goes, the weapon is owned (in hand after).
+3. With it owned and short of ammo: its ammo entry, buy ammo.
+4. Send lines with "vendor".
