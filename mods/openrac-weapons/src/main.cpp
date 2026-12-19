@@ -1422,6 +1422,10 @@ void load(openrac::Mod& mod) {
             g_icons.standin = m == "8" ? 8 : m == "16" ? 16 : m == "32" ? 32 : 0;
             g_icons.max_slots = static_cast<int>(std::lround(g_mod->setting<double>("icon_slots")));
             if (g_pages) g_pages->extra_sharp = [](std::vector<icon_store::Store::SharpPage>& v) { g_icons.sharp_pages(v); };
+            if (g_pages) {
+                g_pages->icon_handle = [](std::uint32_t key) { return g_icons.handle_of_key(key); };
+                g_pages->icon_picture = [](orw::Handle h) { return g_icons.picture_of(h); };
+            }
             log("icons: " + (g_icons.standin ? "stand-ins of " + m + " by " + m + " drawn sharp by the port" : std::string("full 32 by 32 pictures")) +
                 (g_icons.standin && !g_mod->has_sharp_cells() ? " (this OpenRAC has no sharp_cells: stand-ins show as they are)" : ""));
         }

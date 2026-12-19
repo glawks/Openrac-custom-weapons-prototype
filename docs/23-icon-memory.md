@@ -220,3 +220,14 @@ the HUD pool). Slot s has key 61600 + s and its own 16x16 texture; all share the
 
 Test: set the slots to 2 with three owned weapons (all in quick select or not) and watch the
 `icon slot` lines and the icons on the wheel, HUD, page 2 and vendor; then 24 (all keep a slot).
+
+### Milestones 5-6 run 1 (19 Dec, 0.43.0, slots 2)
+
+- Level 9: 2 slots, one block of 5464 bytes, HUD pool 11296 -> 5824.
+- Slots follow quick select: putting the Blaster in a quick select slot from the editor gave it
+  the Lobber's slot (`icon slot 1: handle 2 leaves it`, `handle 3 (key 61601)`); the ring and the
+  wheel showed the right icons, and the Lobber its look's icon.
+- Bug: the Quick Select editor's page 2 grid is drawn by the framework's overlay, which made its
+  pictures from the icon tables and could only read 32x32 pictures, so every weapon with a slot
+  was empty there. 0.43.1: the overlay takes a custom weapon's picture from the framework's own
+  128x128 copy (cached per weapon, since slot keys change hands).

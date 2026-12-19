@@ -191,6 +191,17 @@ struct Store {
     int max_slots = 24;
     static constexpr std::uint32_t kSlotKey = 61600;  // slot s has key kSlotKey + s
 
+    // 0.43.1: the weapon whose icon a key shows now (0 none), and its 128 by 128 RGBA picture,
+    // for the framework's own overlay pages (the editor's page 2), which cannot read a stand-in.
+    orw::Handle handle_of_key(std::uint32_t key) const {
+        if (key >= kSlotKey && key - kSlotKey < slot_owner.size()) return slot_owner[key - kSlotKey];
+        if (key >= kFirstKey && key - kFirstKey < icons.size() && have[key - kFirstKey]) return key - kFirstKey;
+        return orw::kNoWeapon;
+    }
+    const std::vector<std::uint8_t>* picture_of(orw::Handle h) const {
+        return has(h) && !icons[h].big.empty() ? &icons[h].big : nullptr;
+    }
+
     // Milestone 6: gives the slots to the first weapons of `order` that have icons (most wanted
     // first), keeping a weapon in its slot while it stays wanted. A weapon that loses its slot
     // shows its look's icon (installed(h, 0)).

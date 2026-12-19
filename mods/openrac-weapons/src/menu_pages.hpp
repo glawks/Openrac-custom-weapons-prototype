@@ -573,7 +573,26 @@ struct Pages {
     }
 
     // An icon key's picture from the game's icon tables, made once into an overlay picture.
+    // 0.43.1: a custom weapon's own icon picture by key (icon_store), cached by weapon: slot keys
+    // change hands. Set by main.cpp.
+    std::function<orw::Handle(std::uint32_t)> icon_handle;
+    std::function<const std::vector<std::uint8_t>*(orw::Handle)> icon_picture;
     int image_for(openrac::Mod& mod, std::uint32_t key) {
+        if (icon_handle && icon_picture) {
+            const orw::Handle h = icon_handle(key);
+            const std::vector<std::uint8_t>* px = h ? icon_picture(h) : nullptr;
+            if (px) {
+                const std::uint32_t own = 0x80000000u | h;
+                const auto hit = images.find(own);
+                if (hit != images.end()) return hit->second;
+                openrac_overlay_image spec{sizeof spec, icon_store::kBig, icon_store::kBig, px->data(), OPENRAC_OVERLAY_IMAGE_SMOOTH};
+                int id = mod.api().overlay_image_create(mod.handle(), &spec);
+                if (id <= 0) id = -1;
+                images[own] = id;
+                log("icon of handle " + std::to_string(h) + (id > 0 ? " made into overlay picture " + std::to_string(id) : " not made"));
+                return id;
+            }
+        }
         const auto found = images.find(key);
         if (found != images.end()) return found->second;
         int id = -1;
