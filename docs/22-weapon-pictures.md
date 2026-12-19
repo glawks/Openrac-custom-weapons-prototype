@@ -70,4 +70,4 @@ should give their own. Test pictures from the user (the Blaster's lives in blast
   because the mask was read from a buffer that already held our picture. 0.39.2 reads the mask only
   from a buffer still holding the game's picture and keeps it per stock picture index.
 - 0.39.2 PASSED (user, 18 Dec): own pictures with the frame's corners, in any order. 0.39.3 turns the picture probe off by default.
-- 0.40.0: setting test_lobber_planet (default 7, Siberius) gives the Test Lobber a vendor_planet to test the gate (user has visited Oozla, Maktar, Barlow, Notak).
+- 0.40.0: setting test_lobber_planet (default 7, Siberius) gives the Test Lobber a vendor_planet to test the gate (user has visited Oozla, Maktar, Barlow, Notak). PASSED 19 Dec: the Lobber is only sold once Siberius is visited.
