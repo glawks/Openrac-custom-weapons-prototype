@@ -8,7 +8,7 @@
 // as RACRL's icons.h does for one. No mod writes the tables any more.
 //
 // NTSC-U v1.01 addresses (level-program globals, relocated): table pointers 0x1B1888
-// {+0 header, +4 icons, +8 frames, +12 textures, +16 palettes}; HUD pool cursor 0x1B1880, end
+// {+0 header (u16 icon count, scanned up to; 0.41.1 raises it), +4 icons, +8 frames, +12 textures, +16 palettes}; HUD pool cursor 0x1B1880, end
 // 0x1B1884; hud_alloc_mem func_0028B2B8.
 #pragma once
 
@@ -280,6 +280,10 @@ private:
             mem.write<std::uint32_t>(b0 + 8u * (cp + j), pic);
             mem.write<std::uint32_t>(b0 + 8u * (cp + j) + 4, 0);
         }
+        // 0.41.1: the icon count too. Hud_GetIconIndex scans only that many entries (0.41.0 left it,
+        // as RACRL's one icon at the old terminator's place fits within it; a second and third were
+        // past the count, so the game drew the terminator's frame, a crosshair, for the third).
+        mem.write<std::uint16_t>(g, static_cast<std::uint16_t>(n + static_cast<int>(k)));
         // Bank totals (SetupGifPaging and LinkHudBank use them), then the tables themselves.
         for (int i = 1; i <= 4; ++i) {
             mem.write<std::int32_t>(g + 20 + i * 4, mem.read<std::int32_t>(g + 20 + i * 4) + static_cast<std::int32_t>(k));

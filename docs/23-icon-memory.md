@@ -116,4 +116,21 @@ Needs openrac-weapons 0.41.0 and blaster-example 0.6.0 (blaster-example PR 9).
 
 ## Test results
 
-(filled in after the in-game test)
+### Run 1 (19 Dec, openrac-weapons 0.41.0 + blaster-example 0.6.0, NTSC-U)
+
+Memory, from the log (the same tables on both levels: 90 icons, 222 frames, 75 palettes,
+209 textures, so about 3.9 KB per copy):
+
+| Level | Icons | Block | Pictures | Tables | HUD pool free before -> after |
+|---|---|---|---|---|---|
+| 9 | 3 of 3 | 10108 | 6144 | 3964 | 11296 -> 1184 |
+| 3 Endako | 2 of 3 | 8032 | 4096 | 3936 | 9648 -> 1616 (the Blaster, not in quick select, shows its look's icon) |
+
+The old way (each icon with its own table copy, RACRL's) would have used 3 x ~5.9 KB = ~17.8 KB
+on level 9, which does not fit; Endako fitted 1.
+
+Bug: on Weapons page 2 the Test Rifle and Test Lobber showed their own icons, but the Blaster
+showed a crosshair (the terminator's frame). The header's icon count (+0 u16) was left as it
+was; `Hud_GetIconIndex` scans only that many entries, so the third new entry (past the old
+count) was not found. RACRL's single icon took the old terminator's place, inside the count.
+Fixed in 0.41.1: the count goes up by k.
