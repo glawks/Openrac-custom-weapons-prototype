@@ -189,3 +189,5 @@ Setting wheel_native_text (default on); off gives the old overlay text.
 Test (any disc): open the wheel over each custom slot and a stock one: the game's own font and
 layout, right name and ammo, red ammo at 0; pick a slot and check the weapon in hand has its own ammo
 (no ammo carried over from the slot that was hovered).
+0.48.0 run (19 Dec): PASS. The game writes "Test Lobber" (split over two lines as its own names)
+and "20/20" in its own font; the HUD shows the same ammo.
