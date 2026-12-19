@@ -215,3 +215,10 @@ Test (PAL, then v2.00):
 hand and a custom cell picked with Cross (equipped on unpausing), so a thick outline appeared off
 the game's cell. It is now never drawn over a page the game draws; the game's own outline moves to
 the custom weapon once it is in hand.
+
+### A3 group 2 run: PAL (19 Dec, 0.49.0): PASS
+
+Weapons page 2 drawn by the game (stand-in id 9 for unlit cells), L2 back, Cross picks (in hand on
+unpausing, from the Lancer in hand: the case that showed the overlay outline, fixed in 0.49.1);
+editor page 2 drawn by the game, both weapons moved onto the ring (slots 4 and 5), row 33 exists put
+back, and the wheel then switches to them.
