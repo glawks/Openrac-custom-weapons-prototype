@@ -268,3 +268,12 @@ setting disc_check still turns it on).
 Test (PAL, then v2.00): load a save, then the wheel, the editor ring, Weapons and editor page 2 and
 the vendor list show each custom weapon's own icon; after a level change too. Send lines with
 "icons".
+
+### A3 group 4 run: PAL (19 Dec, 0.52.0): one fault
+
+The PAL vendor shows the description ("Test Rifle: Phase 4 test: ...") in the name box as well as
+the top bar; v2.00 shows the name there (user's screenshots). Preview, pose (Lancer 2.8, Gravity
+Bomb 2.4) right. The Text_ById slots are the port's on PAL too (rac2-pal libraries.tsv wraps
+func_002898E8 with host/options.c), so either the PAL name box asks another id or the two slots
+share a buffer. 0.52.1 logs, once each, the text ids the vendor asks while our entry is under the
+cursor and each slot's address.

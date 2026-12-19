@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <set>
 #include <string>
 
 namespace vendor_native {
@@ -43,6 +44,8 @@ constexpr std::int32_t kTextSlot = 0x7F10;
 struct Vendor {
     using TextById = std::int32_t (*)(std::int32_t);
     std::function<void(const std::string&)> log;
+    std::set<std::int32_t> asked_logged;  // 0.52.1 diagnostics
+    unsigned slot_logged = 0;
     std::array<orw::Handle, 64> entry{};  // our weapon at each entry, 0 for the game's
     bool drawing = false;
     int draw_index = 0;       // the next entry whose colour is asked
@@ -433,6 +436,12 @@ struct Vendor {
         if (!text_fn) return 0;
         const std::int32_t at = text_fn(kTextSlot + slot);
         if (at == 0) return 0;
+        if (slot >= 0 && slot < 8 && !(slot_logged & (1u << slot))) {  // 0.52.1: each slot's address, once
+            slot_logged |= 1u << slot;
+            char b[96];
+            std::snprintf(b, sizeof b, "text slot %d at %08x", slot, static_cast<unsigned>(at));
+            if (log) log(b);
+        }
         const auto mem = mod.memory();
         const std::size_t len = std::min<std::size_t>(text.size(), 95);
         for (std::size_t i = 0; i < len; ++i) mem.write<char>(static_cast<std::uint32_t>(at) + static_cast<std::uint32_t>(i), text[i]);
@@ -468,6 +477,15 @@ struct Vendor {
         const auto name_id = static_cast<std::int16_t>(names & 0xFFFF);  // +0x48
         const auto text_id = static_cast<std::int16_t>(texts >> 16);     // +0x46 (decomp PreviewInfo.text)
         const orw::WeaponDef* d = registry.def(h);
+        // 0.52.1: PAL showed the description in the name box too: which ids the vendor asks while
+        // our entry is under the cursor, once each (16 at most).
+        if (asked_logged.size() < 16 && asked_logged.insert(id).second) {
+            char b[160];
+            std::snprintf(b, sizeof b, "vendor: text id 0x%X asked for %s (row 33 name id 0x%X, text id 0x%X; game's text at %08x)",
+                          static_cast<unsigned>(id & 0xFFFF), d->id.c_str(), static_cast<unsigned>(name_id & 0xFFFF),
+                          static_cast<unsigned>(text_id & 0xFFFF), static_cast<unsigned>(got));
+            if (log) log(b);
+        }
         if (id == name_id) return slot_text(mod, 0, d->name);
         if (id == text_id) {
             std::string t = name_open ? std::string(1, name_open) + d->name + std::string(1, name_close) : d->name;
