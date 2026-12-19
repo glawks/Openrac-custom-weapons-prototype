@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.41.1",
+  "version": "0.42.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -92,6 +92,21 @@
       "default": true,
       "section": "Weapons menu pages (phase 5)",
       "description": "Page 2 of the Weapons screen is drawn by the game itself: each custom weapon's own icon, colours and XP bar in its cell. Off: the framework draws them over empty cells (the earlier way). Applies the next time page 2 is opened."
+    },
+    {
+      "key": "icon_standin",
+      "multiplayer": "own",
+      "name": "Custom icons drawn as (milestone 4 test)",
+      "type": "choice",
+      "default": "16",
+      "choices": [
+        {"value": "off", "name": "full 32x32 pictures in game memory (2 KB each)"},
+        {"value": "8", "name": "8x8 stand-ins, picture drawn by the port"},
+        {"value": "16", "name": "16x16 stand-ins, picture drawn by the port"},
+        {"value": "32", "name": "32x32 stand-ins sharing one palette, picture drawn by the port"}
+      ],
+      "section": "Weapons menu pages (phase 5)",
+      "description": "Test of smaller custom icons in the game's HUD memory (docs/23, milestone 4). Applies at the next start."
     },
     {
       "key": "picture_probe",

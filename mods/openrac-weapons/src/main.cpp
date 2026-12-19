@@ -1167,6 +1167,9 @@ void on_tick() {
     if (!g_registry.closed()) {
         g_registry.close();
         log("registration closed: " + std::to_string(g_registry.size()) + " weapons");
+        // 0.42.0: the icon stand-ins' sharp pictures, before any is drawn.
+        if (g_icons.standin && g_pages)
+            log(std::string("icons: stand-ins' sharp pictures ") + (g_pages->send_sharp(*g_mod) ? "given to the port" : "not taken"));
         // 0.22.0: the catalog, read back through the service's own calls (a check for testers).
         for (uint32_t h = 1; h <= svc_count(); ++h) {
             orw_catalog_entry e{};
@@ -1410,6 +1413,14 @@ void load(openrac::Mod& mod) {
         g_vendor_hooked = true;
         s_vendor.log = [](const std::string& l) { log(l); };
         g_icons.log = [](const std::string& l) { log(l); };
+        // 0.42.0 (docs/23 milestone 4): stand-in icons, for the probe.
+        {
+            const std::string m = g_mod->setting<std::string>("icon_standin");
+            g_icons.standin = m == "8" ? 8 : m == "16" ? 16 : m == "32" ? 32 : 0;
+            if (g_pages) g_pages->extra_sharp = [](std::vector<icon_store::Store::SharpPage>& v) { g_icons.sharp_pages(v); };
+            log("icons: " + (g_icons.standin ? "stand-ins of " + m + " by " + m + " drawn sharp by the port" : std::string("full 32 by 32 pictures")) +
+                (g_icons.standin && !g_mod->has_sharp_cells() ? " (this OpenRAC has no sharp_cells: stand-ins show as they are)" : ""));
+        }
         g_icons.installed = [](orw::Handle h, std::uint32_t key) {
             if (g_backend) g_backend->set_icon(g_registry, h, key);
         };

@@ -20,6 +20,7 @@
 // Facts from the 5a probe (18 Dec); the approach is RACRL's grid.h, written anew (no code copied).
 #pragma once
 #include "weapon_picture.hpp"
+#include "icon_store.hpp"
 #include <openrac/mod.hpp>
 
 #include "core/registry.hpp"
@@ -233,28 +234,36 @@ struct Pages {
     std::map<SharpKey, std::vector<std::uint8_t>> sharp_rgb;  // painted colours per (weapon, mask)
     std::vector<std::uint8_t> painting;                      // scratch: the texels to paint
     std::map<std::int32_t, std::vector<std::uint8_t>> stock_clear;  // stock picture index -> its see-through texels
+    // 0.42.0: the icon stand-ins' pages (icon_store), sent in the same call: sharp_cells replaces
+    // all of this mod's pages at once. Set by main.cpp.
+    std::function<void(std::vector<icon_store::Store::SharpPage>&)> extra_sharp;
     bool send_sharp(openrac::Mod& mod) {
         if (!mod.has_sharp_cells() || !picture_of) return false;
-        std::vector<openrac_sharp_cell> cells;
-        cells.reserve(sharp_rgb.size());
+        std::vector<icon_store::Store::SharpPage> all;
         for (auto& [k, rgb] : sharp_rgb) {
             const weapon_picture::Picture* pic = picture_of(k.h);
             if (pic == nullptr) continue;
-            openrac_sharp_cell c{};
-            c.size = sizeof c;
-            c.w = weapon_picture::kSize;
-            c.h = weapon_picture::kSize;
-            c.rgb = rgb.data();
-            c.sharp = pic->sharp.data();
-            cells.push_back(c);
-            if (cells.size() == 64) break;
+            icon_store::Store::SharpPage pg{};
+            pg.cell.size = sizeof pg.cell;
+            pg.cell.w = weapon_picture::kSize;
+            pg.cell.h = weapon_picture::kSize;
+            pg.cell.rgb = rgb.data();
+            pg.cell.sharp = pic->sharp.data();
+            pg.size = weapon_picture::kSize;
+            pg.scale = weapon_picture::kScale;
+            all.push_back(pg);
+            if (all.size() == 32) break;
         }
-        std::vector<openrac_sharp_page> pages(cells.size());
-        for (std::size_t i = 0; i < cells.size(); ++i) {
+        if (extra_sharp) extra_sharp(all);
+        if (all.size() > 64) all.resize(64);
+        std::vector<openrac_sharp_cell> cells(all.size());
+        std::vector<openrac_sharp_page> pages(all.size());
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            cells[i] = all[i].cell;
             pages[i].size = sizeof pages[i];
-            pages[i].width = weapon_picture::kSize;
-            pages[i].height = weapon_picture::kSize;
-            pages[i].scale = weapon_picture::kScale;
+            pages[i].width = all[i].size;
+            pages[i].height = all[i].size;
+            pages[i].scale = all[i].scale;
             pages[i].cells = &cells[i];
             pages[i].count = 1;
         }

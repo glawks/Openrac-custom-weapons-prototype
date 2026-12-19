@@ -149,3 +149,38 @@ The user confirmed (19 Dec) that the crosshair is the Blaster's own icon: milest
 PASS on NTSC-U. (A suspected 64-uploads-a-frame limit in GetFrameTexture, func_0028E640, was
 not the cause; it is still worth knowing for milestone 4: paged HUD textures are uploaded again
 each frame, at most 64, and SetupGifPaging clears their VRAM places each frame.)
+
+## Milestone 4: stand-in textures probe (0.42.0)
+
+How the game draws a HUD icon (decomp, NTSC-U v1.01):
+
+- `GetIconFrame` (func_0028E588): `hud_find_entry_index` scans the icon table to its 0xFFFF
+  terminator; the frame is `first_frame + k`; it fails (frame 0) if the frame's palette or
+  texture data word still has bit 31 (bank not linked).
+- `GetFrameTexture` (func_0028E640): a palette or texture whose VRAM place (u16 at +4) is 0 gets
+  one from the frame's VRAM cursor (palette 0x400, texture `1 << (2 * max(log2 w, log2 h))`)
+  and is queued for upload (at most 64 a frame). Always 8 bits a texel (PSMT8, a 256-colour
+  palette); the texture's size comes only from its log2 w/h bytes, and the sprite is drawn at
+  the size the caller asks, with the whole texture stretched over it.
+- `SetupGifPaging` (func_0027C540) each frame: clears the VRAM place of every texture at or above
+  the display area and of every palette up to bank 1's total (g+0x24), so bank 1 textures
+  (ours) are uploaded again each frame.
+
+So a smaller icon texture is allowed, and many frames can share one palette. The probe (setting
+"Custom icons drawn as", default 16x16) puts the icons in as stand-ins:
+
+- one shared 256-colour palette (1 KB): index = (opacity level << 4) | colour, 16 opacity levels
+  by 16 colours;
+- one S by S texture per icon (S = 8, 16 or 32: 64, 256 or 1024 bytes), its opacity the
+  picture's (averaged down, 16 levels) and its colours a pattern made from the weapon's handle,
+  so no two stand-ins look alike;
+- the port draws each from a 128 by 128 picture (`sharp_cells`, one page per icon, keyed by the
+  stand-in's colours; sent with the weapon pictures' pages, since a call replaces all of a mod's
+  pages). The opacity stays the stand-in's, smoothly scaled.
+
+Cost of k icons: 1024 + S*S*k for pictures, tables as before but one palette entry. With 3 icons
+at 16x16: 1792 bytes of pictures instead of 6144.
+
+What to check: (1) the game draws the stand-ins at full icon size (wheel, HUD, page 2);
+(2) the port replaces them with the sharp picture (if not, a coloured noise square shows);
+(3) how the edges look at 8, 16 and 32 (the opacity is the stand-in's); (4) the memory line.

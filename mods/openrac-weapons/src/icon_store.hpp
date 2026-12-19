@@ -34,8 +34,11 @@ constexpr std::uint32_t kPictureBytes = 2048;  // 1024 palette (256 RGBA, CSM1 o
 constexpr std::uint32_t kFirstKey = 61520;   // key = kFirstKey + handle (stock keys and RACRL's 61515 are below)
 constexpr std::uint32_t kSpare = 512;        // left free in the HUD pool after a batch
 
+constexpr int kBig = 128;  // 0.42.0: the sharp picture's size (stand-in mode)
+
 struct Icon {
     std::array<std::uint8_t, kPictureBytes> planes{};  // as the game reads it
+    std::vector<std::uint8_t> big;                     // kBig x kBig RGBA, fitted the same way
 };
 
 // RGBA (w by h) to the game's icon: fitted, kept in shape, into 32 by 32 (the rest see-through),
@@ -46,30 +49,50 @@ inline bool make(const std::uint8_t* rgba, int w, int h, Icon* out, std::string*
         *why = "no pixels, or a size out of 1..4096";
         return false;
     }
-    const float scale = static_cast<float>(kSide) / static_cast<float>(std::max(w, h));
-    const float bw = w * scale, bh = h * scale;
-    const float bx = (kSide - bw) * 0.5f, by = (kSide - bh) * 0.5f;
-    std::vector<std::array<float, 4>> px(kSide * kSide);
-    constexpr int kGrid = 8;
-    for (int y = 0; y < kSide; ++y)
-        for (int x = 0; x < kSide; ++x) {
-            float a = 0, r = 0, g = 0, b = 0;
-            for (int j = 0; j < kGrid; ++j)
-                for (int i = 0; i < kGrid; ++i) {
-                    const float u = x + (i + 0.5f) / kGrid, v = y + (j + 0.5f) / kGrid;
-                    if (u < bx || u >= bx + bw || v < by || v >= by + bh) continue;
-                    const int sx = std::clamp(static_cast<int>((u - bx) / scale), 0, w - 1);
-                    const int sy = std::clamp(static_cast<int>((v - by) / scale), 0, h - 1);
-                    const std::uint8_t* p = rgba + (static_cast<std::size_t>(sy) * w + sx) * 4;
-                    const float pa = p[3];
-                    a += pa;
-                    r += p[0] * pa;
-                    g += p[1] * pa;
-                    b += p[2] * pa;
-                }
-            px[static_cast<std::size_t>(y) * kSide + x] =
-                a > 0 ? std::array<float, 4>{r / a, g / a, b / a, a / (kGrid * kGrid)} : std::array<float, 4>{0, 0, 0, 0};
+    // Fitted, kept in shape, into side x side; each texel the average of a grid of samples.
+    auto fit = [&](int side, int grid) {
+        const float scale = static_cast<float>(side) / static_cast<float>(std::max(w, h));
+        const float bw = w * scale, bh = h * scale;
+        const float bx = (side - bw) * 0.5f, by = (side - bh) * 0.5f;
+        std::vector<std::array<float, 4>> out(static_cast<std::size_t>(side) * side);
+        for (int y = 0; y < side; ++y)
+            for (int x = 0; x < side; ++x) {
+                float a = 0, r = 0, g = 0, b = 0;
+                for (int j = 0; j < grid; ++j)
+                    for (int i = 0; i < grid; ++i) {
+                        const float u = x + (i + 0.5f) / grid, v = y + (j + 0.5f) / grid;
+                        if (u < bx || u >= bx + bw || v < by || v >= by + bh) continue;
+                        const int sx = std::clamp(static_cast<int>((u - bx) / scale), 0, w - 1);
+                        const int sy = std::clamp(static_cast<int>((v - by) / scale), 0, h - 1);
+                        const std::uint8_t* p = rgba + (static_cast<std::size_t>(sy) * w + sx) * 4;
+                        const float pa = p[3];
+                        a += pa;
+                        r += p[0] * pa;
+                        g += p[1] * pa;
+                        b += p[2] * pa;
+                    }
+                out[static_cast<std::size_t>(y) * side + x] =
+                    a > 0 ? std::array<float, 4>{r / a, g / a, b / a, a / (grid * grid)} : std::array<float, 4>{0, 0, 0, 0};
+            }
+        return out;
+    };
+    const std::vector<std::array<float, 4>> px = fit(kSide, 8);
+    {
+        const std::vector<std::array<float, 4>> hi = fit(kBig, 4);
+        // Where it is see-through, the picture's average colour (no dark fringe when scaled).
+        float sum[3] = {0, 0, 0}, wsum = 0;
+        for (const auto& c : hi) {
+            for (int k = 0; k < 3; ++k) sum[k] += c[static_cast<std::size_t>(k)] * c[3];
+            wsum += c[3];
         }
+        out->big.assign(static_cast<std::size_t>(kBig) * kBig * 4, 0);
+        for (std::size_t i = 0; i < hi.size(); ++i)
+            for (int k = 0; k < 4; ++k) {
+                float v = hi[i][static_cast<std::size_t>(k)];
+                if (k < 3 && hi[i][3] < 1.0f) v = wsum > 0 ? sum[k] / wsum : 0.0f;
+                out->big[i * 4 + static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(std::clamp(std::lround(v), 0L, 255L));
+            }
+    }
     // Each texel as the game's RGBA (alpha 0..0x80).
     auto word = [](const std::array<float, 4>& c) {
         const auto q = [](float v) { return static_cast<std::uint32_t>(std::clamp(std::lround(v), 0L, 255L)); };
@@ -156,8 +179,53 @@ struct Store {
         }
         icons[h] = icon;
         have[h] = true;
+        if (h < sharp_rgb.size()) sharp_rgb[h].clear();
     }
     bool has(orw::Handle h) const { return h < have.size() && have[h]; }
+
+    // 0.42.0 (milestone 4 probe, setting icon_standin): 0 = each icon its own 32 by 32 picture;
+    // 8, 16 or 32 = stand-ins of that size sharing one palette, drawn by the port from a 128 by 128
+    // picture (sharp_cells). Set before the first level load.
+    int standin = 0;
+
+    // The stand-ins' sharper pictures, one page per icon (S by S, scale 128 / S), for sharp_cells.
+    // The data stays owned by the store.
+    struct SharpPage { openrac_sharp_cell cell; int size, scale; };
+    void sharp_pages(std::vector<SharpPage>& out) {
+        if (standin == 0) return;
+        const int S = standin, scale = kBig / S;
+        for (orw::Handle h = 0; h < icons.size(); ++h) {
+            if (!have[h]) continue;
+            if (sharp_rgb.size() <= h) {
+                sharp_rgb.resize(h + 1);
+                sharp_big.resize(h + 1);
+            }
+            if (sharp_rgb[h].empty()) {
+                const std::vector<std::uint8_t> tex = standin_texels(h);
+                sharp_rgb[h].resize(static_cast<std::size_t>(S) * S * 3);
+                for (int i = 0; i < S * S; ++i) {
+                    const int col = tex[static_cast<std::size_t>(i)] & 15;
+                    const std::uint32_t c = colour(col);
+                    for (int k = 0; k < 3; ++k) sharp_rgb[h][static_cast<std::size_t>(i) * 3 + k] = static_cast<std::uint8_t>(c >> (8 * k));
+                }
+                sharp_big[h].resize(static_cast<std::size_t>(kBig) * kBig * 3);
+                for (int i = 0; i < kBig * kBig; ++i)
+                    for (int k = 0; k < 3; ++k)
+                        sharp_big[h][static_cast<std::size_t>(i) * 3 + k] = icons[h].big[static_cast<std::size_t>(i) * 4 + k];
+            }
+            SharpPage pg{};
+            pg.cell.size = sizeof pg.cell;
+            pg.cell.x = 0;
+            pg.cell.y = 0;
+            pg.cell.w = S;
+            pg.cell.h = S;
+            pg.cell.rgb = sharp_rgb[h].data();
+            pg.cell.sharp = sharp_big[h].data();
+            pg.size = S;
+            pg.scale = scale;
+            out.push_back(pg);
+        }
+    }
     std::size_t count() const { return static_cast<std::size_t>(std::count(have.begin(), have.end(), true)); }
 
     // Once per level load, in play: one batch for every icon that fits, in `order` (most wanted
@@ -169,6 +237,46 @@ struct Store {
     }
 
 private:
+    std::vector<std::vector<std::uint8_t>> sharp_rgb, sharp_big;  // by handle (stand-in mode)
+
+    // The shared palette: index (alpha level << 4) | colour, 16 levels of see-through (0..0x80) by
+    // 16 colours that only tell the stand-ins apart (the port draws the real picture).
+    static std::uint32_t colour(int c) {
+        return static_cast<std::uint32_t>((c & 3) * 85) | static_cast<std::uint32_t>(((c >> 2) & 3) * 85) << 8 | 170u << 16;
+    }
+    static std::vector<std::uint8_t> shared_palette() {
+        std::vector<std::uint8_t> pal(1024, 0);
+        for (int i = 0; i < 256; ++i) {
+            const std::uint32_t rgb = colour(i & 15);
+            const std::uint32_t a = static_cast<std::uint32_t>(((i >> 4) * 128 + 7) / 15);
+            const std::size_t at = static_cast<std::size_t>(weapon_picture::csm1(i)) * 4;
+            for (int k = 0; k < 3; ++k) pal[at + static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(rgb >> (8 * k));
+            pal[at + 3] = static_cast<std::uint8_t>(a);
+        }
+        return pal;
+    }
+    // A stand-in's texels: its colour pattern (from the handle, so no two match) and its picture's
+    // opacity averaged down to S by S, in 16 levels.
+    std::vector<std::uint8_t> standin_texels(orw::Handle h) const {
+        const int S = standin, cell = kBig / S;
+        std::vector<std::uint8_t> out(static_cast<std::size_t>(std::max(16, S * S)), 0);
+        const Icon& ic = icons[h];
+        for (int y = 0; y < S; ++y)
+            for (int x = 0; x < S; ++x) {
+                std::uint32_t sum = 0;
+                for (int j = 0; j < cell; ++j)
+                    for (int i = 0; i < cell; ++i)
+                        sum += ic.big[(static_cast<std::size_t>(y * cell + j) * kBig + static_cast<std::size_t>(x * cell + i)) * 4 + 3];
+                const int level = static_cast<int>((sum * 15u + 255u * cell * cell / 2) / (255u * cell * cell));
+                std::uint32_t z = (h * 2654435761u) ^ (static_cast<std::uint32_t>(x) * 40503u) ^ (static_cast<std::uint32_t>(y) * 9973u * 31u);
+                z ^= z >> 13;
+                z *= 0x5bd1e995u;
+                z ^= z >> 15;
+                out[static_cast<std::size_t>(y) * S + x] = static_cast<std::uint8_t>((std::min(level, 15) << 4) | (z & 15u));
+            }
+        return out;
+    }
+
     std::vector<Icon> icons;  // by handle
     std::vector<bool> have;
     std::uint32_t done = ~0u;
@@ -228,33 +336,54 @@ private:
         std::vector<orw::Handle> want;
         for (orw::Handle h : order)
             if (has(h) && std::find(want.begin(), want.end(), h) == want.end()) want.push_back(h);
-        const auto tables_bytes = [&](std::uint32_t k) { return 8u * (n + k) + 4u * (p + k) + 8u * (t + k) + 8u * (c + k); };
+        // 0.42.0: stand-in mode (S = standin, 8/16/32): one palette shared by every icon and an S by S
+        // texture each; the port draws the full picture over it (sharp_cells). Else each icon has
+        // its own 256-colour palette and 32 by 32 texture.
+        const std::uint32_t S = static_cast<std::uint32_t>(standin);
+        const std::uint32_t tex_bytes = S ? std::max(16u, S * S) : 1024u;
+        const std::uint32_t log2s = S == 8 ? 3u : S == 16 ? 4u : 5u;
+        const auto pals = [&](std::uint32_t k) { return S ? (k ? 1u : 0u) : k; };
+        const auto pictures_bytes = [&](std::uint32_t k) { return 1024u * pals(k) + tex_bytes * k; };
+        const auto tables_bytes = [&](std::uint32_t k) { return 8u * (n + k) + 4u * (p + k) + 8u * (t + k) + 8u * (c + pals(k)); };
         const std::uint32_t pool = mem.read<std::uint32_t>(pool_at), pool_end = mem.read<std::uint32_t>(pool_end_at);
         const std::int64_t free_before = static_cast<std::int64_t>(pool_end) - static_cast<std::int64_t>(pool);
         std::uint32_t k = static_cast<std::uint32_t>(want.size());
-        while (k > 0 && static_cast<std::int64_t>(kPictureBytes * k + tables_bytes(k) + kSpare) > free_before) --k;
+        while (k > 0 && static_cast<std::int64_t>(pictures_bytes(k) + tables_bytes(k) + kSpare) > free_before) --k;
         if (k == 0) {
-            std::snprintf(b, sizeof b, "the HUD pool has %lld bytes free; one icon needs %u (tables %u + picture %u) + %u spare",
-                          static_cast<long long>(free_before), kPictureBytes + tables_bytes(1), tables_bytes(1), kPictureBytes, kSpare);
+            std::snprintf(b, sizeof b, "the HUD pool has %lld bytes free; one icon needs %u (tables %u + pictures %u) + %u spare",
+                          static_cast<long long>(free_before), pictures_bytes(1) + tables_bytes(1), tables_bytes(1), pictures_bytes(1), kSpare);
             return fail(b);
         }
-        const std::uint32_t bytes = kPictureBytes * k + tables_bytes(k);
+        const std::uint32_t kp = pals(k);
+        const std::uint32_t bytes = pictures_bytes(k) + tables_bytes(k);
         const std::uint32_t block = alloc(static_cast<int>(bytes), 0, 0, 0);
         if (!valid(block) || !valid(block + bytes)) return fail("hud_alloc_mem gave no block");
-        const std::uint32_t e = block + kPictureBytes * k, q = e + 8u * (n + k), a = q + 4u * (p + k), b0 = a + 8u * (t + k);
-        // Pictures.
-        for (std::uint32_t j = 0; j < k; ++j)
-            std::memcpy(mem.pointer(block + kPictureBytes * j), icons[want[j]].planes.data(), kPictureBytes);
+        const std::uint32_t texels = block + 1024u * kp;  // stand-in mode: after the shared palette
+        const std::uint32_t e = block + pictures_bytes(k), q = e + 8u * (n + k), a = q + 4u * (p + k), b0 = a + 8u * (t + k);
+        // Pictures: [palette][textures] in stand-in mode, [palette, texels] per icon otherwise.
+        auto palette_at = [&](std::uint32_t j) { return S ? block : block + kPictureBytes * j; };
+        auto texture_at = [&](std::uint32_t j) { return S ? texels + tex_bytes * j : block + kPictureBytes * j + 1024u; };
+        if (S) {
+            const std::vector<std::uint8_t> pal = shared_palette();
+            std::memcpy(mem.pointer(block), pal.data(), 1024);
+            for (std::uint32_t j = 0; j < k; ++j) {
+                const std::vector<std::uint8_t> tex = standin_texels(want[j]);
+                std::memcpy(mem.pointer(texture_at(j)), tex.data(), tex.size());
+            }
+        } else {
+            for (std::uint32_t j = 0; j < k; ++j)
+                std::memcpy(mem.pointer(block + kPictureBytes * j), icons[want[j]].planes.data(), kPictureBytes);
+        }
         // Icons: the stock ones, ours before the terminator, then the terminator (and any after it).
         for (int i = 0; i < n; ++i) {
             const std::uint32_t to = static_cast<std::uint32_t>(i < last ? i : i + static_cast<int>(k));
             mem.write<std::uint32_t>(e + 8u * to, mem.read<std::uint32_t>(elem + 8u * i));
             mem.write<std::uint32_t>(e + 8u * to + 4, mem.read<std::uint32_t>(elem + 8u * i + 4));
         }
-        // Frames: later banks' palettes and textures move up by k.
+        // Frames: later banks' palettes move up by kp, textures by k.
         for (int i = 0; i < p; ++i) {
             int clut = mem.read<std::uint16_t>(frames + 4u * i), img = mem.read<std::uint16_t>(frames + 4u * i + 2);
-            if (clut >= cp && clut < c) clut += static_cast<int>(k);
+            if (clut >= cp && clut < c) clut += static_cast<int>(kp);
             if (img >= tp && img < t) img += static_cast<int>(k);
             mem.write<std::uint16_t>(q + 4u * i, static_cast<std::uint16_t>(clut));
             mem.write<std::uint16_t>(q + 4u * i + 2, static_cast<std::uint16_t>(img));
@@ -265,28 +394,27 @@ private:
             mem.write<std::uint32_t>(a + 8u * to + 4, mem.read<std::uint32_t>(textures + 8u * i + 4));
         }
         for (int i = 0; i < c; ++i) {
-            const std::uint32_t to = static_cast<std::uint32_t>(i < cp ? i : i + static_cast<int>(k));
+            const std::uint32_t to = static_cast<std::uint32_t>(i < cp ? i : i + static_cast<int>(kp));
             mem.write<std::uint32_t>(b0 + 8u * to, mem.read<std::uint32_t>(palettes + 8u * i));
             mem.write<std::uint32_t>(b0 + 8u * to + 4, mem.read<std::uint32_t>(palettes + 8u * i + 4));
         }
-        for (std::uint32_t j = 0; j < k; ++j) {
-            const std::uint32_t pic = block + kPictureBytes * j;
-            mem.write<std::uint32_t>(e + 8u * (last + j), key_of(want[j]) | (1u << 16));  // id, 1 frame
-            mem.write<std::uint32_t>(e + 8u * (last + j) + 4, static_cast<std::uint32_t>(p) + j);  // its first frame
-            mem.write<std::uint16_t>(q + 4u * (p + j), static_cast<std::uint16_t>(cp + static_cast<int>(j)));
-            mem.write<std::uint16_t>(q + 4u * (p + j) + 2, static_cast<std::uint16_t>(tp + static_cast<int>(j)));
-            mem.write<std::uint32_t>(a + 8u * (tp + j), pic + 1024);
-            mem.write<std::uint32_t>(a + 8u * (tp + j) + 4, 0x05050000u);  // 32 by 32
-            mem.write<std::uint32_t>(b0 + 8u * (cp + j), pic);
+        for (std::uint32_t j = 0; j < kp; ++j) {
+            mem.write<std::uint32_t>(b0 + 8u * (cp + j), palette_at(j));
             mem.write<std::uint32_t>(b0 + 8u * (cp + j) + 4, 0);
         }
-        // 0.41.1: the icon count too. Hud_GetIconIndex scans only that many entries (0.41.0 left it,
-        // as RACRL's one icon at the old terminator's place fits within it; a second and third were
-        // past the count, so the game drew the terminator's frame, a crosshair, for the third).
+        for (std::uint32_t j = 0; j < k; ++j) {
+            mem.write<std::uint32_t>(e + 8u * (last + j), key_of(want[j]) | (1u << 16));  // id, 1 frame
+            mem.write<std::uint32_t>(e + 8u * (last + j) + 4, static_cast<std::uint32_t>(p) + j);  // its first frame
+            mem.write<std::uint16_t>(q + 4u * (p + j), static_cast<std::uint16_t>(cp + static_cast<int>(S ? 0 : j)));
+            mem.write<std::uint16_t>(q + 4u * (p + j) + 2, static_cast<std::uint16_t>(tp + static_cast<int>(j)));
+            mem.write<std::uint32_t>(a + 8u * (tp + j), texture_at(j));
+            mem.write<std::uint32_t>(a + 8u * (tp + j) + 4, (log2s << 16) | (log2s << 24));  // VRAM place 0, log2 w, log2 h
+        }
+        // 0.41.1: the icon count too (the framework's own overlay lookup stops there).
         mem.write<std::uint16_t>(g, static_cast<std::uint16_t>(n + static_cast<int>(k)));
         // Bank totals (SetupGifPaging and LinkHudBank use them), then the tables themselves.
         for (int i = 1; i <= 4; ++i) {
-            mem.write<std::int32_t>(g + 20 + i * 4, mem.read<std::int32_t>(g + 20 + i * 4) + static_cast<std::int32_t>(k));
+            mem.write<std::int32_t>(g + 20 + i * 4, mem.read<std::int32_t>(g + 20 + i * 4) + static_cast<std::int32_t>(kp));
             mem.write<std::int32_t>(g + 52 + i * 4, mem.read<std::int32_t>(g + 52 + i * 4) + static_cast<std::int32_t>(k));
         }
         mem.write<std::uint32_t>(hp + 4, e);
@@ -296,9 +424,10 @@ private:
         const std::int64_t free_after = static_cast<std::int64_t>(mem.read<std::uint32_t>(pool_end_at)) -
                                         static_cast<std::int64_t>(mem.read<std::uint32_t>(pool_at));
         std::snprintf(b, sizeof b,
-                      "icons for level %d: %u of %zu installed in one block of %u bytes at %x (pictures %u, tables %u: "
+                      "icons for level %d (%s): %u of %zu installed in one block of %u bytes at %x (pictures %u, tables %u: "
                       "%d icons, %d frames, %d palettes, %d textures); HUD pool free %lld -> %lld",
-                      level, k, want.size(), bytes, block, kPictureBytes * k, tables_bytes(k), n, p, c, t,
+                      level, S == 0 ? "full 32x32" : S == 8 ? "stand-ins 8x8" : S == 16 ? "stand-ins 16x16" : "stand-ins 32x32",
+                      k, want.size(), bytes, block, pictures_bytes(k), tables_bytes(k), n, p, c, t,
                       static_cast<long long>(free_before), static_cast<long long>(free_after));
         if (log) log(b);
         for (std::uint32_t j = 0; j < k; ++j)
