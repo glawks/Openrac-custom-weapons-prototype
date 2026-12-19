@@ -132,3 +132,15 @@ Phase 5 extras off, as expected.
 Editor recognised (relocated page 0x284F38), editor panel (250, 200, as NTSC-U), fields (side 0,
 ring 0, cursor 0,0, item 30), ring XP bars 8/8; preview pose table (Lancer size 2.8, Gravity Bomb
 2.4). Together with run 1, all PAL addresses in Disc::Ui are confirmed. v2.00 next.
+
+### A2 run 3: v2.00 (19 Dec, 0.46.1): every check PASS
+
+All five functions, arena pointer (0x1A9054 -> 0x1FB8000), last held, icon tables (90 icons), HUD
+pool (11296 free), closed selection, wheel open, visited flags, Weapons page (relocated 0x285370),
+grid 24/24, panel (250, 207), cursor, icon widget, XP meter, picture stream, editor (relocated
+0x285688), editor panel (250, 200), fields, ring XP bars, vendor list (11 entries), preview pose
+table (2.8 / 2.4).
+One early FAIL then PASS: "wheel cache = quick select" right after the save loaded (slots 3 and 4
+held 33 from the core's slot restore while the game's wheel cache was still empty for them, since
+the Phase 5 extras that rebuild it are off on v2). Later it passed. Not an address problem.
+With runs 1 to 3, every Disc::Ui address is confirmed on PAL and v2.00. Next: A3.
