@@ -1537,6 +1537,9 @@ void load(openrac::Mod& mod) {
     // 0.26.0: custom weapons in the vendor's own list (vendor_native.hpp, docs/19). 0.46.0: on
     // any disc with feature groups on (NTSC-U v1.01 so far; docs/24).
     // 0.47.0 (docs/24 A3): each part only on a disc whose group is on.
+    // 0.48.1: its log on every disc (the wheel's name uses its text slots without the vendor group;
+    // 0.48.0 on v2.00 threw "bad function call" at the first name).
+    s_vendor.log = [](const std::string& l) { log(l); };
     const auto ok = [] { return g_vendor_hooked && g_backend && g_backend->ready() && g_vendor_on; };
     if (r2::ui_on(r2::kUiIcons)) {
         g_icons.log = [](const std::string& l) { log(l); };
@@ -1560,7 +1563,6 @@ void load(openrac::Mod& mod) {
     if (r2::ui_on(r2::kUiVendor)) {
         g_vendor_on = g_mod->setting<bool>("vendor_shop");
         g_vendor_hooked = true;
-        s_vendor.log = [](const std::string& l) { log(l); };
         // 0.30.0: a stock class's mesh middle, from the port's own .glb of it
         // (rac2 data: port/<version>/level_NN/mobys/moby_<class>.glb), found once per class.
         // 0.31.0: and its size (out[3], the box's diagonal).

@@ -191,3 +191,23 @@ layout, right name and ammo, red ammo at 0; pick a slot and check the weapon in 
 (no ammo carried over from the slot that was hovered).
 0.48.0 run (19 Dec): PASS. The game writes "Test Lobber" (split over two lines as its own names)
 and "20/20" in its own font; the HUD shows the same ammo.
+
+### A3 group 1 run: v2.00 (19 Dec, 0.48.0): PASS, one fix
+
+Slots 3 and 4, switching both ways, save/load, back in hand after the level start, native name and
+ammo. One "exception in Text_ById: bad function call" at the first wheel name: the vendor object's
+text slots log through its `log`, which was only set with the vendor group. 0.48.1 sets it on every
+disc. (The early "wheel cache" FAIL after the load is the cache rebuild, as before.)
+
+## A3 group 2: Weapons and editor page 2 on PAL and v2.00 (0.49.0)
+
+PAL and v2.00 now have kUiWheel | kUiPages (also carries the 0.48.1 fix). Every address the pages
+use passed the disc check (grid, panel, cursor, icon widget, XP meter, editor panel and fields).
+Icons on page 2 are the look's (framework icons are group 5); no custom picture yet (group 3).
+Test (PAL, then v2.00):
+1. Pause, Weapons screen, R2: page 2 shows the custom weapons drawn by the game: per-cell XP bars,
+   only the weapon in hand outlined, name and ammo under the cursor. L2 back to page 1.
+2. Cross on a custom cell (equips it after unpausing).
+3. Quick Select editor, R2: page 2 grid; put a custom weapon on the ring; L2 back; leave and play:
+   the slot holds that weapon.
+4. Send the log (lines with "page 2", "quick select editor").

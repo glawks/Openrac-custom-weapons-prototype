@@ -156,7 +156,7 @@ inline constexpr Disc kDiscs[] = {
      0x001395E8u, 0x00139708u, 0x001398E8u,
      0x001A7B08u, 0x001A7B40u, 0x001A7B80u, 0x001A7BB8u, 0x001A7BF0u,
      0x002403C0u,
-     {kUiWheel,  // 0.47.0 (docs/24 A3): groups on one at a time
+     {kUiWheel | kUiPages,  // docs/24 A3: groups on one at a time (0.47.0 wheel, 0.49.0 pages)
       0x001A8C60u, 0x001A8DACu, 0x001F2840u, 0x00259D40u, 0x0025A058u, 0x00259F58u, 0x00259E70u,
       0x001B1888u, 0x001B1880u, 0x0021F240u, 0x00255330u, 0x001A8DD8u,
       0x001B18F8u, 0x001B1900u, 0x001B18D0u, 0x001B18D4u, 0x001A8DF8u, 0x001A7A8Cu, 0x001A7C50u,
@@ -170,7 +170,7 @@ inline constexpr Disc kDiscs[] = {
      0x00139568u, 0x00139688u, 0x00139868u,
      0x001A7A88u, 0x001A7AC0u, 0x001A7B00u, 0x001A7B38u, 0x001A7B70u,
      0x00240340u,
-     {kUiWheel,  // 0.47.0 (docs/24 A3)
+     {kUiWheel | kUiPages,  // docs/24 A3 (0.47.0 wheel, 0.49.0 pages)
       0x001A8BB0u, 0x001A8D04u, 0x001F27C0u, 0x00259D20u, 0x0025A038u, 0x00259F38u, 0x00259E50u,
       0x001B1808u, 0x001B1800u, 0x0021F1C0u, 0x002552B0u, 0x001A8D28u,
       0x001B1878u, 0x001B1880u, 0x001B1858u, 0x001B185Cu, 0x001A8D48u, 0x001A7A0Cu, 0x001A7BD0u,
