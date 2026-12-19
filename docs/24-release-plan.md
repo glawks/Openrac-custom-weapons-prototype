@@ -222,3 +222,15 @@ Weapons page 2 drawn by the game (stand-in id 9 for unlit cells), L2 back, Cross
 unpausing, from the Lancer in hand: the case that showed the overlay outline, fixed in 0.49.1);
 editor page 2 drawn by the game, both weapons moved onto the ring (slots 4 and 5), row 33 exists put
 back, and the wheel then switches to them.
+
+### A3 group 2 run: v2.00 (19 Dec, 0.49.1): PASS
+
+Weapons page 2 and editor page 2 drawn by the game, L2 and leaving put row 33 back, editor puts
+both weapons on the ring (slots 3 and 4), the wheel then binds and switches to them.
+
+## A3 group 3: weapon pictures on PAL and v2.00 (0.50.0)
+
+PAL and v2.00 now have kUiWheel | kUiPages | kUiPictures. The picture stream address passed the
+disc check on both (state 2, 256x256).
+Test: Weapons screen page 2, cursor over each custom weapon: its own picture (sharp, the frame's
+cut corners kept), the stock picture back on page 1 and after leaving. Send lines with "picture".
