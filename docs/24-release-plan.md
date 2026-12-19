@@ -234,3 +234,8 @@ PAL and v2.00 now have kUiWheel | kUiPages | kUiPictures. The picture stream add
 disc check on both (state 2, 256x256).
 Test: Weapons screen page 2, cursor over each custom weapon: its own picture (sharp, the frame's
 cut corners kept), the stock picture back on page 1 and after leaving. Send lines with "picture".
+
+### A3 group 3 run: PAL (19 Dec, 0.50.0): PASS
+
+Pictures painted into whichever buffer is shown, 6841 see-through texels kept, sharp 1024 picture
+taken by the port, stock picture given back on page 1.
