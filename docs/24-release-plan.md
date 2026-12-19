@@ -114,3 +114,15 @@ Test (PAL, then v2.00; a save with a few weapons in quick select):
 3. Visit a vendor and scroll its list.
 4. Send the log lines starting `disc check`. (Optional: the same on NTSC-U v1.01 with the setting
    on, as the comparison: everything should pass there.)
+
+### A2 run 1: PAL (19 Dec, 0.46.0)
+
+PASS: all five functions, arena pointer (0x1A90CC -> 0x1FB8000), last held, icon tables (90
+icons, first key 0xEAA9), HUD pool (17488 free on level 2), wheel cache = quick select, closed
+selection, wheel open (HUD element 3), visited flags, Weapons page recognised (relocated 0x284C20),
+Weapons grid 24/24 stock ids, panel (250, 207, as NTSC-U), cursor, icon widget, XP meter, picture
+stream (256x256), vendor list (4 entries, kinds right).
+FAIL: preview pose table, but the check was wrong: it read the turn's w (+0x0C, 0 by design), not
+the size (+0x1C). Fixed in 0.46.1. Not yet seen: the Quick Select editor (not opened).
+Also seen: on PAL the core already shows custom weapons in the wheel (Phase 3/4 work), with the
+Phase 5 extras off, as expected.

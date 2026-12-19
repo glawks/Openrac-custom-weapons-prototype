@@ -156,7 +156,8 @@ struct Check {
             }
             const std::uint32_t pose = mod.relocate_level(0, u.pose_table);
             if (valid(pose)) {
-                const float s30 = mem.read<float>(pose + 64 * 30 + 12), s42 = mem.read<float>(pose + 64 * 42 + 12);
+                // 0.46.1: the size is the place's w (+0x1C); 0.46.0 read the turn's w (+0x0C), 0 by design.
+                const float s30 = mem.read<float>(pose + 64 * 30 + 28), s42 = mem.read<float>(pose + 64 * 42 + 28);
                 result("preview pose table", sane(s30, 0.01f, 100.0f) && sane(s42, 0.01f, 100.0f),
                        "Lancer size " + std::to_string(s30) + ", Gravity Bomb " + std::to_string(s42));
             } else {
