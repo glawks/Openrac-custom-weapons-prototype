@@ -490,7 +490,7 @@ struct Vendor {
 
     // Text_ById, after the original (`got` is its answer): ours for row 33's name and description
     // while our entry is under the cursor. Returns the address to give the game.
-    std::int32_t text(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend,
+    std::int32_t text(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend,
                       std::int32_t id, std::int32_t got) {
         // Learn the colour codes the game puts around a description's name ("\x??Name\x??: ...").
         if (name_open == 0 && got != 0) {
@@ -509,6 +509,16 @@ struct Vendor {
             }
         }
         if (id >= kTextSlot && id < kTextSlot + 8) return got;
+        // 0.52.4: the ids are swapped at the first text asked for a newly chosen entry (0.52.3 did
+        // it each tick, so the name box drew the description for a frame first).
+        const bool was_swapped = ids_swapped;
+        tick_text_ids(mod, registry, backend);
+        // This very ask used the old shared id: the description (the top bar is set once per
+        // entry; the name box is drawn again each frame, so it is right from the next one).
+        if (ids_swapped && !was_swapped && id == static_cast<std::int32_t>(saved_08) && text_fn) {
+            const std::int32_t at = text_fn(kTextSlot + 1);  // filled by tick_text_ids
+            if (at != 0) return at;
+        }
         const orw::Handle h = at_cursor(mod);
         if (h == orw::kNoWeapon) return got;
         const std::uint32_t names = backend.proxy_row_u32(0x48 & ~3u);

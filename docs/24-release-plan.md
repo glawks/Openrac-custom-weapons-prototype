@@ -289,3 +289,7 @@ two are both 0, so they cannot be told apart by id. 0.52.3: when +0x08 equals +0
 text slot ids (0x7F10 name, 0x7F11 description) while our weapon entry is under the cursor; the
 words go back after (only if the row still holds ours). NTSC-U and v2.00 rows have distinct ids, so
 nothing changes there. The 0.52.2 guess is removed.
+0.52.3 run (PAL): name box right, but the description showed for a moment first (the swap ran
+each tick, after the first frame drew). 0.52.4 swaps at the first text the game asks for a newly
+chosen entry (inside the Text_ById hook) and answers that ask with the description (the top bar is
+set once per entry; the name box is drawn again next frame).
