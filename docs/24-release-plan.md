@@ -293,3 +293,4 @@ nothing changes there. The 0.52.2 guess is removed.
 each tick, after the first frame drew). 0.52.4 swaps at the first text the game asks for a newly
 chosen entry (inside the Text_ById hook) and answers that ask with the description (the top bar is
 set once per entry; the name box is drawn again next frame).
+0.52.4 run (PAL): still a flash, so the first ask is the name box: 0.52.5 answers it with the name.

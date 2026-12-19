@@ -513,10 +513,11 @@ struct Vendor {
         // it each tick, so the name box drew the description for a frame first).
         const bool was_swapped = ids_swapped;
         tick_text_ids(mod, registry, backend);
-        // This very ask used the old shared id: the description (the top bar is set once per
-        // entry; the name box is drawn again each frame, so it is right from the next one).
+        // This very ask used the old shared id. 0.52.5: it is the name box's (0.52.4 answered the
+        // description and the PAL name box still showed it for a frame); the top bar asks after
+        // the swap, with slot 1's id.
         if (ids_swapped && !was_swapped && id == static_cast<std::int32_t>(saved_08) && text_fn) {
-            const std::int32_t at = text_fn(kTextSlot + 1);  // filled by tick_text_ids
+            const std::int32_t at = text_fn(kTextSlot);  // filled by tick_text_ids
             if (at != 0) return at;
         }
         const orw::Handle h = at_cursor(mod);
