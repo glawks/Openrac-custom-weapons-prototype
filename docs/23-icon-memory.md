@@ -247,7 +247,7 @@ Test: set the slots to 2 with three owned weapons (all in quick select or not) a
 - Editor page 2, the ring and the wheel show all three custom icons (user's screenshots).
   The Blaster's icon looks blocky because its source pixels are only 32x32 (RACRL's own icon);
   the two test weapons come from 64x64 pictures.
-- A weapon granted mid-level was not checked separately.
+- Mid-level grant PASS (user, 19 Dec): weapons taken away lost their icons; given back, the icons returned at once.
 
 Milestones 1-6 are done on NTSC-U. Limits: NTSC-U only; 8x8 stand-ins do not work; at most
 24 slots a level (and fewer if the HUD pool is short); a weapon without a slot shows its look's
