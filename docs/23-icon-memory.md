@@ -134,3 +134,11 @@ showed a crosshair (the terminator's frame). The header's icon count (+0 u16) wa
 was; `Hud_GetIconIndex` scans only that many entries, so the third new entry (past the old
 count) was not found. RACRL's single icon took the old terminator's place, inside the count.
 Fixed in 0.41.1: the count goes up by k.
+
+### Run 2 (19 Dec, 0.41.1)
+
+Level 9: 3 of 3 installed (same 10108 bytes); all three keys are now found in the tables
+(`icon 61521/61522/61523 made into overlay picture`), so the count fix works. Endako: 2 of 3
+again (the Blaster was not in quick select at the load). Taking the Blaster away and granting it
+again on Endako put it in quick select slot 4, but it keeps its look's icon until the next level
+load: the batch is made once per load (milestone 6 would follow quick select changes).
