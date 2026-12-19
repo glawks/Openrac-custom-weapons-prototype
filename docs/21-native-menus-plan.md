@@ -123,3 +123,33 @@ is grouped (who, behaviour, ammo, levels, vendor, hand model, menu model), `rese
 the weapon only once the game's visited flag for that level (0x1A7BC8, NTSC v1.01) is set; 0 from
 the start. blaster-example 0.4.0 is rebuilt against it. Docs: MODDING-GUIDE sections 6, 7 and
 stability.
+
+## 0.44.0: same icon look on every screen (steps 3 and 4, colours)
+
+Why the icons differed (user's screenshots, 19 Dec): all four drawers tint a cell's or slot's icon
+with `shop_choose_item_colors`' colour, `g_item_level_colors[row +0x04]` (the row's version
+byte). The Weapons page passed each weapon's look version (a top-level Test Lobber uses the
+Gravity Bomb's last row, so it took that version's colour); the wheel had row 33's version zeroed
+(0.20.0), so every custom slot had the base colour; and the editor's page 2 was drawn by the
+overlay (own size, no tint, its own blending of see-through edges, hence a purple Blaster).
+
+- Ring and wheel: the `Item_Colors` hook runs the game's own colours again for a custom slot
+  (found by its one hidden XP bar) with row 33's version byte set to that slot's weapon's look
+  version, as page 2 of the Weapons screen does per cell. The 0.20.0 zeroing is removed.
+- Quick Select editor page 2: cells hold 33 and row 33 is marked existing while it shows (as
+  probe 3), so `DrawItemGrid` draws them; the hook finds the cell from the sprite (ed +0x7D0) at
+  panel + (-209, -130) + (53.5 col, 47 row) and sets its icon, colour and XP bar (meter
+  ed +0x260). Calls with a hidden bar are the ring's and are skipped there. The name under the
+  grid is the game's label (`GetLocalizedString` = `Text_ById` of row +0x08) with the cursor
+  weapon's name. The editor grid has no equipped highlight (its flag is 0), so the overlay no
+  longer draws an outline there either. Setting `native_pages` covers both screens.
+
+Test (NTSC-U, 24 icon slots, Test Rifle + Test Lobber + Blaster owned, Lobber at its top level):
+1. Weapons page 2, Quick Select editor page 2, the editor's ring and the in-game wheel: each
+   weapon's icon should look the same on all four (the Lobber in the same tint everywhere).
+2. Editor page 2: the game's name under the grid follows the cursor; Cross still puts the weapon
+   in the ring; no outline on any cell.
+3. Leave the editor, play: held weapon, wheel and HUD as before.
+Log: `quick select editor page 2: row 33 exists set (was 0)` / `put back`, `quick select editor
+page 2: the game draws cell 0 as ...`, `ring/wheel: custom slots coloured by their own weapon's
+look version`. A line `a 33 call off the cells` means the editor's spacing guess is wrong.

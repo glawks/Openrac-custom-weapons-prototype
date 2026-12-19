@@ -176,7 +176,7 @@ struct Pages {
         on = false;
         if (exists_marked) {
             exists_marked = false;
-            if (probe_exists) probe_exists(false);
+            if (mark_exists) mark_exists(false);
         }
         unswap(mod);
         if (native_live) {
@@ -198,7 +198,8 @@ struct Pages {
     // 0.35.0 (docs/21 step 1, setting native_pages): on the Weapons screen page 2's cells hold 33
     // and the game draws them; Item_Colors (native_colors below) gives each cell its own weapon's
     // icon, colours and XP bar before the game draws it. The overlay then draws only the outline
-    // of the weapon in hand, the name and the ammo text there. The editor keeps the overlay.
+    // of the weapon in hand, the name and the ammo text there. 0.44.0: the Quick Select editor's
+    // page 2 too (DrawItemGrid, with row 33 marked existing while it shows).
     bool native = true;
     bool native_live = false;                // row 33 / ammo sync changed for the page (undo below)
     std::uint32_t saved_6c = 0;              // row 33's XP-to-next-level word
@@ -378,18 +379,22 @@ struct Pages {
     std::uint32_t uses_ammo_word(const orw::Registry& registry, orw::Handle h) const {
         return registry.max_ammo(h) > 0 ? saved_88 : (saved_88 & 0xFFFF0000u);
     }
-    // Text_ById, after the original: row 33's name is the cursor weapon's on page 2.
+    // Text_ById, after the original: row 33's name is the cursor weapon's on page 2. 0.44.0: the
+    // editor's grid names the selected cell with GetLocalizedString (the same function) of the
+    // row's word at +0x08, the Weapons screen with its u16 at +0x48.
     std::int32_t text(const orw::Registry& registry, const orw::rac2::ProxyBackend& backend, std::int32_t id, std::int32_t got) {
-        if (!native_live || !on || shown_on != kWeapons || !slot_text) return got;
+        if (!native_live || !on || shown_on == kNone || !slot_text) return got;
         if (last_cursor < 0 || last_cursor >= kCells || cell[last_cursor] == orw::kNoWeapon) return got;
-        if (id != static_cast<std::int16_t>(backend.proxy_row_u32(0x48) & 0xFFFF)) return got;
+        const bool name = shown_on == kWeapons ? id == static_cast<std::int16_t>(backend.proxy_row_u32(0x48) & 0xFFFF)
+                                               : id == static_cast<std::int32_t>(backend.proxy_row_u32(0x08));
+        if (!name) return got;
         const std::int32_t at = slot_text(2, registry.def(cell[last_cursor])->name);
         return at != 0 ? at : got;
     }
-    // 0.34.0 probe: in the editor the grid (DrawItemGrid) calls Item_Colors only for a row that
-    // exists (+0x00), so with the probe on, row 33 is marked existing while the editor shows page 2
-    // and put back when page 2 closes. Set by main.cpp (true: mark, false: put back).
-    std::function<void(bool)> probe_exists;
+    // 0.34.0 probe, 0.44.0 native editor: in the editor the grid (DrawItemGrid) calls Item_Colors
+    // only for a row that exists (+0x00), so row 33 is marked existing while the editor shows page 2
+    // natively and put back when page 2 closes. Set by main.cpp (true: mark, false: put back).
+    std::function<void(bool)> mark_exists;
     bool exists_marked = false;
     bool show(openrac::Mod& mod, const orw::Registry& registry, const orw::rac2::ProxyBackend& backend, Screen screen) {
         const auto mem = mod.memory();
@@ -415,16 +420,16 @@ struct Pages {
             const orw::Handle h = j < static_cast<int>(list.size()) ? list[j] : orw::kNoWeapon;
             cell[j] = h;
             mem.write<std::uint32_t>(at, 0u);
-            const bool probe33 = (probe_cells33 || (native && screen == kWeapons)) && h != orw::kNoWeapon;
+            const bool probe33 = (probe_cells33 || native) && h != orw::kNoWeapon;
             mem.write<std::uint16_t>(at + 6, probe33 ? 33 : 0);  // 0: drawn empty, the overlay draws the weapon
             if (h) names += (names.empty() ? "" : ", ") + registry.def(h)->id;
         }
         on = true;
-        if (probe_cells33 && screen == kEditor && probe_exists) {
-            probe_exists(true);
+        if ((probe_cells33 || native) && screen == kEditor && mark_exists) {
+            mark_exists(true);
             exists_marked = true;
         }
-        log("weapons page 2: " + names + (native && screen == kWeapons ? " (drawn by the game)" : "") +
+        log("weapons page 2: " + names + (native ? " (drawn by the game)" : "") +
             (probe_cells33 ? std::string(" (probe: cells hold 33") + (exists_marked ? ", row 33 marked existing)" : ")") : ""));
         return true;
     }
@@ -441,26 +446,45 @@ struct Pages {
     void native_colors(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend,
                        const std::function<void()>& recolour) {
         unswap(mod);
-        if (!native || !on || shown_on != kWeapons) return;
+        if (!native || !on || shown_on == kNone) return;
         Screen screen = kNone;
         std::uint32_t inv = 0;
-        if (find_grid(mod, &screen, &inv) != grid || screen != kWeapons) return;
+        if (find_grid(mod, &screen, &inv) != grid || screen != shown_on) return;
+        const bool editor = screen == kEditor;
+        // 0.44.0: in the editor the ring (same frame) calls for 33 too, with the grid's widgets
+        // left where its last cell was; a ring call has one XP bar hidden, a grid call none.
+        if (editor && hidden_bar(mod) != -1) return;
         const auto mem = mod.memory();
-        const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498);
-        const std::uint32_t icon_w = inv + 0x378, meter_w = inv + 0x1C8;
+        // Weapons (item_grid_menu_draw): panel inv +0x498, icon inv +0x378, meter inv +0x1C8.
+        // Editor (DrawItemGrid via radial_menu_draw_info_left): panel *(ed +0x80C), sprite
+        // ed +0x7D0, meter ed +0x260 (docs/20).
+        const std::uint32_t pos = mem.read<std::uint32_t>(inv + (editor ? 0x80Cu : 0x498u));
+        const std::uint32_t icon_w = inv + (editor ? 0x7D0u : 0x378u), meter_w = inv + (editor ? 0x260u : 0x1C8u);
         const std::uint32_t first = mem.read<std::uint32_t>(icon_w), value = mem.read<std::uint32_t>(icon_w + 0x34);
         if (!valid(pos) || !valid(first) || !valid(value)) return;
         // 0.35.1: the first cell's icon sits at panel + (-216, -148) while the grid draws (the
         // draw's own constants, seen by the colours probe); `base_x/y` (0.16.1) is measured after
-        // the frame, when the widget has been moved on, so it is not used here.
-        const float fx = (mem.read<float>(first) - mem.read<float>(pos) + 216.0f) / 53.5f;
-        const float fy = (mem.read<float>(first + 4) - mem.read<float>(pos + 4) + 148.0f) / 47.0f;
+        // the frame, when the widget has been moved on, so it is not used here. 0.44.0: the
+        // editor's at (-209, -130) (probe 3), 53.5 apart across; 47 down as on the Weapons screen.
+        const float ox = editor ? 209.0f : 216.0f, oy = editor ? 130.0f : 148.0f;
+        const float fx = (mem.read<float>(first) - mem.read<float>(pos) + ox) / 53.5f;
+        const float fy = (mem.read<float>(first + 4) - mem.read<float>(pos + 4) + oy) / 47.0f;
         const int col = static_cast<int>(std::lround(fx)), row = static_cast<int>(std::lround(fy));
-        if (col < 0 || col >= kColumns || row < 0 || std::fabs(fx - col) > 0.05f || std::fabs(fy - row) > 0.05f) return;
+        if (col < 0 || col >= kColumns || row < 0 || std::fabs(fx - col) > 0.05f || std::fabs(fy - row) > 0.05f) {
+            if (!cell_miss_logged) {
+                cell_miss_logged = true;
+                char b[128];
+                std::snprintf(b, sizeof b, "%s page 2: a 33 call off the cells (%.2f, %.2f cells from the first)",
+                              editor ? "quick select editor" : "weapons", fx, fy);
+                log(b);
+            }
+            return;
+        }
         const int j = row * kColumns + col;
         if (j >= kCells || cell[j] == orw::kNoWeapon) return;
         const orw::Handle h = cell[j];
-        if (!native_live) log("weapons page 2: the game draws cell " + std::to_string(j) + " as " + registry.def(h)->id);
+        if (!native_live) log(std::string(editor ? "quick select editor" : "weapons") + " page 2: the game draws cell " +
+                              std::to_string(j) + " as " + registry.def(h)->id);
         if (!native_live) {
             native_live = true;
             saved_6c = backend.proxy_row_u32(0x6C);
@@ -502,6 +526,9 @@ struct Pages {
             mem.write<std::int32_t>(meter_w + 0x40, 100);
             meter_set(static_cast<std::int32_t>(meter_w), 100);
         }
+        // The editor has no ammo backdrop and lights no equipped cell (its grid's highlight flag
+        // is 0), so that is all there.
+        if (editor) return;
         // Ammo, for the empty-ammo backdrop the game checks next.
         const std::int32_t ammo = registry.state(h)->ammo;
         backend.set_proxy_ammo(ammo);
@@ -534,6 +561,27 @@ struct Pages {
         }
     }
     bool stand_in_logged = false;
+    bool cell_miss_logged = false;
+    // 0.44.0: the ring's or wheel's slot this Item_Colors call is for: the one XP bar hidden
+    // (resident +0x36F28 + 0x48 i, its shown flag a float at the pointer in +0x10; docs/20).
+    // -1: none hidden (a grid's call, or the wheel's trailing one), -2: more than one or unknown.
+    static int hidden_bar(openrac::Mod& mod) {
+        const auto mem = mod.memory();
+        const std::uint32_t arena_at = mod.relocate(0x001A8CFCu);
+        if (!valid(arena_at)) return -2;
+        const std::uint32_t resident = mem.read<std::uint32_t>(arena_at);
+        if (!valid(resident)) return -2;
+        int found = -1;
+        for (std::uint32_t i = 0; i < 8; ++i) {
+            const std::uint32_t flag = mem.read<std::uint32_t>(resident + 0x36F28u + 0x48u * i + 0x10u);
+            if (!valid(flag)) return -2;
+            if (mem.read<float>(flag) == 0.0f) {
+                if (found >= 0) return -2;
+                found = static_cast<int>(i);
+            }
+        }
+        return found;
+    }
     // An item the grid won't light: not owned, no "new" flags (the detail panel reads them for
     // the cursor cell), not 33, with an XP row (+0x6C > 0: else the game fills the XP bar over
     // ours) and ammo (+0x88, so its empty-ammo test is ammo[x] == 0, set as needed). -1 if none.
@@ -758,8 +806,11 @@ struct Pages {
             }
         }
         if (s.weapons && on) s.highlight = highlight_image(mod);
-        s.native = native && on && shown_on == kWeapons && screen == kWeapons;
-        s.native_lit = s.native && native_active(backend) != orw::kNoWeapon;
+        s.native = native && on && shown_on != kNone && screen == shown_on;
+        s.native_lit = s.native && screen == kWeapons && native_active(backend) != orw::kNoWeapon;
+        // 0.44.0: the editor's grid lights no equipped cell (its highlight flag is 0), so natively
+        // drawn it gets no outline either.
+        if (s.native && screen == kEditor) s.active = -1;
         std::lock_guard<std::mutex> g(lock);
         snap = s;
     }

@@ -148,9 +148,8 @@ public:
     // name; anything else puts the row's name back. Called each tick.
     static constexpr std::uint16_t kNoName = 0xFFFF;
     // `hover`: the slot the open wheel points at (-1: closed or none).
-    // 0.20.0: while the wheel is open, row 33's version byte is 0, so every custom slot's icon
-    // takes the base colour (the wheel colours an icon by its item's row version,
-    // shop_choose_item_colors), not the bound look's upgraded colour.
+    // (0.20.0 zeroed row 33's version byte while the wheel was open; 0.44.0 colours each custom
+    // slot by its own weapon instead, in the mod's Item_Colors hook.)
     Handle wheel_names(const Registry& registry, bool open, int hover);
     // 0.21.0 (5c): the Quick Select editor's page 2 put `h` in ring slot `slot`: the slot holds
     // the proxy for h, and any other slot that held h is emptied (as the game moves an item that
@@ -281,8 +280,6 @@ private:
     std::array<Handle, 8> m_quick_weapon{};  // per quick select slot: its custom weapon
     std::uint32_t m_quick_rev = 0;
     bool m_name_blank = false;
-    bool m_version_zeroed = false;
-    std::uint8_t m_version_saved = 0;
     std::uint16_t m_name_saved = 0;
     bool m_quick_restore = false;
     std::array<std::string, 8> m_quick_restore_ids{};

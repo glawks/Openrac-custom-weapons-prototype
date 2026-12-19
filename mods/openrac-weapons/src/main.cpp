@@ -1041,6 +1041,36 @@ void read_page_settings() {
     g_wheel_name_y = static_cast<float>(g_mod->setting<double>("wheel_name_y"));
 }
 
+// 0.44.0: the ring's (Quick Select editor) and wheel's colours for a custom slot. Both colour a
+// slot's icon by its item's row version (shop_choose_item_colors: g_item_level_colors[row +0x04]),
+// and every custom slot is item 33, so all took the bound weapon's look's colour (0.20.0 drew
+// them all in the base colour instead). Here the game's own Item_Colors runs again with row 33's
+// version byte set to the slot's weapon's look version, as the Weapons screen's page 2 does per
+// cell, so a custom weapon has the same colour on every screen. The slot is the one XP bar the
+// game hid for the call (docs/20); not on the Weapons screen (its grid has no slots).
+void slot_colors(std::int32_t item, const std::function<void()>& recolour) {
+    if (item != 33 || !g_pages || !g_backend || !g_backend->ready()) return;
+    menu_pages::Pages::Screen screen = menu_pages::Pages::kNone;
+    std::uint32_t menu = 0;
+    if (menu_pages::Pages::find_grid(*g_mod, &screen, &menu) != 0 && screen == menu_pages::Pages::kWeapons) return;
+    const int bar = menu_pages::Pages::hidden_bar(*g_mod);
+    if (bar < 0) return;
+    const orw::Handle h = g_backend->quick_weapon(bar);
+    if (h == orw::kNoWeapon || !g_registry.valid(h)) return;
+    const std::uint32_t word4 = g_backend->proxy_row_u32(0x04);
+    const auto version = static_cast<std::uint32_t>(g_backend->look_version(g_registry, h) & 0xFF);
+    if ((word4 & 0xFFu) == version) return;  // already the right colour
+    g_backend->set_proxy_row_u32(0x04, (word4 & 0xFFFFFF00u) | version);
+    recolour();
+    g_backend->set_proxy_row_u32(0x04, word4);
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        log("ring/wheel: custom slots coloured by their own weapon's look version (slot " + std::to_string(bar) + ": " +
+            g_registry.def(h)->id + ", version " + std::to_string(version) + ")");
+    }
+}
+
 // 0.16.10: the game's own menu sounds, as the Weapons screen plays them (decomp 00345358-pad-g8.c:
 // snd_play_from_global_bank(3 cursor, 4 chosen, 5 refused, 0, 0)); func_002E5E58 on NTSC-U v1.01.
 // The way glawks/Vendor-Buy-All plays the vendor's sound: a game function by its name.
@@ -1356,14 +1386,15 @@ void load(openrac::Mod& mod) {
     g_mod = &mod;
     if (std::string(g_disc->version) == "ntsc") {
         g_pages = std::make_unique<menu_pages::Pages>();
-        // 0.34.0 probe: row 33's +0x00 (exists) set while the editor shows page 2, put back after.
         g_pages->set_item_ammo = [](int id, std::int32_t a) { if (g_backend) g_backend->set_item_ammo(id, a); };
         g_pages->picture_of = [](orw::Handle h) -> const weapon_picture::Picture* {
             const auto it = g_pictures.find(h);
             return it == g_pictures.end() ? nullptr : &it->second;
         };
         g_pages->slot_text = [](int slot, const std::string& t) { return s_vendor.slot_text(*g_mod, slot, t); };
-        g_pages->probe_exists = [](bool mark) {
+        // 0.34.0 probe, 0.44.0 native editor page 2: row 33's +0x00 (exists) set while the editor
+        // shows page 2, put back after.
+        g_pages->mark_exists = [](bool mark) {
             static std::uint32_t saved = 0;
             if (!g_backend || !g_backend->ready()) return;
             if (mark) {
@@ -1372,7 +1403,7 @@ void load(openrac::Mod& mod) {
             } else {
                 g_backend->set_proxy_row_u32(0x00, saved);
             }
-            log(std::string("colors probe: row 33 exists ") + (mark ? "set (was " + std::to_string(saved) + ")" : "put back to " + std::to_string(saved)));
+            log(std::string("quick select editor page 2: row 33 exists ") + (mark ? "set (was " + std::to_string(saved) + ")" : "put back to " + std::to_string(saved)));
         };
         g_pages->log = [](const std::string& l) { log(l); };
         g_pages->beep = [](int sound) { play_menu_sound(sound); };
@@ -1495,8 +1526,10 @@ void load(openrac::Mod& mod) {
             s_colors.log = [](const std::string& l) { log(l); };
             mod.hook<h::Item_Colors>([](auto original, std::int32_t item, std::uint32_t a, std::uint32_t b, std::uint32_t c) {
                 original(item, a, b, c);
-                if (item == 33 && g_pages && g_backend && g_backend->ready())
+                if (item == 33 && g_pages && g_backend && g_backend->ready()) {
                     g_pages->native_colors(*g_mod, g_registry, *g_backend, [&] { original(item, a, b, c); });
+                    slot_colors(item, [&] { original(item, a, b, c); });
+                }
                 if (s_probe) s_colors.seen(*g_mod, item, c);
             });
             if (s_probe) log("colors probe: on");
