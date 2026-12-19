@@ -345,7 +345,46 @@ struct Vendor {
     }
 
     // Once a tick and before each draw: row 33 shows the ammo of the entry under the cursor.
+    // 0.52.3: the purchase prompt names a weapon entry with GetLocalizedString(row +0x08) and the
+    // top bar describes it with row +0x46 (decomp DrawVendorPurchasePrompt, PreviewInfo.text). On
+    // PAL the look's row (the Lancer's) has 0 in both, so one answer went to both boxes. When the
+    // two are the same, row 33 gets our own text slots' ids (slot 0 the name, slot 1 the
+    // description) while our weapon entry is under the cursor, and its words back after (only if
+    // the row still holds ours: a purchase prepares row 33 again).
+    bool ids_swapped = false;
+    std::uint32_t saved_08 = 0, saved_44 = 0;
+    orw::Handle ids_for = orw::kNoWeapon;
+    void tick_text_ids(openrac::Mod& mod, const orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        std::int32_t kind = -1;
+        const orw::Handle h = at_cursor(mod, &kind);
+        const bool want = h != orw::kNoWeapon && kind == 0 && registry.valid(h);
+        if (ids_swapped && (!want || h != ids_for)) {
+            if (backend.proxy_row_u32(0x08) == static_cast<std::uint32_t>(kTextSlot))
+                backend.set_proxy_row_u32(0x08, saved_08);
+            if ((backend.proxy_row_u32(0x44) >> 16) == static_cast<std::uint32_t>(kTextSlot + 1))
+                backend.set_proxy_row_u32(0x44, saved_44);
+            ids_swapped = false;
+            ids_for = orw::kNoWeapon;
+        }
+        if (!want || ids_swapped) return;
+        const std::uint32_t w08 = backend.proxy_row_u32(0x08), w44 = backend.proxy_row_u32(0x44);
+        if (static_cast<std::int32_t>(w08) != static_cast<std::int16_t>(w44 >> 16)) return;  // ids differ: text() tells them apart
+        const orw::WeaponDef* d = registry.def(h);
+        if (slot_text(mod, 0, d->name) == 0) return;
+        const std::string t = name_open ? std::string(1, name_open) + d->name + std::string(1, name_close) : d->name;
+        if (slot_text(mod, 1, t + ": " + d->description) == 0) return;
+        saved_08 = w08;
+        saved_44 = w44;
+        backend.set_proxy_row_u32(0x08, static_cast<std::uint32_t>(kTextSlot));
+        backend.set_proxy_row_u32(0x44, (w44 & 0xFFFFu) | (static_cast<std::uint32_t>(kTextSlot + 1) << 16));
+        ids_swapped = true;
+        ids_for = h;
+        if (log) log("vendor: " + d->id + "'s name and description ids are the same (" + std::to_string(w08) +
+                     "): row 33 shows text slots 0 and 1 while it is under the cursor");
+    }
+
     void update(openrac::Mod& mod, orw::Registry& registry, orw::rac2::ProxyBackend& backend) {
+        tick_text_ids(mod, registry, backend);
         preview(mod, registry, backend);
         std::int32_t kind = -1;
         orw::Handle want = at_cursor(mod, &kind);
@@ -487,10 +526,6 @@ struct Vendor {
             if (log) log(b);
         }
         if (id == name_id) return slot_text(mod, 0, d->name);
-        // 0.52.2: on PAL the look's row has no description id (+0x46 is 0) and the vendor asks id 0
-        // for its name box too (the PAL 0.52.1 log: 0xA55, the name id, was never asked). The name
-        // box is drawn in the list's draw (Vendor_DrawList); the description outside it.
-        if (text_id == 0 && id == 0 && drawing) return slot_text(mod, 0, d->name);
         if (id == text_id) {
             std::string t = name_open ? std::string(1, name_open) + d->name + std::string(1, name_close) : d->name;
             return slot_text(mod, 1, t + ": " + d->description);

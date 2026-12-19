@@ -282,3 +282,10 @@ the vendor asked ids 0, 0x114E, 0x1125, 0xB60, 0xBDA, never 0xA55. So the PAL na
 as well, and our answer to the description id (0) went to both. Slots are distinct (slot 1 at
 e02e3a50). 0.52.2 (a guess to confirm): when the description id is 0, id 0 asked inside the list's
 draw (Vendor_DrawList) gets the name, outside it the description; the log line now says which.
+0.52.2 did not help (the name box is not in the list's draw). Cause, from the decomp
+(DrawVendorPurchasePrompt, 002FB8D0 PAL / 002F9BC0 NTSC): the box under the preview names a weapon
+entry with GetLocalizedString(row +0x08, int); the top bar uses row +0x46. On PAL the Lancer row's
+two are both 0, so they cannot be told apart by id. 0.52.3: when +0x08 equals +0x46, row 33 gets the
+text slot ids (0x7F10 name, 0x7F11 description) while our weapon entry is under the cursor; the
+words go back after (only if the row still holds ours). NTSC-U and v2.00 rows have distinct ids, so
+nothing changes there. The 0.52.2 guess is removed.
