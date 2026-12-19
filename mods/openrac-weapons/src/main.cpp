@@ -27,6 +27,7 @@
 #include <array>
 
 #include "menu_pages.hpp"
+#include "icon_store.hpp"
 #include "vendor_native.hpp"
 #include "colors_probe.hpp"  // 0.32.0: read-only, remove with its hook below
 #include "picture_probe.hpp"  // 0.38.0: read-only, remove with its call in on_frame
@@ -295,39 +296,73 @@ void apply_hide_mode() {
 // 0.39.0 (docs/22): each weapon's own Weapons-screen picture, made at registration.
 std::map<orw::Handle, weapon_picture::Picture> g_pictures;
 
-void load_picture(orw::Handle h, const std::string& owner, const std::string& path) {
+// 0.41.0: a PNG as RGBA; a relative path is under <plugins folder>/<owner>/. Empty on failure
+// (logged, with `what` naming it).
+std::vector<std::uint8_t> read_png(const std::string& what, const std::string& owner, const std::string& path, int* w,
+                                   int* hh) {
     namespace fs = std::filesystem;
     fs::path p = fs::u8path(path);
     if (p.is_relative()) {
         const std::string plugins = g_mod->plugins_folder();
         if (plugins.empty()) {
-            log("picture of " + std::to_string(h) + ": no plugins folder for " + path);
-            return;
+            log(what + ": no plugins folder for " + path);
+            return {};
         }
         p = fs::u8path(plugins) / fs::u8path(owner) / p;
     }
     std::ifstream in(p, std::ios::binary);
     std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (bytes.empty()) {
-        log("picture " + p.string() + ": not found");
-        return;
+        log(what + ": " + p.string() + " not found");
+        return {};
     }
-    int w = 0, hh = 0, n = 0;
-    unsigned char* px = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &hh, &n, 4);
+    int n = 0;
+    unsigned char* px = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), w, hh, &n, 4);
     if (px == nullptr) {
-        log("picture " + p.string() + ": not a PNG this can read");
-        return;
+        log(what + ": " + p.string() + " is not a PNG this can read");
+        return {};
     }
+    std::vector<std::uint8_t> out(px, px + static_cast<std::size_t>(*w) * static_cast<std::size_t>(*hh) * 4);
+    stbi_image_free(px);
+    log(what + ": " + p.string() + " (" + std::to_string(*w) + "x" + std::to_string(*hh) + ")");
+    return out;
+}
+
+void load_picture(orw::Handle h, const std::string& owner, const std::string& path) {
+    int w = 0, hh = 0;
+    const std::vector<std::uint8_t> px = read_png("picture of " + g_registry.def(h)->id, owner, path, &w, &hh);
+    if (px.empty()) return;
     weapon_picture::Picture pic;
     std::string why;
-    const bool ok = weapon_picture::make(px, w, hh, &pic, &why);
-    stbi_image_free(px);
+    const bool ok = weapon_picture::make(px.data(), w, hh, &pic, &why);
     if (!ok) {
-        log("picture " + p.string() + ": " + why);
+        log("picture of " + g_registry.def(h)->id + ": " + why);
         return;
     }
     g_pictures[h] = std::move(pic);
-    log("picture of " + g_registry.def(h)->id + ": " + p.string() + " (" + std::to_string(w) + "x" + std::to_string(hh) + ")");
+}
+
+// 0.41.0 (docs/23): each weapon's own icon, kept by the framework and put into the game's icon
+// tables in one batch after each level load.
+icon_store::Store g_icons;
+
+bool set_icon_rgba(orw::Handle h, const std::uint8_t* rgba, int w, int hh) {
+    icon_store::Icon icon;
+    std::string why;
+    if (!icon_store::make(rgba, w, hh, &icon, &why)) {
+        log("icon of " + g_registry.def(h)->id + ": " + why);
+        return false;
+    }
+    g_icons.set(h, icon);
+    log("icon of " + g_registry.def(h)->id + ": kept (key " + std::to_string(icon_store::Store::key_of(h)) +
+        " from the next level load)");
+    return true;
+}
+
+void load_icon(orw::Handle h, const std::string& owner, const std::string& path) {
+    int w = 0, hh = 0;
+    const std::vector<std::uint8_t> px = read_png("icon picture of " + g_registry.def(h)->id, owner, path, &w, &hh);
+    if (!px.empty()) set_icon_rgba(h, px.data(), w, hh);
 }
 
 
@@ -378,6 +413,9 @@ void register_test_weapons() {
     // 0.39.0: the test weapons' pictures (the mod's assets/pictures).
     if (g_weapon_a != orw::kNoWeapon) load_picture(g_weapon_a, kModId, "assets/pictures/test-rifle.png");
     if (g_weapon_b != orw::kNoWeapon) load_picture(g_weapon_b, kModId, "assets/pictures/test-lobber.png");
+    // 0.41.0: and their icons (assets/icons), so several custom icons are shown at once.
+    if (g_weapon_a != orw::kNoWeapon) load_icon(g_weapon_a, kModId, "assets/icons/test-rifle.png");
+    if (g_weapon_b != orw::kNoWeapon) load_icon(g_weapon_b, kModId, "assets/icons/test-lobber.png");
 }
 
 // Saves the registry into the mod's save sidecar when anything in it changed.
@@ -815,6 +853,7 @@ int32_t svc_register(const orw_weapon_desc* d, orw_trigger_fn trigger, void* use
     g_clients[h - 1] = Client{trigger, user};
     if (d->size >= offsetof(orw_weapon_desc, menu_picture) + sizeof d->menu_picture && d->menu_picture && *d->menu_picture)
         load_picture(h, d->owner, d->menu_picture);
+    if (d->icon_picture && *d->icon_picture) load_icon(h, d->owner, d->icon_picture);
     if (g_weapon_c == orw::kNoWeapon) g_weapon_c = h;
     if (out) *out = h;
     return ORW_OK;
@@ -886,10 +925,10 @@ int32_t svc_model_animate(uint32_t weapon, int32_t clip, float seconds, int32_t 
     return g_backend->model_animate(weapon, clip, seconds, loop != 0) ? ORW_OK : ORW_E_UNAVAILABLE;
 }
 
-int32_t svc_set_icon(uint32_t weapon, uint32_t icon) {
-    if (!g_registry.valid(weapon) || icon > 0xFFFFu || icon == 0xEA7Eu) return ORW_E_INVALID;
-    g_backend->set_icon(g_registry, weapon, icon);
-    return ORW_OK;
+int32_t svc_set_icon_pixels(uint32_t weapon, const uint8_t* rgba, int32_t width, int32_t height) {
+    if (!g_registry.valid(weapon) || rgba == nullptr || width < 1 || height < 1 || width > 4096 || height > 4096)
+        return ORW_E_INVALID;
+    return set_icon_rgba(weapon, rgba, width, height) ? ORW_OK : ORW_E_INVALID;
 }
 
 // 0.22.0: the catalog and the last calls before v1 was declared stable.
@@ -955,7 +994,7 @@ orw_service_v1 make_service() {
     s.grant_and_equip = svc_grant_and_equip;
     s.set_model_placement = svc_set_model_placement;
     s.model_animate = svc_model_animate;
-    s.set_icon = svc_set_icon;
+    s.set_icon_pixels = svc_set_icon_pixels;
     s.count = svc_count;
     s.describe = svc_describe;
     s.find = svc_find;
@@ -1147,6 +1186,18 @@ void on_tick() {
     // port writes what the mod set last (a restart read 152 bytes with no slots).
     const bool playing = g_mod->play_status().phase == OPENRAC_PLAY_PLAYING;
     g_backend->sync_quick_select(g_registry, playing);
+    // 0.41.0 (docs/23): this level's custom icons, in one batch, most wanted first: the weapons
+    // in quick select, the one bound, the owned ones, then the rest.
+    if (playing && g_icons.installed && g_icons.count() > 0) {  // NTSC-U only (set up with the vendor)
+        std::vector<orw::Handle> order;
+        for (const std::string& id : g_backend->quick_ids(g_registry))
+            if (!id.empty()) order.push_back(g_registry.find(id));
+        order.push_back(g_backend->bound());
+        for (orw::Handle h = 1; h <= g_registry.size(); ++h)
+            if (g_registry.state(h)->owned) order.push_back(h);
+        for (orw::Handle h = 1; h <= g_registry.size(); ++h) order.push_back(h);
+        g_icons.tick(*g_mod, g_mod->play_status().loads, playing, g_mod->loaded_level(), order);
+    }
     tick_wheel_names();
     run_triggers();
     make_hud_snapshot();
@@ -1358,6 +1409,10 @@ void load(openrac::Mod& mod) {
         g_vendor_on = g_mod->setting<bool>("vendor_shop");
         g_vendor_hooked = true;
         s_vendor.log = [](const std::string& l) { log(l); };
+        g_icons.log = [](const std::string& l) { log(l); };
+        g_icons.installed = [](orw::Handle h, std::uint32_t key) {
+            if (g_backend) g_backend->set_icon(g_registry, h, key);
+        };
         // 0.30.0: a stock class's mesh middle, from the port's own .glb of it
         // (rac2 data: port/<version>/level_NN/mobys/moby_<class>.glb), found once per class.
         // 0.31.0: and its size (out[3], the box's diagonal).

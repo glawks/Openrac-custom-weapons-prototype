@@ -1,4 +1,4 @@
-/* openrac-weapons' service for other mods. Version 1 (layout of openrac-weapons 0.37.0).
+/* openrac-weapons' service for other mods. Version 1 (layout of openrac-weapons 0.41.0).
  *
  * SPDX-License-Identifier: MIT
  *
@@ -17,7 +17,8 @@
  * 0 is none. Calls return ORW_OK (0) or a negative ORW_E_* value.
  *
  * Stability: version 1 was laid out afresh in openrac-weapons 0.37.0 (no mods had been published).
- * From now on nothing in this file changes meaning, type or place: new calls and new struct fields
+ * 0.41.0 replaced set_icon with set_icon_pixels in place (experimental work, decided by the
+ * project owner: no older layout is kept; rebuild against this file). Otherwise, from now on nothing in this file changes meaning, type or place: new calls and new struct fields
  * are only added at the END, so a mod checks a table's or struct's `size` before using anything
  * marked "Since openrac-weapons x.y.z", and a new field starts at or after the struct's old
  * sizeof. A change that cannot be made that way becomes version 2, offered beside version 1.
@@ -115,6 +116,12 @@ typedef struct orw_weapon_desc {
      * shape, into the picture's 3:2 frame (the rest see-through), drawn at the game's 256 by 256
      * and given to the port at 1024 by 1024 so it shows sharp. Without it, the look's picture. */
     const char* menu_picture;
+
+    /* Since openrac-weapons 0.41.0: its icon (optional; the quick select wheel, the HUD and the
+     * menus), a PNG found as menu_picture is. Any size: fitted, kept in shape, into the game's 32
+     * by 32 and made into 256 colours. The same as calling set_icon_pixels. Without either, the
+     * look's icon. */
+    const char* icon_picture;
 } orw_weapon_desc;
 
 /* What the trigger callback is told each tick the weapon is in hand. */
@@ -147,7 +154,7 @@ typedef struct orw_catalog_entry {
     const char* id;           /* "<owner>/<name>" */
     const char* name;
     const char* description;
-    uint32_t icon;            /* the game icon it is shown with now (see set_icon) */
+    uint32_t icon;            /* the game icon key it is shown with on this level (its own, or its look's) */
     int32_t item;             /* the borrowed game item it shows as (33 on RaC2) */
     int32_t owned;
     int32_t available;        /* owned and not switched off: it can be equipped */
@@ -202,11 +209,14 @@ typedef struct orw_service_v1 {
     /* Poses its model (a skinned .glb) at `seconds` into its animation `clip` (the clip's index
      * in the .glb), looped if `loop`. ORW_E_UNAVAILABLE when no model of its is shown. */
     int32_t (*model_animate)(uint32_t weapon, int32_t clip, float seconds, int32_t loop);
-    /* The game icon the weapon is shown with (an item row's +0x3C value: the quick select wheel,
-     * the HUD and the menus), in place of its look's. RaC2 icon tables are rebuilt with each
-     * level, so a mod that installs its own icon installs it after each level load and calls this
-     * again; the framework forgets it at the next load. 0 goes back to the look's icon. */
-    int32_t (*set_icon)(uint32_t weapon, uint32_t icon);
+    /* Since openrac-weapons 0.41.0 (replaces set_icon): the weapon's own icon, as pixels: `rgba`
+     * is width by height (1 to 4096 each), 4 bytes a pixel, copied. The framework owns the game's
+     * icon tables: it fits the picture into 32 by 32, makes it 256 colours and puts every custom
+     * icon into the tables itself, in one batch after each level load (docs/23). A mod never
+     * writes the icon tables. Call it once (at registration or later); a later call replaces the
+     * icon from the next level load. On a level whose HUD memory is too full, a weapon may show
+     * its look's icon (the framework logs it). */
+    int32_t (*set_icon_pixels)(uint32_t weapon, const uint8_t* rgba, int32_t width, int32_t height);
 } orw_service_v1;
 
 #ifdef __cplusplus

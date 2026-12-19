@@ -28,6 +28,7 @@ Everything researched or decided for the prototype, as Markdown. New findings ar
 - [20-native-menus-investigation.md](20-native-menus-investigation.md): can the Weapons screen and quick select draw each custom weapon natively (investigation)
 - [21-native-menus-plan.md](21-native-menus-plan.md): plan to draw custom weapons natively in the Weapons screen, editor and wheel
 - [22-weapon-pictures.md](22-weapon-pictures.md): each weapon's own picture on the Weapons screen (probe 0.38.0)
+- [23-icon-memory.md](23-icon-memory.md): custom weapon icons owned by the framework, HUD memory use (0.41.0)
 - [MODDING-GUIDE.md](MODDING-GUIDE.md): how to make a custom weapon for the framework (for other modders)
 | [research/registry-investigation.md](research/registry-investigation.md) | The first investigation: can RaC2 have an independent custom weapon registry |
 | [research/framework-design.md](research/framework-design.md) | The framework architecture design (services, proxies, EQS contract, roadmap) |

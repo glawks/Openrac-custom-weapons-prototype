@@ -1,0 +1,104 @@
+# 23. Custom weapon icons: architecture and memory ownership
+
+Status: milestone 1 (this document), milestones 2 and 3 being built (openrac-weapons 0.41.0,
+blaster-example 0.6.0). Milestones 4 to 6 wait until milestones 1 to 3 have passed in game.
+
+## Roadmap (user, 19 Dec 2026)
+
+| Milestone | Work |
+|---|---|
+| 1 | Document the architecture and memory ownership |
+| 2 | Add framework-managed icon-pixel registration |
+| 3 | Migrate Blaster and verify multiple simultaneous icons |
+| 4 | Probe small stand-in textures |
+| 5 | Implement fixed icon slots |
+| 6 | Connect quick-select changes to slot updates |
+
+Experimental: no backward compatibility with older service layouts is kept (`set_icon` is
+replaced, not kept beside the new call).
+
+## Why this is needed
+
+Found 19 Dec on Endako (level 3): the Blaster's icon fell back to its look's (the Mini-Nuke).
+blaster-example 0.5.1 logged why: `not enough room in the level arena (9648 bytes free, 10052
+needed)`. 0.5.2 cut RACRL's 4096-byte spare to 512 and the single icon fits, but the approach
+does not scale: each mod that installs an icon copies the game's whole icon tables again.
+
+## How the game finds an icon (NTSC-U v1.01)
+
+The level's HUD header (copied into the HUD pool by `hud_load_banks`) has four tables; the
+pointers to them live at relocated `0x1B1888` (level-program global):
+
+| Offset | Table | Entry |
+|---|---|---|
+| +0 | header `g` | counts: +0 u16 icons n, +2 u16 frames p; cumulative palette totals at +0x18.. (bank 1..4; +0x24 = all, c), texture totals at +0x38.. (+0x44 = all, t) |
+| +4 | icons | 8 bytes: u16 id, u16 frame count, u16 first frame, u8 anim mode, u8 ticks; ends with id 0xFFFF |
+| +8 | frames | 4 bytes: s16 palette, s16 texture |
+| +12 | textures | 8 bytes: u32 address, u16 TBP (runtime), u8 log2 w, u8 log2 h (32x32 8-bit = `0x05050000`) |
+| +16 | palettes | 8 bytes: u32 address, u16 CBP (runtime); 256 RGBA in CSM1 order, alpha 0..0x80 |
+
+`Hud_GetIconIndex` is a linear scan up to the 0xFFFF terminator (port `assets/world/hud.h`), so
+key order does not matter. Bank 1 (palettes `cp = g+0x18` .. , textures `tp = g+0x38` ..) is
+always resident; new palettes and textures are put at the end of bank 1 and every later
+bank's index and cumulative totals move up by the number added, so `SetupGifPaging` and
+`LinkHudBank` keep their ranges on menu changes (RACRL's `icons.h`, generalised).
+
+## Where the memory comes from
+
+The **HUD pool**: `g_hud_pool_start` (relocated `0x1B1880`, the bump cursor) and
+`g_hud_pool_end` (`0x1B1884`), 0x64000 bytes, reset at each level load. Only
+`hud_alloc_mem` (`func_0028B2B8`) takes from it, and only while a level loads:
+`hud_load_banks` (header + bank 2), `map_setup_screen` (map pictures, 0x1000 + 0x8000 scratch),
+moby context init (0x2800 + 0x1400). Nothing frees it; a new level starts it again. Icons go in
+during play, after all of those, so the spare we keep is small (512 bytes).
+
+Endako: 9648 bytes free after the level is loaded (the smallest seen so far; the other planets
+the user has visited fit a ~6 KB icon with RACRL's 4 KB spare).
+
+## Ownership (from 0.41.0)
+
+- **The framework owns the icon tables.** Once per level load, in play, it makes one batch:
+  one allocation from the HUD pool that holds every custom icon's picture and one new copy of
+  the four tables with all of them added. It writes the four pointers at `0x1B1888` and the
+  bank totals. No mod writes these tables any more.
+- **Mods own only pixels.** A mod submits a picture (RGBA, any size; scaled to 32 by 32) with
+  `set_icon_pixels`, or names a PNG in its descriptor (`icon_picture`). The framework turns it
+  into 256 colours (palette in CSM1 order) and keeps it in its own memory for the whole run.
+- **Keys** are the framework's: `61520 + handle` (above every stock key and RACRL's 61515).
+  The framework tells its quick select, HUD row and menus which key a weapon has this level.
+- **When it does not fit**, the framework installs as many as fit (owned weapons first, then by
+  handle) and logs the rest; those show their look's icon on that level.
+
+### Cost of one batch of k icons
+
+```
+pictures  2048 * k                 (1024 palette + 1024 texels each)
+icons     8 * (n + k)              (the whole table, copied)
+frames    4 * (p + k)
+textures  8 * (t + k)
+palettes  8 * (c + k)
+```
+
+Before (each mod its own copy): k * (2048 + tables). After: tables once + 2048 * k. The tables
+on Endako take about 3.9 KB (5956 - 2048 for RACRL's single icon), so with 512 spare Endako
+fits 2 icons in one batch ((9648 - 512 - 3.9 KB) / 2 KB), where the old way fitted 1.
+The framework logs each batch: n, p, c, t, bytes for tables and for pictures, pool free
+before and after. Real figures go in the test results below.
+
+## What stays as it is
+
+- The Weapons screen page 2 draws icons through the game's grid with each cell's key, and the
+  overlay version makes overlay pictures from the tables by key: both follow the new keys.
+- The quick select wheel cache and row 33's icon (+0x3C) get the weapon's key from
+  `ProxyBackend::icon_of`, as with `set_icon` before.
+
+## Limits after milestone 3 (for milestones 4 to 6)
+
+- Memory still grows by 2 KB per custom weapon on every level; on a tight level only the first
+  few fit. Milestones 4 to 6 cap it: a fixed set of icon slots (8 wheel slots + the HUD),
+  repainted as the quick select changes, possibly with small stand-in textures in game memory
+  and the full picture drawn by the port (`sharp_cells`).
+
+## Test results
+
+(filled in after the in-game test)
