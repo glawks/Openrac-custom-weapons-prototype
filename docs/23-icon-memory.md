@@ -231,3 +231,11 @@ Test: set the slots to 2 with three owned weapons (all in quick select or not) a
   pictures from the icon tables and could only read 32x32 pictures, so every weapon with a slot
   was empty there. 0.43.1: the overlay takes a custom weapon's picture from the framework's own
   128x128 copy (cached per weapon, since slot keys change hands).
+
+### Milestones 5-6 run 2 (19 Dec, 0.43.1, slots 2)
+
+- Overlay fix works: `icon of handle 1/2/3 made into overlay picture` for all three weapons,
+  so the editor's page 2 no longer depends on which weapon holds a slot.
+- Swaps both ways: picking the Blaster took slot 1 from the Lobber; moving the Lobber into
+  quick select slot 4 in the editor gave it back. Wheel use and switching fine. No errors.
+- Still to check: slots 24 (all keep a slot), and a weapon granted mid-level.
