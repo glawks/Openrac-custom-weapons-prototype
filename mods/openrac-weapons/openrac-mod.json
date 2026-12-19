@@ -2,7 +2,7 @@
   "format": 2,
   "id": "openrac-weapons",
   "name": "Custom weapons (prototype)",
-  "version": "0.45.0",
+  "version": "0.46.0",
   "author": "glawks",
   "description": "Prototype of the custom weapon framework, Phase 4c: custom weapons shown through one borrowed item id (33), each with its own ammo, XP and levels saved in the mod. Other mods add weapons through its service (openrac-weapons/registry), with their own model in hand and their own fire (the RaC1 Blaster mod). All three Going Commando discs. Its tab in OpenRAC's menu, Custom weapons, puts weapons in hand.",
   "license": "MIT",
@@ -100,10 +100,22 @@
       "type": "choice",
       "default": "16",
       "choices": [
-        {"value": "off", "name": "full 32x32 pictures in game memory (2 KB each)"},
-        {"value": "8", "name": "8x8 stand-ins, picture drawn by the port"},
-        {"value": "16", "name": "16x16 stand-ins, picture drawn by the port"},
-        {"value": "32", "name": "32x32 stand-ins sharing one palette, picture drawn by the port"}
+        {
+          "value": "off",
+          "name": "full 32x32 pictures in game memory (2 KB each)"
+        },
+        {
+          "value": "8",
+          "name": "8x8 stand-ins, picture drawn by the port"
+        },
+        {
+          "value": "16",
+          "name": "16x16 stand-ins, picture drawn by the port"
+        },
+        {
+          "value": "32",
+          "name": "32x32 stand-ins sharing one palette, picture drawn by the port"
+        }
       ],
       "section": "Weapons menu pages (phase 5)",
       "description": "Test of smaller custom icons in the game's HUD memory (docs/23, milestone 4). Applies at the next start."
@@ -119,6 +131,15 @@
       "step": 1,
       "section": "Weapons menu pages (phase 5)",
       "description": "The most custom icons the game holds at once (fewer if the level's HUD memory is short). Weapons take turns in them: quick select first, then the weapon in hand, the vendor's shown entries, owned weapons. Set it low (2) to test the turns. Applies at the next level load."
+    },
+    {
+      "key": "disc_check",
+      "multiplayer": "own",
+      "name": "Disc address check (log only)",
+      "type": "bool",
+      "default": false,
+      "section": "Weapons menu pages (phase 5)",
+      "description": "Logs whether the menu, wheel, vendor, picture and icon addresses hold what they should (read only). Always on for PAL and NTSC-U v2.00 until those features are switched on there; turn it on here to compare with NTSC-U v1.01."
     },
     {
       "key": "picture_probe",

@@ -31,6 +31,7 @@
 #include "vendor_native.hpp"
 #include "colors_probe.hpp"  // 0.32.0: read-only, remove with its hook below
 #include "picture_probe.hpp"  // 0.38.0: read-only, remove with its call in on_frame
+#include "disc_check.hpp"     // 0.46.0: read-only, docs/24 A2
 #include "weapon_picture.hpp"
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -1131,9 +1132,9 @@ bool g_wheel_logged = false;
 // (0.19.0 read 0x1B1900, which is only set when the pointer moves, so a reopened wheel was missed.)
 int wheel_hover(bool* open = nullptr) {
     if (open) *open = false;
-    if (std::string(g_disc->version) != "ntsc" || g_mod->loaded_level() < 0) return -1;
+    if (!r2::ui_on(r2::kUiWheel) || g_mod->loaded_level() < 0) return -1;
     const auto mem = g_mod->memory();
-    const std::uint32_t slot = g_mod->relocate(0x00255330u) + 3 * 0x90;
+    const std::uint32_t slot = g_mod->relocate(r2::ui().hud_elements) + 3 * 0x90;
     if (slot < 0x100000) return -1;
     const bool shown = (mem.read<std::uint32_t>(slot + 0x04) & 0x20u) && (mem.read<std::uint32_t>(slot + 0x24) & 0x20u) &&
                        mem.read<std::uint32_t>(slot + 0x20) == 0 && mem.read<std::uint32_t>(slot + 0x18) != 0 &&
@@ -1160,7 +1161,7 @@ void tick_wheel_names() {
         // What the game writes for a text id it does not have (decomp GetLocalizedString:
         // &g_misc_data_block, D_001A8D28): its first bytes, to check it is empty.
         const auto mem = g_mod->memory();
-        const std::uint32_t at = g_mod->relocate(0x001A8D28u);
+        const std::uint32_t at = g_mod->relocate(r2::ui().no_text);
         char b[64];
         std::snprintf(b, sizeof b, "no-name text bytes: %02x %02x %02x %02x", mem.read<std::uint8_t>(at),
                       mem.read<std::uint8_t>(at + 1), mem.read<std::uint8_t>(at + 2), mem.read<std::uint8_t>(at + 3));
@@ -1218,7 +1219,7 @@ void draw_wheel_name(const openrac_overlay* o) {
 void play_menu_sound(int sound) {
     if (!g_menu_sound_tried) {
         g_menu_sound_tried = true;
-        g_menu_sound = g_mod->function<MenuSound>("func_002E5E58");
+        g_menu_sound = g_mod->function<MenuSound>(r2::ui().fn_menu_sound);
         log(g_menu_sound ? "menu sound found" : "menu sound not found on this disc");
     }
     if (g_menu_sound) g_menu_sound(sound, 0, 0);
@@ -1424,7 +1425,10 @@ void load(openrac::Mod& mod) {
     g_disc = r2::find_disc(mod.version());
     if (g_disc == nullptr) throw openrac::Error("unknown Going Commando disc: " + std::string(mod.version()));
     g_mod = &mod;
-    if (std::string(g_disc->version) == "ntsc") {
+    r2::g_current_disc = g_disc;  // 0.46.0: the menu code's addresses (discs.hpp Disc::Ui)
+    // 0.46.0: was NTSC-U v1.01 only; now any disc whose feature groups are on (docs/24: PAL and
+    // v2.00 get them group by group once the A2 check has passed there).
+    if (r2::ui().features != 0) {
         g_pages = std::make_unique<menu_pages::Pages>();
         g_pages->set_item_ammo = [](int id, std::int32_t a) { if (g_backend) g_backend->set_item_ammo(id, a); };
         g_pages->picture_of = [](orw::Handle h) -> const weapon_picture::Picture* {
@@ -1481,8 +1485,9 @@ void load(openrac::Mod& mod) {
     // Taken for its original: the backend equips through it (SdkEngine::equip).
     // The game's own equips (the backend's go straight to the original): phase 5 binds the weapon
     // of the quick select slot first.
-    // 0.26.0: custom weapons in the vendor's own list (vendor_native.hpp, docs/19). NTSC-U only.
-    if (std::string(g_disc->version) == "ntsc") {
+    // 0.26.0: custom weapons in the vendor's own list (vendor_native.hpp, docs/19). 0.46.0: on
+    // any disc with feature groups on (NTSC-U v1.01 so far; docs/24).
+    if (r2::ui().features != 0) {
         g_vendor_on = g_mod->setting<bool>("vendor_shop");
         g_vendor_hooked = true;
         s_vendor.log = [](const std::string& l) { log(l); };
@@ -1651,6 +1656,14 @@ void load(openrac::Mod& mod) {
         on_tick();
         // Phase 5 step 5b (0.15.0): page 2 of the Weapons screen, NTSC-U v1.01 only.
         if (g_pages && g_backend->ready()) g_pages->tick(*g_mod, g_registry, *g_backend);
+        // 0.46.0 (docs/24 A2): the read-only address check, on a disc whose features are still off
+        // (PAL, v2.00) or with the setting disc_check on (NTSC-U v1.01 as the comparison).
+        static bool s_check_on = r2::ui().features == 0 || g_mod->setting<bool>("disc_check");
+        static disc_check::Check s_check;
+        if (s_check_on) {
+            if (!s_check.log) s_check.log = [](const std::string& l) { log(l); };
+            s_check.tick(*g_mod);
+        }
         // 0.38.0 read-only probe: the pause menus' weapon picture (docs/22).
         static bool s_pic = g_mod->setting<bool>("picture_probe") && std::string(g_disc->version) == "ntsc";
         static picture_probe::Probe s_pictures;

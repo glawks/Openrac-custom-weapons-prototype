@@ -13,6 +13,7 @@
 #pragma once
 
 #include <openrac/mod.hpp>
+#include "backend/rac2/discs.hpp"
 
 #include <algorithm>
 #include <array>
@@ -357,11 +358,11 @@ private:
     void install(openrac::Mod& mod, int level, const std::vector<orw::Handle>& order) {
         const auto mem = mod.memory();
         char b[320];
-        const std::uint32_t hp = mod.relocate(0x001B1888u);
-        const std::uint32_t pool_at = mod.relocate(0x001B1880u), pool_end_at = mod.relocate(0x001B1884u);
+        const std::uint32_t hp = mod.relocate(orw::rac2::ui().hud_tables);
+        const std::uint32_t pool_at = mod.relocate(orw::rac2::ui().hud_pool), pool_end_at = mod.relocate(orw::rac2::ui().hud_pool + 4);
         if (!alloc_tried) {
             alloc_tried = true;
-            alloc = mod.function<Alloc>("func_0028B2B8");
+            alloc = mod.function<Alloc>(orw::rac2::ui().fn_hud_alloc);
             if (log) log(alloc ? "icons: hud_alloc_mem found" : "icons: hud_alloc_mem not found on this disc");
         }
         auto fail = [&](const std::string& why) {

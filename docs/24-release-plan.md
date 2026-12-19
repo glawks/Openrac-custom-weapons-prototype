@@ -85,3 +85,32 @@ sizes differ per disc and level (the batch already checks room); v2.00 text ids 
 shifted (we read them from the row, so fine); the brief's rule that the framework never depends
 on EQS stays (B is optional both ways); B2 changes EQS, which the brief allows only with your
 explicit approval.
+
+## A1 + A2 built: 0.46.0
+
+- A1: `discs.hpp` gains `Disc::Ui` (one row per disc: 20 globals, the L00 pose table, the three
+  arena objects, the Weapons object's four fields, five function names) and `editor::` (the
+  editor object's fields, the same on all three: their radial_menu_draw_info_left read the same
+  offsets). Every menu, wheel, vendor, picture and icon address in the code now comes from it;
+  `Ui::features` switches the groups on per disc (NTSC-U v1.01: all; PAL, v2.00: none yet).
+  NTSC-U behaviour is unchanged.
+- Values found for PAL / v2.00 (boot numbering, what `relocate` takes): game mode 0x1A8C60 /
+  0x1A8BB0, arena pointer 0x1A8DAC / 0x1A8D04, pause state 0x1F2840 / 0x1F27C0, Weapons page
+  0x259D40 / 0x259D20, editor page 0x25A058 / 0x25A038, grid 0x259F58 / 0x259F38, picture stream
+  0x259E70 / 0x259E50, icon tables 0x1B1888 / 0x1B1808, vendor 0x21F240 / 0x21F1C0, wheel as in
+  EQS; arena objects: Weapons +0x39620 on both (NTSC-U +0x39590), editor +0x3A570 / +0x3A4C0;
+  Weapons object fields (icon, panel, cursor) +0x3C8/+0x4E8/+0x574 on PAL and +0x318/+0x438/+0x4C4
+  on v2.00 (NTSC-U +0x378/+0x498/+0x4FC); meter +0x1C8 on all.
+- A2: `disc_check.hpp`, read only, runs on a disc with no groups on (or with setting
+  `disc_check`). Each check logs `disc check <name>: PASS/FAIL (values)` once: the five functions,
+  arena pointer, visited flags (the level being played is marked), last held item, icon tables and
+  HUD pool, wheel cache = quick select slots, wheel open (HUD element 3), closed selection, the
+  pause pages seen, Weapons grid (24 stock ids), Weapons panel/cursor/icon widget/XP meter,
+  picture stream, editor panel and fields, ring XP bars, vendor list, preview pose table.
+
+Test (PAL, then v2.00; a save with a few weapons in quick select):
+1. Load the save, play a few seconds, open and close the quick select wheel.
+2. Pause: Weapons screen, move the cursor about; then the Quick Select editor, move about.
+3. Visit a vendor and scroll its list.
+4. Send the log lines starting `disc check`. (Optional: the same on NTSC-U v1.01 with the setting
+   on, as the comparison: everything should pass there.)

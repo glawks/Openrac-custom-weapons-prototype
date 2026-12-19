@@ -72,29 +72,29 @@ public:
     }
     // kWheelClosedSelection (EQS, USA v1.01 only so far): the slot the wheel closed on.
     int wheel_close_stamp() const override {
-        if (std::string(m_disc.version) != "ntsc") return -1;
-        const openrac::gaddr at = m_mod.relocate(0x001B18F8u);
+        if (!(m_disc.ui.features & kUiWheel)) return -1;
+        const openrac::gaddr at = m_mod.relocate(m_disc.ui.wheel_close);
         return at == 0 ? -1 : mem().read<std::int32_t>(at);
     }
     int wheel_selection() const override {
-        if (std::string(m_disc.version) != "ntsc") return -1;
+        if (!(m_disc.ui.features & kUiWheel)) return -1;
         // A level program global: ask where it is now (0.10.1 read the unrelocated address, which
         // never changed).
-        const openrac::gaddr at = m_mod.relocate(0x001B1900u);
+        const openrac::gaddr at = m_mod.relocate(m_disc.ui.wheel_selection);
         return at == 0 ? -1 : mem().read<std::int32_t>(at);
     }
     int last_held() const override {
-        if (std::string(m_disc.version) != "ntsc") return -1;
-        return mem().read<std::int32_t>(0x001A7A04u);
+        if (!(m_disc.ui.features & kUiWheel)) return -1;
+        return mem().read<std::int32_t>(m_disc.ui.last_held);
     }
     // EQS's live_cache (glawks/expanded-quick-select src/rac2.cpp): the page list's first page,
     // only while the wheel is set up with 8 slots on page 0. Entries 0x1C bytes: icon u32 at +0,
     // item s32 at +0x18. NTSC-U v1.01 addresses; level program globals, so relocated.
     openrac::gaddr quick_cache() const {
-        if (std::string(m_disc.version) != "ntsc") return 0;
-        const openrac::gaddr count = m_mod.relocate(0x001B18D0u);
-        const openrac::gaddr index = m_mod.relocate(0x001A8D48u);
-        const openrac::gaddr pages = m_mod.relocate(0x001B18D4u);
+        if (!(m_disc.ui.features & kUiWheel)) return 0;
+        const openrac::gaddr count = m_mod.relocate(m_disc.ui.wheel_count);
+        const openrac::gaddr index = m_mod.relocate(m_disc.ui.wheel_page);
+        const openrac::gaddr pages = m_mod.relocate(m_disc.ui.wheel_pages);
         if (!valid(count) || !valid(index) || !valid(pages)) return 0;
         if (mem().read<std::int32_t>(count) != 8 || mem().read<std::int32_t>(index) != 0) return 0;
         const openrac::gaddr list = mem().read<std::uint32_t>(pages);
@@ -123,7 +123,7 @@ public:
         return true;
     }
     void set_last_held(int id) override {
-        if (std::string(m_disc.version) == "ntsc") mem().write<std::int32_t>(0x001A7A04u, id);
+        if (m_disc.ui.features & kUiWheel) mem().write<std::int32_t>(m_disc.ui.last_held, id);
     }
     int equip_slot(int slot) const override {
         return mem().read<std::int32_t>(m_disc.equip_slots + 4 * u(slot));

@@ -25,6 +25,7 @@
 
 #include "core/registry.hpp"
 #include "backend/rac2/proxy_backend.hpp"
+#include "backend/rac2/discs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -54,9 +55,9 @@ struct Vendor {
     bool text_tried = false;
 
     static bool valid(std::uint32_t a) { return a >= 0x100000 && a < 0x1FFFF00; }
-    static std::uint32_t state(openrac::Mod& mod) { return mod.relocate(0x0021F240u); }
+    static std::uint32_t state(openrac::Mod& mod) { return mod.relocate(orw::rac2::ui().vendor_state); }
     static bool open(openrac::Mod& mod) {
-        const std::uint32_t mode = mod.relocate(0x001A8BB0u);
+        const std::uint32_t mode = mod.relocate(orw::rac2::ui().game_mode);
         return valid(mode) && mod.memory().read<std::int32_t>(mode) == 5;
     }
 
@@ -168,14 +169,14 @@ struct Vendor {
     // is under the cursor row 33 holds the look's own pose (both halves the look's first), as a
     // stock entry of that weapon would get. Put back when the cursor leaves. (0.29.3: place and size
     // only, see below.)
-    static constexpr std::uint32_t kPoseTable = 0x0028D900u;
+    // 0.46.0: g_preview_pose_table (L00 0x0028D900 on NTSC-U v1.01) comes from discs.hpp, ui().pose_table.
     orw::Handle posed = orw::kNoWeapon;
     std::array<std::uint32_t, 16> pose_saved{};
     void pose(openrac::Mod& mod, const orw::Registry& registry, orw::Handle want) {
         if (want == posed) return;
         const auto mem = mod.memory();
         // A level-program global (D_L00_...): relocate_level, not relocate (0.29.1 read the wrong place).
-        const std::uint32_t table = mod.relocate_level(0, kPoseTable);
+        const std::uint32_t table = mod.relocate_level(0, orw::rac2::ui().pose_table);
         if (!valid(table)) return;
         const std::uint32_t row33 = table + 64u * static_cast<std::uint32_t>(kProxy);
         if (posed != orw::kNoWeapon)
@@ -216,7 +217,7 @@ struct Vendor {
     bool up_of(openrac::Mod& mod, std::uint32_t moby, float rx, float ry, float u[3]) {
         if (!euler_tried) {
             euler_tried = true;
-            euler_fn = mod.function<EulerBasis>("func_002833F0");
+            euler_fn = mod.function<EulerBasis>(orw::rac2::ui().fn_euler_basis);
             log(euler_fn ? "vendor: euler_rotation_basis found" : "vendor: euler_rotation_basis not found (height = pivot)");
         }
         if (!euler_fn || !valid(moby)) return false;
@@ -243,7 +244,7 @@ struct Vendor {
     bool ups(openrac::Mod& mod, const orw::Registry& registry, orw::Handle want) {
         const auto mem = mod.memory();
         const std::uint32_t moby = mem.read<std::uint32_t>(state(mod) + 0x2C);
-        const std::uint32_t table = mod.relocate_level(0, kPoseTable);
+        const std::uint32_t table = mod.relocate_level(0, orw::rac2::ui().pose_table);
         if (!valid(moby) || !valid(table)) return false;
         const float mx = mem.read<float>(moby + 0xF0), my = mem.read<float>(moby + 0xF4);
         if (want == up_for && mx == up_turn[0] && my == up_turn[1]) return up_ok;
@@ -398,7 +399,7 @@ struct Vendor {
             if (registry.state(h)->owned || registry.def(h)->price <= 0) continue;
             // 0.37.0: from its planet on, as the base game adds weapons (visited flags 0x1A7BC8).
             const std::int32_t planet = registry.def(h)->vendor_planet;
-            if (planet > 0 && planet < 64 && mem.read<std::uint8_t>(0x001A7BC8u + static_cast<std::uint32_t>(planet)) == 0) continue;
+            if (planet > 0 && planet < 64 && mem.read<std::uint8_t>(orw::rac2::ui().visited + static_cast<std::uint32_t>(planet)) == 0) continue;
             const std::uint32_t e = v + 0x140u + 0x18u * static_cast<std::uint32_t>(n);
             mem.write<std::int32_t>(e, kProxy);
             mem.write<std::int32_t>(e + 4, 0);
@@ -426,7 +427,7 @@ struct Vendor {
     std::int32_t slot_text(openrac::Mod& mod, int slot, const std::string& text) {
         if (!text_tried) {
             text_tried = true;
-            text_fn = mod.function<TextById>("func_00288FB8");
+            text_fn = mod.function<TextById>(orw::rac2::ui().fn_text_by_id);
             log(text_fn ? "vendor: text slots found" : "vendor: text slots not found (stock names stay)");
         }
         if (!text_fn) return 0;

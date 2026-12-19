@@ -10,7 +10,8 @@
 // Addresses below 0x1A7C80 (0x1A7D00 on PAL) are resident: the same in every level. Level-program
 // data (the record table, the weapons-list mapping table) must be relocated each time it is used.
 //
-// This header is the only place the prototype keeps version-specific addresses.
+// This header is the only place the prototype keeps version-specific addresses (since 0.46.0
+// the menu, wheel, vendor, picture and icon ones too: Disc::Ui).
 #pragma once
 
 #include <cstdint>
@@ -61,7 +62,75 @@ struct Disc {
     // The weapons-list mapping table (D_002403C0 g_help_mapping_table): {s32 id, s32 planet}
     // pairs, ended by id -2. level_validate_item_list drops ids that are not in it.
     std::uint32_t mapping_table;
+
+    // ---- 0.46.0 (docs/24 A1): the menus, wheel, vendor, pictures and icons ----
+    // Each value is in this release's own numbering (what relocate()/relocate_level() take).
+    // Sources: NTSC-U v1.01 = the values tested since Phase 5; PAL and v2.00 = OpenRAC
+    // port/game/rac2-{pal,ntsc2}/release/release_names.json and data_moves.tsv ("boot" runs for
+    // executable globals, "level:00" for L00), arena offsets and object fields from rac2-decomp
+    // src/{pal,us2} (0029CB40 / 0029C648 callers, 00349AB8 / 00348628 grid draws, 003426B8 /
+    // 003413A8 editor descriptors, 00349600 / 003481E0 cursor reads), cross-checked with EQS
+    // 2.0.2's address profiles. PAL/v2.00 values are unverified in game until the A2 check passes.
+    struct Ui {
+        // Feature groups switched on for this disc (kUi* below); the A2 check runs where 0.
+        std::uint32_t features;
+        // Executable globals.
+        std::uint32_t game_mode;        // D_001A8BB0: 3 pause menus, 5 vendor
+        std::uint32_t arena_ptr;        // D_001A8CFC g_resident_data_base
+        std::uint32_t pause_state;      // D_001F2840: +4 open, +20 the page shown
+        std::uint32_t weapons_page;     // D_00259D40: the Weapons screen's page
+        std::uint32_t editor_page;      // D_0025A058: the Quick Select editor's page
+        std::uint32_t weapons_grid;     // D_00259F58: 24 cells of 10 bytes
+        std::uint32_t picture_stream;   // D_00259E70: the Weapons screen's picture stream
+        std::uint32_t hud_tables;       // D_001B1888: icon tables {header, icons, frames, textures, palettes}
+        std::uint32_t hud_pool;         // D_001B1880: HUD pool cursor (+4 its end)
+        std::uint32_t vendor_state;     // D_0021F240
+        std::uint32_t hud_elements;     // D_00255330: g_hud_elements, 0x90 each (3 = the wheel)
+        std::uint32_t no_text;          // D_001A8D28: what GetLocalizedString gives for no text
+        std::uint32_t wheel_close;      // D_001B18F8: kWheelCloseFrame
+        std::uint32_t wheel_selection;  // D_001B1900: kWheelClosedSelection
+        std::uint32_t wheel_count;      // D_001B18D0: radial slot count
+        std::uint32_t wheel_pages;      // D_001B18D4: radial pages
+        std::uint32_t wheel_page;       // D_001A8D48: radial page index
+        std::uint32_t last_held;        // D_001A7A04: the item last held (saved)
+        std::uint32_t visited;          // D_001A7BC8: g_map_visited_flags by level
+        // Level 0's program (relocate_level(0, ...)).
+        std::uint32_t pose_table;       // L00 D_0028D900: g_preview_pose_table, 64 bytes an item
+        // Offsets in the resident arena (g_resident_data_base).
+        std::uint32_t weapons_obj;      // the Weapons screen's object (item_grid_menu_draw's menu)
+        std::uint32_t editor_obj;       // the Quick Select editor's (radial_menu_*)
+        std::uint32_t xp_bars;          // the ring's and wheel's 8 XP bars, 0x48 each
+        // Fields of the Weapons screen's object.
+        std::uint32_t w_icon;           // icon widget
+        std::uint32_t w_meter;          // XP meter widget
+        std::uint32_t w_panel;          // float* panel position
+        std::uint32_t w_cursor;         // s32 column (+4 row)
+        // Game functions by this build's name.
+        const char* fn_menu_sound;      // func_002E5E58 snd_play_from_global_bank
+        const char* fn_meter_set;       // func_00336B98 meter_set_value
+        const char* fn_hud_alloc;       // func_0028B2B8 hud_alloc_mem
+        const char* fn_euler_basis;     // func_002833F0 euler_rotation_basis
+        const char* fn_text_by_id;      // func_00288FB8 GetLocalizedString
+    } ui;
 };
+
+// Feature groups (Disc::Ui::features), switched on per disc as each passes on it (docs/24 A3).
+inline constexpr std::uint32_t kUiWheel = 1;     // quick select slots per weapon, wheel names/colours/XP
+inline constexpr std::uint32_t kUiPages = 2;     // Weapons screen and editor page 2
+inline constexpr std::uint32_t kUiPictures = 4;  // weapon pictures on the Weapons screen
+inline constexpr std::uint32_t kUiVendor = 8;    // vendor entries, preview, ammo
+inline constexpr std::uint32_t kUiIcons = 16;    // framework-owned icons
+inline constexpr std::uint32_t kUiAll = 31;
+// The editor object's fields (same on all three releases: radial_menu_draw_info_left).
+namespace editor {
+inline constexpr std::uint32_t kRing = 0x7CC;      // s32 ring slot index
+inline constexpr std::uint32_t kSprite = 0x7D0;    // grid icon sprite
+inline constexpr std::uint32_t kPanel = 0x80C;     // float* panel position
+inline constexpr std::uint32_t kCursor = 0x814;    // s32 column (+4 row)
+inline constexpr std::uint32_t kGridSide = 0x81C;  // 0 the big grid, 1 the gadget grid
+inline constexpr std::uint32_t kSelected = 0x820;  // s32 item under the cursor
+inline constexpr std::uint32_t kMeter = 0x260;     // grid XP meter
+}  // namespace editor
 
 inline constexpr std::uint32_t kHeroItemInHand = 0x1248;
 inline constexpr std::uint32_t kHeroHeldMoby = 0x1220;
@@ -72,20 +141,50 @@ inline constexpr Disc kDiscs[] = {
      0x00189E20u, 0x001A7398u, 0x001A73B8u,
      0x00139568u, 0x00139688u, 0x00139868u,
      0x001A7A80u, 0x001A7AB8u, 0x001A7AF8u, 0x001A7B30u, 0x001A7B68u,
-     0x002403C0u},
+     0x002403C0u,
+     {kUiAll,
+      0x001A8BB0u, 0x001A8CFCu, 0x001F2840u, 0x00259D40u, 0x0025A058u, 0x00259F58u, 0x00259E70u,
+      0x001B1888u, 0x001B1880u, 0x0021F240u, 0x00255330u, 0x001A8D28u,
+      0x001B18F8u, 0x001B1900u, 0x001B18D0u, 0x001B18D4u, 0x001A8D48u, 0x001A7A04u, 0x001A7BC8u,
+      0x0028D900u,
+      0x39590u, 0x3A388u, 0x36F28u,
+      0x378u, 0x1C8u, 0x498u, 0x4FCu,
+      "func_002E5E58", "func_00336B98", "func_0028B2B8", "func_002833F0", "func_00288FB8"}},
     // Europe v1.00
     {"pal", 1.0f / 50.0f,
      0x00189EA0u, 0x001A7418u, 0x001A7438u,
      0x001395E8u, 0x00139708u, 0x001398E8u,
      0x001A7B08u, 0x001A7B40u, 0x001A7B80u, 0x001A7BB8u, 0x001A7BF0u,
-     0x002403C0u},
+     0x002403C0u,
+     {0,
+      0x001A8C60u, 0x001A8DACu, 0x001F2840u, 0x00259D40u, 0x0025A058u, 0x00259F58u, 0x00259E70u,
+      0x001B1888u, 0x001B1880u, 0x0021F240u, 0x00255330u, 0x001A8DD8u,
+      0x001B18F8u, 0x001B1900u, 0x001B18D0u, 0x001B18D4u, 0x001A8DF8u, 0x001A7A8Cu, 0x001A7C50u,
+      0x0028D680u,
+      0x39620u, 0x3A570u, 0x36F28u,
+      0x3C8u, 0x1C8u, 0x4E8u, 0x574u,
+      "func_002E6C28", "func_003388F0", "func_0028BC80", "func_00283CB0", "func_002898E8"}},
     // USA v2.00 (Greatest Hits)
     {"ntsc2", 1.0f / 60.0f,
      0x00189E20u, 0x001A7398u, 0x001A73B8u,
      0x00139568u, 0x00139688u, 0x00139868u,
      0x001A7A88u, 0x001A7AC0u, 0x001A7B00u, 0x001A7B38u, 0x001A7B70u,
-     0x00240340u},
+     0x00240340u,
+     {0,
+      0x001A8BB0u, 0x001A8D04u, 0x001F27C0u, 0x00259D20u, 0x0025A038u, 0x00259F38u, 0x00259E50u,
+      0x001B1808u, 0x001B1800u, 0x0021F1C0u, 0x002552B0u, 0x001A8D28u,
+      0x001B1878u, 0x001B1880u, 0x001B1858u, 0x001B185Cu, 0x001A8D48u, 0x001A7A0Cu, 0x001A7BD0u,
+      0x0028D8C0u,
+      0x39620u, 0x3A4C0u, 0x36F28u,
+      0x318u, 0x1C8u, 0x438u, 0x4C4u,
+      "func_002E6C90", "func_00337A40", "func_0028BCF8", "func_00283DA0", "func_002899F8"}},
 };
+
+// 0.46.0: the disc being played (set once at load by the mod; NTSC-U v1.01 until then), for the
+// menu code that has no backend at hand.
+inline const Disc* g_current_disc = &kDiscs[0];
+inline const Disc::Ui& ui() { return g_current_disc->ui; }
+inline bool ui_on(std::uint32_t group) { return (g_current_disc->ui.features & group) != 0; }
 
 // The disc of openrac_api.version, or null for one the prototype does not know.
 inline const Disc* find_disc(std::string_view version) {

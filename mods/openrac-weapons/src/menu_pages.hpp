@@ -25,6 +25,7 @@
 
 #include "core/registry.hpp"
 #include "backend/rac2/proxy_backend.hpp"
+#include "backend/rac2/discs.hpp"
 
 #include <algorithm>
 #include <array>
@@ -98,15 +99,16 @@ struct Pages {
     // The Weapons screen is open (mode 3, its pause page): the grid's address, else 0.
     static std::uint32_t weapons_grid(openrac::Mod& mod, std::uint32_t* inv) {
         const auto mem = mod.memory();
-        const std::uint32_t mode = mod.relocate(0x001A8BB0u), pause = mod.relocate(0x001F2840u);
-        const std::uint32_t arena_at = mod.relocate(0x001A8CFCu);
+        const auto& u = orw::rac2::ui();
+        const std::uint32_t mode = mod.relocate(u.game_mode), pause = mod.relocate(u.pause_state);
+        const std::uint32_t arena_at = mod.relocate(u.arena_ptr);
         if (!valid(mode) || !valid(pause) || !valid(arena_at)) return 0;
         if (mem.read<std::int32_t>(mode) != 3 || mem.read<std::int32_t>(pause + 4) <= 0) return 0;
-        if (mem.read<std::uint32_t>(pause + 20) != mod.relocate(0x00259D40u)) return 0;
+        if (mem.read<std::uint32_t>(pause + 20) != mod.relocate(u.weapons_page)) return 0;
         const std::uint32_t arena = mem.read<std::uint32_t>(arena_at);
-        const std::uint32_t grid = mod.relocate(0x00259F58u);
+        const std::uint32_t grid = mod.relocate(u.weapons_grid);
         if (!valid(arena) || !valid(grid)) return 0;
-        *inv = arena + 0x39590u;
+        *inv = arena + u.weapons_obj;
         return grid;
     }
 
@@ -116,20 +118,21 @@ struct Pages {
     static std::uint32_t find_grid(openrac::Mod& mod, Screen* screen, std::uint32_t* menu) {
         *screen = kNone;
         const auto mem = mod.memory();
-        const std::uint32_t mode = mod.relocate(0x001A8BB0u), pause = mod.relocate(0x001F2840u);
-        const std::uint32_t arena_at = mod.relocate(0x001A8CFCu);
+        const auto& u = orw::rac2::ui();
+        const std::uint32_t mode = mod.relocate(u.game_mode), pause = mod.relocate(u.pause_state);
+        const std::uint32_t arena_at = mod.relocate(u.arena_ptr);
         if (!valid(mode) || !valid(pause) || !valid(arena_at)) return 0;
         if (mem.read<std::int32_t>(mode) != 3 || mem.read<std::int32_t>(pause + 4) <= 0) return 0;
         const std::uint32_t page = mem.read<std::uint32_t>(pause + 20);
         const std::uint32_t arena = mem.read<std::uint32_t>(arena_at);
-        const std::uint32_t grid = mod.relocate(0x00259F58u);
+        const std::uint32_t grid = mod.relocate(u.weapons_grid);
         if (!valid(arena) || !valid(grid)) return 0;
-        if (page == mod.relocate(0x00259D40u)) {
+        if (page == mod.relocate(u.weapons_page)) {
             *screen = kWeapons;
-            *menu = arena + 0x39590u;
-        } else if (page == mod.relocate(0x0025A058u)) {
+            *menu = arena + u.weapons_obj;
+        } else if (page == mod.relocate(u.editor_page)) {
             *screen = kEditor;
-            *menu = arena + 0x3A388u;
+            *menu = arena + u.editor_obj;
         } else {
             return 0;
         }
@@ -139,13 +142,14 @@ struct Pages {
     static int cursor_cell(openrac::Mod& mod, Screen screen, std::uint32_t menu) {
         const auto mem = mod.memory();
         int x = -1, y = -1;
+        namespace ed = orw::rac2::editor;
         if (screen == kWeapons) {
-            x = mem.read<std::int32_t>(menu + 0x4FC);
-            y = mem.read<std::int32_t>(menu + 0x500);
+            x = mem.read<std::int32_t>(menu + orw::rac2::ui().w_cursor);
+            y = mem.read<std::int32_t>(menu + orw::rac2::ui().w_cursor + 4);
         } else if (screen == kEditor) {
-            if (mem.read<std::int32_t>(menu + 0x81C) != 0) return -1;
-            x = mem.read<std::int32_t>(menu + 0x814);
-            y = mem.read<std::int32_t>(menu + 0x818);
+            if (mem.read<std::int32_t>(menu + ed::kGridSide) != 0) return -1;
+            x = mem.read<std::int32_t>(menu + ed::kCursor);
+            y = mem.read<std::int32_t>(menu + ed::kCursor + 4);
         }
         const int index = x >= 0 && x < kColumns && y >= 0 ? x + kColumns * y : -1;
         return index < kCells ? index : -1;
@@ -153,7 +157,7 @@ struct Pages {
     // The panel the grid is drawn from (Weapons: inv +0x498, editor: ed +0x80C).
     static std::uint32_t panel_of(openrac::Mod& mod, Screen screen, std::uint32_t menu) {
         if (screen == kNone) return 0;
-        return mod.memory().read<std::uint32_t>(menu + (screen == kWeapons ? 0x498u : 0x80Cu));
+        return mod.memory().read<std::uint32_t>(menu + (screen == kWeapons ? orw::rac2::ui().w_panel : orw::rac2::editor::kPanel));
     }
 
     // Pad callback (before the game reads it): note presses, and keep Cross on a custom cell from
@@ -270,12 +274,12 @@ struct Pages {
         }
         return mod.sharp_cells(pages.data(), static_cast<int>(pages.size()));
     }
-    static constexpr std::uint32_t kPictureStream = 0x00259E70u;  // the Weapons screen's
+    static std::uint32_t picture_stream() { return orw::rac2::ui().picture_stream; }  // the Weapons screen's
     // The stream's buffer we painted gets index -1, so the game reads its own picture again.
     void unpaint(openrac::Mod& mod, const char* why) {
         if (painted_slot < 0) return;
         const auto mem = mod.memory();
-        const std::uint32_t s = mod.relocate(kPictureStream);
+        const std::uint32_t s = mod.relocate(picture_stream());
         if (valid(s) && mem.read<std::uint32_t>(s + 0x48 + 4 * static_cast<std::uint32_t>(painted_slot)) == painted_buffer)
             mem.write<std::int32_t>(s + 0x50 + 4 * static_cast<std::uint32_t>(painted_slot), -1);
         log(std::string("weapons page 2: picture given back (") + why + ")");
@@ -291,7 +295,7 @@ struct Pages {
             return;
         }
         const auto mem = mod.memory();
-        const std::uint32_t s = mod.relocate(kPictureStream);
+        const std::uint32_t s = mod.relocate(picture_stream());
         if (!valid(s)) return;
         const std::int32_t state = mem.read<std::int32_t>(s + 0x44);
         if (state != 2 && state != 4) return;  // reading or idle: wait
@@ -458,8 +462,10 @@ struct Pages {
         // Weapons (item_grid_menu_draw): panel inv +0x498, icon inv +0x378, meter inv +0x1C8.
         // Editor (DrawItemGrid via radial_menu_draw_info_left): panel *(ed +0x80C), sprite
         // ed +0x7D0, meter ed +0x260 (docs/20).
-        const std::uint32_t pos = mem.read<std::uint32_t>(inv + (editor ? 0x80Cu : 0x498u));
-        const std::uint32_t icon_w = inv + (editor ? 0x7D0u : 0x378u), meter_w = inv + (editor ? 0x260u : 0x1C8u);
+        const auto& u = orw::rac2::ui();
+        namespace ed = orw::rac2::editor;
+        const std::uint32_t pos = mem.read<std::uint32_t>(inv + (editor ? ed::kPanel : u.w_panel));
+        const std::uint32_t icon_w = inv + (editor ? ed::kSprite : u.w_icon), meter_w = inv + (editor ? ed::kMeter : u.w_meter);
         const std::uint32_t first = mem.read<std::uint32_t>(icon_w), value = mem.read<std::uint32_t>(icon_w + 0x34);
         if (!valid(pos) || !valid(first) || !valid(value)) return;
         // 0.35.1: the first cell's icon sits at panel + (-216, -148) while the grid draws (the
@@ -514,7 +520,7 @@ struct Pages {
         backend.set_proxy_row_u32(0x6C, span);
         if (!meter_tried) {
             meter_tried = true;
-            meter_set = mod.function<MeterSet>("func_00336B98");
+            meter_set = mod.function<MeterSet>(orw::rac2::ui().fn_meter_set);
             log(meter_set ? "weapons page 2: meter_set_value found" : "weapons page 2: meter_set_value not found");
         }
         if (span > 0 && meter_set) {
@@ -567,13 +573,13 @@ struct Pages {
     // -1: none hidden (a grid's call, or the wheel's trailing one), -2: more than one or unknown.
     static int hidden_bar(openrac::Mod& mod) {
         const auto mem = mod.memory();
-        const std::uint32_t arena_at = mod.relocate(0x001A8CFCu);
+        const std::uint32_t arena_at = mod.relocate(orw::rac2::ui().arena_ptr);
         if (!valid(arena_at)) return -2;
         const std::uint32_t resident = mem.read<std::uint32_t>(arena_at);
         if (!valid(resident)) return -2;
         int found = -1;
         for (std::uint32_t i = 0; i < 8; ++i) {
-            const std::uint32_t flag = mem.read<std::uint32_t>(resident + 0x36F28u + 0x48u * i + 0x10u);
+            const std::uint32_t flag = mem.read<std::uint32_t>(resident + orw::rac2::ui().xp_bars + 0x48u * i + 0x10u);
             if (!valid(flag)) return -2;
             if (mem.read<float>(flag) == 0.0f) {
                 if (found >= 0) return -2;
@@ -589,8 +595,8 @@ struct Pages {
         const auto mem = mod.memory();
         for (int x = 1; x < 56; ++x) {
             if (x == 33) continue;
-            if (mem.read<std::uint8_t>(0x001A7AF8u + static_cast<std::uint32_t>(x)) != 0) continue;
-            if ((mem.read<std::uint8_t>(0x001A7B30u + static_cast<std::uint32_t>(x)) & 0x15) != 0) continue;
+            if (mem.read<std::uint8_t>(orw::rac2::g_current_disc->owned + static_cast<std::uint32_t>(x)) != 0) continue;
+            if ((mem.read<std::uint8_t>(orw::rac2::g_current_disc->is_new + static_cast<std::uint32_t>(x)) & 0x15) != 0) continue;
             if (static_cast<std::int32_t>(backend.item_row_u32(x, 0x6C)) <= 0) continue;
             if ((backend.item_row_u32(x, 0x88) & 0xFFFF) == 0) continue;
             if (backend.item_ammo(x) != 0) continue;
@@ -603,11 +609,12 @@ struct Pages {
         const auto mem = mod.memory();
         std::uint32_t inv = 0;
         if (weapons_grid(mod, &inv) == 0) return;
-        const std::uint32_t pos = mem.read<std::uint32_t>(inv + 0x498), widget = mem.read<std::uint32_t>(inv + 0x378);
+        const std::uint32_t pos = mem.read<std::uint32_t>(inv + orw::rac2::ui().w_panel);
+        const std::uint32_t widget = mem.read<std::uint32_t>(inv + orw::rac2::ui().w_icon);
         if (!valid(pos) || !valid(widget)) return;
         int last = -1;
         for (int j = 0; j < kCells; ++j)
-            if (mem.read<std::uint8_t>(0x001A7AF8u + kStock[j]) != 0) last = j;
+            if (mem.read<std::uint8_t>(orw::rac2::g_current_disc->owned + kStock[j]) != 0) last = j;
         if (last < 0) return;
         const float px = mem.read<float>(pos), py = mem.read<float>(pos + 4);
         const float wx = mem.read<float>(widget), wy = mem.read<float>(widget + 4);
@@ -645,7 +652,7 @@ struct Pages {
         if (found != images.end()) return found->second;
         int id = -1;
         const auto mem = mod.memory();
-        const std::uint32_t hp = mod.relocate(0x001B1888u);
+        const std::uint32_t hp = mod.relocate(orw::rac2::ui().hud_tables);
         const std::uint32_t g = valid(hp) ? mem.read<std::uint32_t>(hp) : 0;
         const std::uint32_t elem = valid(hp) ? mem.read<std::uint32_t>(hp + 4) : 0;
         const std::uint32_t pairs = valid(hp) ? mem.read<std::uint32_t>(hp + 8) : 0;
@@ -792,10 +799,10 @@ struct Pages {
                 std::string w;
                 for (std::uint32_t k = 0; k < 16; ++k) {
                     char b[16];
-                    std::snprintf(b, sizeof b, " %08x", mem.read<std::uint32_t>(inv + 0x378 + 4 * k));
+                    std::snprintf(b, sizeof b, " %08x", mem.read<std::uint32_t>(inv + orw::rac2::ui().w_icon + 4 * k));
                     w += b;
                 }
-                const std::uint32_t first = mem.read<std::uint32_t>(inv + 0x378);
+                const std::uint32_t first = mem.read<std::uint32_t>(inv + orw::rac2::ui().w_icon);
                 char f[160] = "";
                 if (valid(first))
                     std::snprintf(f, sizeof f, "; its first field -> %.1f %.1f %.1f %.1f", mem.read<float>(first),
@@ -932,12 +939,12 @@ struct Pages {
             const auto mem = mod.memory();
             // 0.21.2: as AddMenuItemToRing does, the item goes in the ring entry after ed +0x7CC
             // (the highlighted slot is drawn one on from its index); 0.21.1 put it one before.
-            const int ring = mem.read<std::int32_t>(menu + 0x7CC);
+            const int ring = mem.read<std::int32_t>(menu + orw::rac2::editor::kRing);
             const int slot = ring >= 7 ? 0 : ring + 1;
             const orw::Result r = h ? backend.assign_quick(registry, slot, h) : orw::Result::Unknown;
             if (beep) beep(r == orw::Result::Ok ? 4 : 5);
             if (h) log("quick select editor page 2: " + registry.def(h)->id + " to slot " + std::to_string(slot) + ": " + orw::to_string(r));
-            if (ring >= 0 && ring < 8) mem.write<std::int32_t>(menu + 0x7CC, slot);
+            if (ring >= 0 && ring < 8) mem.write<std::int32_t>(menu + orw::rac2::editor::kRing, slot);
             return;
         }
         if (!h) {
