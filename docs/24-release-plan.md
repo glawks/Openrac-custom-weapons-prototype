@@ -1,0 +1,87 @@
+# 24. Release plan: PAL, NTSC-U v2.00 and Expanded Quick Select
+
+User, 19 Dec 2026: PAL and v2.00 support are release blockers for a general release, and
+compatibility with Expanded Quick Select (EQS, the user's own mod) is a requirement. Plan only;
+each step is built after approval, as before.
+
+## Where things stand
+
+The core (registry, proxy id 33, hand swapping, ammo, XP and levels, save data) runs on all three
+discs: Phases 3 and 4 passed on NTSC-U v1.01, PAL and v2.00. Everything built since then is gated
+to NTSC-U v1.01 (`g_disc->version == "ntsc"` in main.cpp), because it uses addresses only
+checked there:
+
+| Feature | NTSC-U-only inputs |
+|---|---|
+| Quick select slots per weapon, wheel names/colours/XP (Phase 5) | wheel cache 0x1B18D4/0x1B18D0, page index 0x1A8D48, closed selection 0x1B1900, HUD element 3 0x255330, last-held 0x1A7A04, XP bars resident+0x36F28 |
+| Weapons screen and editor page 2 (docs/18, 21) | game mode 0x1A8BB0, pause state 0x1F2840, pause pages 0x259D40/0x25A058, grid 0x259F58, arena pointer 0x1A8CFC, Weapons object arena+0x39590, editor object arena+0x3A388 and their field offsets, panel/cell constants, `func_00336B98` meter_set_value, menu sound `func_002E5E58` |
+| Weapon pictures (docs/22) | picture stream 0x259E70, stock picture layout |
+| Vendor entries, preview model, ammo (docs/19) | vendor state 0x21F240, preview pose table L00 0x28D900, `func_002833F0`, visited flags 0x1A7BC8 |
+| Icons (docs/23) | HUD state/tables 0x1B1888, pool 0x1B1880/84, `hud_alloc_mem` func_0028B2B8 |
+
+The SDK's hook points (Item_Colors, Vendor_*, Text_ById, Item_Give, ...) exist on all three discs
+(`openrac/games/rac2.h`), so no hook is missing; only addresses and offsets are.
+
+## How each address is found on PAL and v2.00
+
+1. `OpenRAC/port/game/rac2-{pal,ntsc2}/release/release_names.json` maps each v1.01 name to the
+   release's. Checked today: it resolves most of ours, e.g. on v2.00 grid 0x259F58 -> 0x259F38,
+   picture stream 0x259E70 -> 0x259E50, icon tables 0x1B1888 -> 0x1B1808, vendor 0x21F240 ->
+   0x21F1C0, closed selection 0x1B1900 -> 0x1B1880, visited flags 0x1A7BC8 -> 0x1A7BD0; on PAL
+   game mode 0x1A8BB0 -> 0x1A8C60, arena pointer 0x1A8CFC -> 0x1A8DAC, visited flags -> 0x1A7C50,
+   and every function we call (e.g. menu sound -> func_002E6C28 PAL, func_002E6C90 v2.00).
+2. PAL's level-program globals are mostly not in that map. EQS 2.0.2 (which runs on all three
+   discs) already uses PAL values for several: wheel cache 0x1B18D4 and HUD elements 0x255330
+   are the same as NTSC-U there, pause state 0x1F2840 too. The rest come from the PAL decomp
+   (`rac2-decomp/src/pal/game/...`, e.g. the Weapons grid draw is 00349AB8-grid-g8.c).
+3. Offsets inside the resident arena differ: EQS's editor object is arena+0x3A388 on NTSC-U,
+   +0x3A570 on PAL, +0x3A4C0 on v2.00. The Weapons object (+0x39590), the XP bars (+0x36F28)
+   and the field offsets inside both objects must be read from the PAL/v2 decomp functions
+   (radial_menu_draw_info_left, item_grid_menu_draw and so on), not assumed.
+4. Functions marked `func_V1_...` in the map are changed in that release (e.g. v2.00's Weapons
+   grid draw): their decomp must be read again for changed offsets or constants.
+5. Layout constants measured on screen (panel offsets, overlay text places) should be the same
+   (same 512x448 layout), but PAL runs at 50 Hz: tick-based timings (grace windows, fades) are
+   already scaled by `tick_seconds` in the core; menu code will be checked for 60 Hz constants.
+
+## Steps
+
+**A. PAL and v2.00** (no EQS change)
+
+- A1. All menu/vendor/icon/picture addresses and offsets move into `discs.hpp`, one row per
+  disc, with the source of each value noted; NTSC-U behaviour unchanged. Function names per disc.
+- A2. A read-only check build for PAL and v2.00 (like the Phase 1 id probe): logs whether each
+  address holds what it should (grid holds the stock ids, icon header sane, pause page pointers
+  match, vendor count sane, picture stream states 0..4, arena objects' panels in range). You run
+  it once on each disc and send the log.
+- A3. Turn features on per disc, one group a test: Phase 5 quick select and wheel; Weapons and
+  editor page 2; pictures; vendor; icons. Each group needs a short in-game test on PAL and v2.00.
+
+**B. EQS compatibility**
+
+Today the framework's own quick select upkeep (setting `quick_select`) and EQS both write the
+8 quick select slots, and EQS would see a custom slot as the vanilla item 33. The framework
+already decided (18 Dec) to keep one wheel and let EQS show custom weapons through an optional
+service.
+
+- B1. Framework (service v1, appended): `slot_weapon(slot)` / `set_slot_weapon(slot, weapon)` so
+  whoever fills the slots says which custom weapon a 33 slot means, and `claim_quick_select()` so
+  the framework stops its own slot upkeep (and its save trailer) while EQS owns the slots. The
+  wheel's per-slot icon, name, colour and XP bar keep working because they read the slot's weapon.
+- B2. EQS (its own repository, a branch and PR there): finds `openrac-weapons/registry` in
+  on_mods_loaded if present (never required); lists owned custom weapons in its pages by the
+  framework's string id; projects one into a slot as 33 plus `set_slot_weapon`; keeps them in its
+  save data by string id; `sync_inventory` treats 33 as the framework's. Without the framework
+  EQS works as now; without EQS the framework works as now.
+- B3. Tests: EQS on/off with the framework on, on all three discs once A is done.
+
+## Order and risks
+
+Suggested order: A1 and A2 first (mechanical, read-only on the new discs, nothing changes on
+NTSC-U), then B1+B2 on NTSC-U while you test A3 groups, then the B tests on PAL/v2.00.
+
+Risks: PAL arena offsets and changed (`V1`) functions may hide small layout changes; icon pool
+sizes differ per disc and level (the batch already checks room); v2.00 text ids in rows are
+shifted (we read them from the row, so fine); the brief's rule that the framework never depends
+on EQS stays (B is optional both ways); B2 changes EQS, which the brief allows only with your
+explicit approval.
