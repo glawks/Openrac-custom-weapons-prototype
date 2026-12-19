@@ -852,7 +852,9 @@ struct Pages {
             // 0.16.4: the chosen cell's outline bright, as the game does (no glow, no pulse). The
             // cell is about 57.6 by 46.7 units (image sizes are in units down), centred 1 across
             // and 4 down from the icon (0.16.3 screenshot).
-            if (j == s.active && s.highlight > 0 && images_ok && !s.native_lit)
+            // 0.49.1: never over a page the game draws: with a stock weapon in hand and a custom one
+            // picked (equipped on unpausing) it drew its own, thicker outline off the game's cell.
+            if (j == s.active && s.highlight > 0 && images_ok && !s.native)
                 o->image(o->context, s.highlight, cx + 1.0f, cy + 4.0f, 57.6f, 46.7f, 0.0f, 0xFFFFFFFFu);
             if (s.native) continue;  // 0.35.0: the game draws the icon and the XP bar
             // 0.16.8: the equipped weapon's icon is lit as well (the game tints its icon teal).

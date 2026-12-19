@@ -211,3 +211,7 @@ Test (PAL, then v2.00):
 3. Quick Select editor, R2: page 2 grid; put a custom weapon on the ring; L2 back; leave and play:
    the slot holds that weapon.
 4. Send the log (lines with "page 2", "quick select editor").
+0.49.1: the overlay's outline was still drawn over the native page in one case: a stock weapon in
+hand and a custom cell picked with Cross (equipped on unpausing), so a thick outline appeared off
+the game's cell. It is now never drawn over a page the game draws; the game's own outline moves to
+the custom weapon once it is in hand.
