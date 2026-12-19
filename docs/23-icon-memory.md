@@ -184,3 +184,16 @@ at 16x16: 1792 bytes of pictures instead of 6144.
 What to check: (1) the game draws the stand-ins at full icon size (wheel, HUD, page 2);
 (2) the port replaces them with the sharp picture (if not, a coloured noise square shows);
 (3) how the edges look at 8, 16 and 32 (the opacity is the stand-in's); (4) the memory line.
+
+### Milestone 4 result (19 Dec, 0.42.0, 16x16 stand-ins): PASS
+
+- The game draws the 16x16 stand-ins at full icon size, and the port replaces each with its
+  128x128 picture (`drawn from a sharper picture (128x128)` for every upload). Page 2 shows all
+  three sharper than the 0.41 32x32 pictures (user screenshot).
+- Memory, 3 icons: one block of 5740 bytes (pictures 1792 = 1 KB palette + 3 x 256, tables
+  3948). Level 9: 11296 -> 5552 free. Endako: 3 of 3 (was 2 of 3), 9648 -> 3904 free.
+- Each further icon costs 256 bytes + 24 bytes of table entries; Endako would fit about 13 more.
+- Gap: the framework's own overlay page 2 (setting native_pages off) reads only 32x32 pictures
+  from the tables, so it shows no custom icon picture in stand-in mode (`icon ... not made:
+  format 4040000`). It should read the store's own pixels instead.
+- 8x8 and 32x32 not tried.
