@@ -257,3 +257,14 @@ test_lobber_planet setting):
 2. Buy it: bolts taken, the entry goes, the weapon is owned (in hand after).
 3. With it owned and short of ammo: its ammo entry, buy ammo.
 4. Send lines with "vendor".
+v2.00 vendor run (19 Dec, 0.51.0): PASS (user). The Blaster stays NTSC-U v1.01 only: its PAL/v2
+port is left to RACRL's authors (user, 19 Dec), not a framework blocker.
+
+## A3 group 5: framework icons on PAL and v2.00 (0.52.0)
+
+Every group is now on for all three discs. The icon tables, HUD pool and hud_alloc_mem passed the
+disc check on both. The disc check no longer runs by itself (features == kUiAll everywhere; the
+setting disc_check still turns it on).
+Test (PAL, then v2.00): load a save, then the wheel, the editor ring, Weapons and editor page 2 and
+the vendor list show each custom weapon's own icon; after a level change too. Send lines with
+"icons".
